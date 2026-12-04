@@ -116,3 +116,41 @@ def test_expired_container_resets_state(tenant, ig_account, image):
 def test_instagram_login_uses_instagram_host(ig_account):
     ig_account.extra = {"login_type": "instagram"}
     assert InstagramAdapter(ig_account).base_url.startswith("https://graph.instagram.com/")
+
+
+@responses.activate
+def test_ai_label_on_single_post(tenant, ig_account, image):
+    t = make_target(tenant, ig_account, "feed", [image])
+    t.options = {"ai_generated": True}
+    t.save()
+    create = responses.post(f"{base()}/{IG}/media", json={"id": "C"})
+    responses.get(f"{base()}/C", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    InstagramAdapter(ig_account).publish(t)
+    assert "is_ai_generated=true" in create.calls[0].request.body
+
+
+@responses.activate
+def test_ai_label_only_on_carousel_parent(tenant, ig_account, image, video):
+    t = make_target(tenant, ig_account, "carousel", [image, video])
+    t.options = {"ai_generated": True}
+    t.save()
+    create = responses.post(f"{base()}/{IG}/media", json={"id": "X"})
+    responses.get(f"{base()}/X", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M4"})
+    responses.get(f"{base()}/M4", json={})
+    InstagramAdapter(ig_account).publish(t)
+    bodies = [c.request.body for c in create.calls]
+    assert ["is_ai_generated" in b for b in bodies] == [False, False, True]
+
+
+@responses.activate
+def test_no_ai_label_by_default(tenant, ig_account, image):
+    t = make_target(tenant, ig_account, "feed", [image])
+    create = responses.post(f"{base()}/{IG}/media", json={"id": "C"})
+    responses.get(f"{base()}/C", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    InstagramAdapter(ig_account).publish(t)
+    assert "is_ai_generated" not in create.calls[0].request.body

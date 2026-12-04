@@ -6,7 +6,7 @@ import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } 
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
-import { buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
+import { AI_LABEL_PLATFORMS, buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
 import { ACCEPT, checkFile, fmtDuration, readMeta } from "../lib/media";
 import { checkPlatform, FORMAT_LABELS, PLATFORMS } from "../lib/platforms";
@@ -74,6 +74,19 @@ const videoSeconds = computed(() => {
 const creatorDisabled = (key: "comment_disabled" | "duet_disabled" | "stitch_disabled") =>
   tiktokInfos.value.some((i) => i[key]);
 const tiktokLabel = computed(() => commercialLabel(options.tiktok));
+
+// Where the "Made with AI" label actually lands, for the chosen accounts.
+const aiLabelHint = computed(() => {
+  const labelled = platforms.value.filter((p) =>
+    AI_LABEL_PLATFORMS.includes(p) && (p !== "tiktok" || directPost.value));
+  const unlabelled = platforms.value.filter((p) => !labelled.includes(p));
+  if (!platforms.value.length) return t("Instagram, YouTube and TikTok show an AI label on the post.");
+  const names = (ps: Platform[]) => ps.map((p) => t(PLATFORMS[p].label)).join(t(", "));
+  if (!unlabelled.length) return t("Labelled as AI-generated on {platforms}.", { platforms: names(labelled) });
+  if (!labelled.length) return t("{platforms} won't show an AI label.", { platforms: names(unlabelled) });
+  return t("Labelled on {labelled}; {unlabelled} won't show the label.",
+    { labelled: names(labelled), unlabelled: names(unlabelled) });
+});
 
 async function loadCreator(id: number) {
   creators[id] = {};
@@ -419,6 +432,12 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             </button>
           </div>
 
+          <label class="check ai-label">
+            <input v-model="options.common.ai_generated" type="checkbox" :disabled="locked" />
+            <span>{{ $t("Made with AI") }}
+              <span class="hint">{{ aiLabelHint }}</span></span>
+          </label>
+
           <div v-if="showPerAccount && chosen.length" class="per-account">
             <div v-for="a in chosen" :key="a.id" class="pa">
               <div class="row">
@@ -707,4 +726,6 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .tiktok .sub { padding-inline-start: 24px; }
 .tiktok .note { font-size: 13px; color: var(--warn); }
 .consent { font-size: 12px; color: var(--muted); }
+.ai-label { margin-top: 4px; }
+.ai-label .hint { display: block; }
 </style>

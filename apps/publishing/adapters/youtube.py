@@ -128,6 +128,8 @@ class YouTubeAdapter(BaseAdapter):
             "status": {
                 "privacyStatus": opts.get("privacy", "public"),
                 "selfDeclaredMadeForKids": bool(opts.get("made_for_kids", False)),
+                # YouTube's altered or synthetic content disclosure
+                "containsSyntheticMedia": bool(opts.get("ai_generated", False)),
             },
         }
 

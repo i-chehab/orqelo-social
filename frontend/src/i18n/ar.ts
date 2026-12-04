@@ -370,6 +370,11 @@ const ar: Record<string, string> = {
   "Branded Content Policy": "سياسة المحتوى المموَّل",
   "and Music Usage Confirmation.": "وتأكيد استخدام الموسيقى لدى TikTok.",
   "By posting, you agree to TikTok's Music Usage Confirmation.": "بالنشر، أنت توافق على تأكيد استخدام الموسيقى لدى TikTok.",
+  "Made with AI": "مُنشأ بالذكاء الاصطناعي",
+  "Instagram, YouTube and TikTok show an AI label on the post.": "يعرض Instagram وYouTube وTikTok علامة الذكاء الاصطناعي على المنشور.",
+  "Labelled as AI-generated on {platforms}.": "سيُوسم كمحتوى مُنشأ بالذكاء الاصطناعي على {platforms}.",
+  "{platforms} won't show an AI label.": "لن يعرض {platforms} علامة الذكاء الاصطناعي.",
+  "Labelled on {labelled}; {unlabelled} won't show the label.": "يُوسم على {labelled}؛ ولن يعرض {unlabelled} العلامة.",
 };
 
 export default ar;

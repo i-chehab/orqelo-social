@@ -193,6 +193,7 @@ class TikTokAdapter(BaseAdapter):
                     "disable_stitch": not opts["allow_stitch"] or bool(info.get("stitch_disabled")),
                     "brand_organic_toggle": opts["brand_organic"],
                     "brand_content_toggle": opts["brand_content"],
+                    "is_aigc": bool((target.options or {}).get("ai_generated", False)),
                 },
                 "source_info": source,
             })
@@ -218,7 +219,11 @@ class TikTokAdapter(BaseAdapter):
                 brand_organic_toggle=opts["brand_organic"],
                 brand_content_toggle=opts["brand_content"],
             )
+        extra = {}
+        if settings.TIKTOK_DIRECT_POST and (target.options or {}).get("ai_generated"):
+            extra["is_aigc"] = True  # photos: top-level, not in post_info
         data = self._call("content/init/", {
+            **extra,
             "media_type": "PHOTO",
             "post_mode": "DIRECT_POST" if settings.TIKTOK_DIRECT_POST else "MEDIA_UPLOAD",
             "post_info": post_info,

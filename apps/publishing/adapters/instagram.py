@@ -100,6 +100,10 @@ class InstagramAdapter(BaseAdapter):
         media = self.media_of(post)
         caption = target.caption
 
+        # AI info label (Instagram changelog, June 2026): set at container creation;
+        # for carousels on the parent container only.
+        ai = {"is_ai_generated": "true"} if target.options.get("ai_generated") else {}
+
         if post.format == Post.Format.CAROUSEL:
             children = state.get("children") or []
             for asset in media[len(children):]:
@@ -114,10 +118,11 @@ class InstagramAdapter(BaseAdapter):
                 media_type="CAROUSEL",
                 children=",".join(children),
                 caption=caption,
+                **ai,
             )["id"]
 
         asset = media[0]
-        params = self._media_params(asset)
+        params = {**self._media_params(asset), **ai}
         if post.format == Post.Format.STORY:
             params["media_type"] = "STORIES"
         else:

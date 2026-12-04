@@ -55,3 +55,16 @@ describe("TikTok direct-post rules", () => {
     expect(back.tiktok).toMatchObject({ privacy_level: "PUBLIC_TO_EVERYONE", allow_comment: true, commercial: true, brand_organic: true });
   });
 });
+
+
+describe("AI label", () => {
+  it("goes only to platforms whose API has one", () => {
+    const options = defaultOptions();
+    options.common.ai_generated = true;
+    const accts = ["instagram", "facebook", "youtube", "linkedin", "tiktok"].map((p, i) => ({ id: i + 1, platform: p })) as never[];
+    const input = buildPostInput({ format: "reel", caption: "c", scheduledAt: null, accounts: accts, mediaIds: [], options });
+    const labelled = Object.entries(input.target_options).filter(([, o]) => o.ai_generated).map(([id]) => Number(id));
+    expect(labelled).toEqual([1, 3, 5]);
+    expect(optionsFromTargets([{ platform: "youtube", options: { ai_generated: true } }]).common.ai_generated).toBe(true);
+  });
+});

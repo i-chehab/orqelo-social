@@ -429,3 +429,18 @@ def test_config_endpoint(api, settings):
     settings.TIKTOK_DIRECT_POST = True
     body = api().get("/api/v1/config/").json()
     assert body["tiktok_direct_post"] is True and "ai_captions" in body
+
+
+@responses.activate
+def test_ai_label_video_and_photo(tenant, tt, clip, image, fake_storage, settings):
+    init = _direct(settings, {"privacy_level_options": ["SELF_ONLY"]})
+    TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options={"privacy_level": "SELF_ONLY", "ai_generated": True}))
+    assert json.loads(init.calls[0].request.body)["post_info"]["is_aigc"] is True
+
+    settings.TIKTOK_PHOTOS = True
+    photo_init = responses.post(f"{API}/content/init/", json=ok({"publish_id": "ph"}))
+    t = photo_target(tenant, tt, [image])
+    t.options = {"privacy_level": "SELF_ONLY", "ai_generated": True}
+    TikTokAdapter(tt).publish(t)
+    body = json.loads(photo_init.calls[0].request.body)
+    assert body["is_aigc"] is True and "is_aigc" not in body["post_info"]

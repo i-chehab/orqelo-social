@@ -69,7 +69,8 @@ def test_chunked_upload(tenant, yt, clip, fake_storage):
     meta = json.loads(req.body)
     assert meta["snippet"]["title"] == "My short"
     assert meta["snippet"]["description"] == "My short\nmore text"
-    assert meta["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
+    assert meta["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
+                              "containsSyntheticMedia": False}
     puts = [c for c in responses.calls if c.request.method == "PUT"]
     assert puts[0].request.headers["Content-Range"] == f"bytes 0-{CHUNK - 1}/{TOTAL}"
     assert puts[1].request.headers["Content-Range"] == f"bytes {CHUNK}-{TOTAL - 1}/{TOTAL}"
@@ -238,3 +239,8 @@ def test_connect_no_channel(api, client, google_app):
     responses.get("https://www.googleapis.com/youtube/v3/channels", json={"items": []})
     r = client.get("/oauth/youtube/callback", {"code": "C", "state": state})
     assert "reason=no_channel" in r["Location"]
+
+
+def test_ai_label(tenant, yt, clip):
+    t = target_for(tenant, yt, clip, options={"ai_generated": True})
+    assert YouTubeAdapter(yt)._metadata(t)["status"]["containsSyntheticMedia"] is True

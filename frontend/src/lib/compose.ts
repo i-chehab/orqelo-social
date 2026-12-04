@@ -2,6 +2,8 @@ import type { Platform, PostFormat, PostInput, SocialAccount } from "../api";
 
 /** Options the composer collects per platform, applied to every account on it. */
 export interface PlatformOptions {
+  /** Applies to every platform that has an AI label in its API. */
+  common: { ai_generated: boolean };
   facebook: { link: string };
   instagram: { share_to_feed: boolean };
   youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
@@ -22,6 +24,7 @@ export interface TikTokOptions {
 
 export function defaultOptions(): PlatformOptions {
   return {
+    common: { ai_generated: false },
     facebook: { link: "" },
     instagram: { share_to_feed: true },
     youtube: { title: "", privacy: "public", made_for_kids: false },
@@ -32,8 +35,18 @@ export function defaultOptions(): PlatformOptions {
   };
 }
 
+/** Platforms whose API can label a post as AI-generated (Instagram is_ai_generated,
+ *  YouTube containsSyntheticMedia, TikTok is_aigc on direct posts). */
+export const AI_LABEL_PLATFORMS: Platform[] = ["instagram", "youtube", "tiktok"];
+
 /** Only send options that mean something for this platform and format. */
 export function optionsFor(platform: Platform, format: PostFormat, opts: PlatformOptions): Record<string, unknown> {
+  const o = platformOptions(platform, format, opts);
+  if (opts.common.ai_generated && AI_LABEL_PLATFORMS.includes(platform)) o.ai_generated = true;
+  return o;
+}
+
+function platformOptions(platform: Platform, format: PostFormat, opts: PlatformOptions): Record<string, unknown> {
   switch (platform) {
     case "facebook":
       return format === "feed" && opts.facebook.link.trim() ? { link: opts.facebook.link.trim() } : {};
@@ -94,6 +107,7 @@ export function optionsFromTargets(
   const o = defaultOptions();
   for (const t of targets) {
     const v = t.options;
+    if (v.ai_generated === true) o.common.ai_generated = true;
     if (t.platform === "facebook" && typeof v.link === "string") o.facebook.link = v.link;
     if (t.platform === "instagram" && typeof v.share_to_feed === "boolean") o.instagram.share_to_feed = v.share_to_feed;
     if (t.platform === "youtube") {
