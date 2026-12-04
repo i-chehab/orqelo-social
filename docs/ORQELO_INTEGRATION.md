@@ -1,5 +1,7 @@
 # Orqelo integration plan
 
+Ready-to-run prompts for each step: [ORQELO_PROMPTS.md](ORQELO_PROMPTS.md).
+
 What Orqelo has to build so that this service (working name **Social Studio**)
 runs inside Orqelo. It is based on `ORQELO_FACTS.md` (2026-12-04). Paths such as
 `SB/…` and `TD/…` refer to that file's abbreviations (`servers-backend/`,
