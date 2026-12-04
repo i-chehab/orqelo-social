@@ -27,6 +27,11 @@ class SocialAccount(models.Model):
     display_name = models.CharField(max_length=200, blank=True)
     access_token = EncryptedTextField()
     refresh_token = EncryptedTextField(blank=True, default="")
+    # A second credential some platforms need for specific calls. Facebook:
+    # the long-lived *user* token, required by the Resumable Upload API for
+    # feed videos (Page tokens can't start upload sessions). Expiry in
+    # extra["secondary_expires_at"].
+    secondary_token = EncryptedTextField(blank=True, default="")
     token_expires_at = models.DateTimeField(null=True, blank=True)
     scopes = models.JSONField(default=list, blank=True)
     extra = models.JSONField(default=dict, blank=True)  # platform-specific (e.g. linked page_id)

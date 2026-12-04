@@ -43,3 +43,11 @@ def read_bytes(key: str, first: int | None = None, last: int | None = None) -> b
     if first is not None:
         kwargs["Range"] = f"bytes={first}-{last}"
     return _client().get_object(**kwargs)["Body"].read()
+
+
+def open_stream(key: str, first: int = 0):
+    """Stream an object from byte `first` to the end, without loading it in memory."""
+    kwargs = {"Bucket": settings.S3["BUCKET"], "Key": key}
+    if first:
+        kwargs["Range"] = f"bytes={first}-"
+    return _client().get_object(**kwargs)["Body"]

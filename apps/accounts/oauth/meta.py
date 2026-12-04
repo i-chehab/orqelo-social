@@ -12,10 +12,12 @@
    or ?meta=error&reason=...
 """
 
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from apps.publishing.adapters.meta import MetaGraph
 from apps.tenants.models import Tenant
@@ -61,20 +63,22 @@ def complete_connect(state: dict, code: str) -> int:
             redirect_uri=settings.META_OAUTH_REDIRECT_URI,
             code=code,
         )["access_token"]
-        long_lived = app.call(
+        exchanged = app.call(
             "GET", "oauth/access_token",
             grant_type="fb_exchange_token",
             client_id=settings.META_APP_ID,
             client_secret=settings.META_APP_SECRET,
             fb_exchange_token=short,
-        )["access_token"]
+        )
+        long_lived = exchanged["access_token"]
         pages = _list_pages(long_lived)
     except Exception as exc:  # PublishError subclasses, KeyError on odd responses
         raise ConnectError("token_exchange_failed") from exc
 
     if not pages:
         raise ConnectError("no_pages")
-    return _save_accounts(state, tenant, pages)
+    user_token = {"token": long_lived, "expires_in": exchanged.get("expires_in")}
+    return _save_accounts(state, tenant, pages, user_token)
 
 
 def _list_pages(user_token: str) -> list[dict]:
@@ -92,9 +96,14 @@ def _list_pages(user_token: str) -> list[dict]:
 
 
 @transaction.atomic
-def _save_accounts(state: dict, tenant: Tenant, pages: list[dict]) -> int:
+def _save_accounts(state: dict, tenant: Tenant, pages: list[dict], user_token: dict) -> int:
     user_id = state["uid"]
     saved = 0
+    fb_extra = {"connected_by": user_id}
+    if user_token.get("expires_in"):
+        fb_extra["secondary_expires_at"] = (
+            timezone.now() + timedelta(seconds=int(user_token["expires_in"]))
+        ).isoformat()
     for page in pages:
         token = page.get("access_token")
         if not token:
@@ -103,8 +112,9 @@ def _save_accounts(state: dict, tenant: Tenant, pages: list[dict]) -> int:
             state, tenant, Platform.FACEBOOK, page["id"], {
                 "display_name": page.get("name", ""),
                 "access_token": token,
+                "secondary_token": user_token["token"],
                 "token_expires_at": None,
-                "extra": {"connected_by": user_id},
+                "extra": fb_extra,
                 "status": SocialAccount.Status.ACTIVE,
             },
         )

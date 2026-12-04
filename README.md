@@ -132,9 +132,9 @@ resumes from `target.state` (e.g. a container ID being processed).
 Instagram: feed image, carousel (2–10), reel, story. Stories need a business account.
 
 Facebook Page: text/link post, single photo, multi-photo (images only),
-photo story, video story (≤60 s), reel (3–90 s). A plain feed video is not
-supported yet (Meta's video-post endpoint needs the Resumable Upload API);
-use the reel format. Meta caps API-published reels at 30 per Page per 24 h.
+single video (MP4, via the Resumable Upload API with the long-lived user token
+saved at connect time; accounts connected before this need one reconnect),
+photo story, video story (≤60 s), reel (3–90 s). Meta caps API-published reels at 30 per Page per 24 h.
 
 LinkedIn (personal profile): text, single image, single video (3 s–30 min,
 ≤500 MB, chunked upload), multi-image (2–20 images). No stories or reels.
@@ -221,7 +221,6 @@ through App Review before going live.
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. LinkedIn company pages (w_organization_social); TikTok photo posts;
-   Facebook feed video via the Resumable Upload API.
 4. Per-tenant API rate limits.
 
 ## Error tracking

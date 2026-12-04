@@ -87,7 +87,6 @@ export function checkPlatform(platform: Platform, format: PostFormat, media: Pic
     case "facebook":
       if (format === "feed") {
         if (n > 1) return "Use carousel for several images";
-        if (videos) return "Post videos as a reel";
         return n === 0 && !caption.trim() ? "Write something or add an image" : null;
       }
       if (format === "carousel") return images >= 2 && videos === 0 ? null : "Needs 2+ images, no videos";

@@ -92,6 +92,9 @@ def test_callback_saves_pages_and_instagram(api, client):
     fb = SocialAccount.objects.get(tenant=tenant, platform=Platform.FACEBOOK, external_id="P1")
     ig = SocialAccount.objects.get(tenant=tenant, platform=Platform.INSTAGRAM, external_id="IG1")
     assert fb.access_token == "PT1" and ig.access_token == "PT1"
+    # long-lived user token kept (encrypted) for Facebook video uploads
+    assert fb.secondary_token == "LONG" and "secondary_expires_at" in fb.extra
+    assert ig.secondary_token == ""
     assert ig.extra["page_id"] == "P1" and ig.display_name == "acme"
     assert SocialAccount.objects.filter(tenant=tenant).count() == 3
     # pages listed with the long-lived user token

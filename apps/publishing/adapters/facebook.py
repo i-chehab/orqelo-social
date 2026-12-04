@@ -10,8 +10,12 @@ Supported, per Meta's Pages API, Stories API and Reels Publishing API docs:
 - reel             -> /video_reels start -> rupload (file_url) -> finish,
                       then poll the video status until publishing completes
 
-Not supported yet: a plain (non-reel) feed video. Meta's video post endpoint
-needs the Resumable Upload API, so for now videos go out as reels.
+- feed, one video  -> Resumable Upload API with the long-lived *user* token
+                      (POST /{app}/uploads -> POST /upload:<id> with the bytes,
+                      file_offset header -> handle "h"), then
+                      POST graph-video.facebook.com/{page}/videos with
+                      fbuploader_video_file_chunk=h, title, description.
+                      MP4 only; the user token comes from the Meta connect flow.
 
 Meta downloads media itself: the URL must be public and the host's robots.txt
 must allow the facebookexternalhit/1.1 user agent.
@@ -19,16 +23,17 @@ must allow the facebookexternalhit/1.1 user agent.
 
 import json
 import logging
-
-from apps.posts.models import MediaAsset, Post
-
 from datetime import timedelta
 
+import requests
 from django.conf import settings
 from django.utils import timezone
 
-from .base import BaseAdapter, DeferError, PermanentError, PublishResult
-from .meta import MetaGraph
+from apps.posts import storage
+from apps.posts.models import MediaAsset, Post
+
+from .base import AuthError, BaseAdapter, DeferError, PermanentError, PublishResult, RetryableError
+from .meta import MetaGraph, raise_for_graph_error
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +63,10 @@ class FacebookPageAdapter(BaseAdapter):
             if len(media) > 1:
                 raise PermanentError("Use the carousel format for more than one image.")
             if media and media[0].kind == MediaAsset.Kind.VIDEO:
-                raise PermanentError("Facebook videos must use the reel format for now.")
+                if media[0].mime_type != "video/mp4":
+                    raise PermanentError("Facebook video posts need an MP4 file.")
+                if not self.account.secondary_token:
+                    raise PermanentError("Reconnect Meta once to enable Facebook video posts.")
             if not media and not (target.caption or target.options.get("link")):
                 raise PermanentError("A text post needs a caption or a link.")
         elif post.format == Post.Format.CAROUSEL:
@@ -100,6 +108,8 @@ class FacebookPageAdapter(BaseAdapter):
         return self._reel(target, media[0])
 
     def _feed(self, target, media) -> PublishResult:
+        if media and media[0].kind == MediaAsset.Kind.VIDEO:
+            return self._feed_video(target, media[0])
         if media:
             res = self.graph.call(
                 "POST", f"{self.page_id}/photos",
@@ -182,6 +192,74 @@ class FacebookPageAdapter(BaseAdapter):
         if state["polls"] > MAX_POLLS:
             raise PermanentError("Facebook is still processing the reel after 20 minutes.")
         return PublishResult(status="processing", state=state, retry_in=30)
+
+    def _feed_video(self, target, asset: MediaAsset) -> PublishResult:
+        state = target.state
+        if not state.get("video_id"):
+            if not state.get("handle"):
+                try:
+                    state["handle"] = self._resumable_upload(asset, state)
+                except AuthError as exc:
+                    # Only the user token (used for uploads) expired; the Page
+                    # token still works, so don't flag the whole account.
+                    raise PermanentError(
+                        f"Facebook video access expired; reconnect Meta to post videos. ({exc})"
+                    ) from exc
+            caption = target.caption or ""
+            title = target.options.get("title") or caption.split("\n", 1)[0][:100]
+            res = self._graph_video_post(
+                f"{self.page_id}/videos",
+                fbuploader_video_file_chunk=state["handle"],
+                title=title, description=caption,
+            )
+            state["video_id"] = res["id"]
+        url = ""
+        try:
+            url = self.graph.call("GET", state["video_id"], fields="permalink_url").get("permalink_url", "")
+            if url.startswith("/"):
+                url = "https://www.facebook.com" + url
+        except Exception:
+            log.warning("Could not fetch permalink for FB video %s", state["video_id"])
+        return PublishResult(status="published", external_post_id=state["video_id"],
+                             external_url=url, state=state)
+
+    def _resumable_upload(self, asset: MediaAsset, state: dict) -> str:
+        """Upload the file with the user token and return the file handle."""
+        user = MetaGraph(self.account.secondary_token, label="Facebook upload")
+        if not state.get("upload_session"):
+            res = user.call(
+                "POST", f"{settings.META_APP_ID}/uploads",
+                file_name=asset.storage_key.rsplit("/", 1)[-1],
+                file_length=str(asset.size_bytes), file_type="video/mp4",
+            )
+            state["upload_session"] = res["id"]  # "upload:<id>"
+            offset = 0
+        else:
+            # resume: ask where the previous upload stopped
+            offset = int(user.call("GET", state["upload_session"]).get("file_offset", 0))
+
+        headers = {"Authorization": f"OAuth {self.account.secondary_token}", "file_offset": str(offset)}
+        body = storage.open_stream(asset.storage_key, offset)
+        try:
+            resp = requests.post(f"{user.base}/{state['upload_session']}", data=body,
+                                 headers=headers, timeout=600)
+        except requests.RequestException as exc:
+            raise RetryableError(f"Facebook upload interrupted: {exc}") from exc
+        finally:
+            body.close()
+        handle = raise_for_graph_error(resp, "Facebook upload").get("h")
+        if not handle:
+            raise RetryableError("Facebook upload finished without a file handle.")
+        return handle
+
+    def _graph_video_post(self, path: str, **params) -> dict:
+        url = f"https://graph-video.facebook.com/{settings.META_GRAPH_VERSION}/{path}"
+        params["access_token"] = self.account.access_token
+        try:
+            resp = requests.post(url, data=params, timeout=60)
+        except requests.RequestException as exc:
+            raise RetryableError(f"Network error: {exc}") from exc
+        return raise_for_graph_error(resp, "Facebook")
 
     # -------------------------------------------------------------- helpers
     def _check_reel_quota(self, target) -> None:

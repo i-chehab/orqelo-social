@@ -16,7 +16,7 @@ describe("checkPlatform mirrors the backend adapters", () => {
     ["instagram", "reel", [img], "", "Reels need a video"],
     ["facebook", "feed", [], "hello", null],
     ["facebook", "feed", [], "", "Write something or add an image"],
-    ["facebook", "feed", [vid], "", "Post videos as a reel"],
+    ["facebook", "feed", [vid], "", null],
     ["facebook", "carousel", [img, vid], "", "Needs 2+ images, no videos"],
     ["linkedin", "story", [img], "", "LinkedIn doesn't support stories"],
     ["linkedin", "carousel", [img, img], "", null],

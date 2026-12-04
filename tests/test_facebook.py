@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 from urllib.parse import parse_qs
 
 import pytest
@@ -137,9 +138,78 @@ def test_reel_processing_error(tenant, page, video):
         FacebookPageAdapter(page).publish(t)
 
 
-def test_feed_video_rejected(tenant, page, video):
-    with pytest.raises(PermanentError, match="reel"):
+def test_feed_video_needs_user_token(tenant, page, video):
+    with pytest.raises(PermanentError, match="Reconnect Meta"):
         FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [video]))
+
+
+def test_feed_video_needs_mp4(tenant, page, video):
+    page.secondary_token = "USER-TOKEN"
+    video.mime_type = "video/quicktime"
+    video.save()
+    with pytest.raises(PermanentError, match="MP4"):
+        FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [video]))
+
+
+class FakeStream:
+    def __init__(self, data):
+        self.data = data
+
+    def read(self, *a):
+        d, self.data = self.data, b""
+        return d
+
+    def close(self):
+        pass
+
+
+@responses.activate
+def test_feed_video_resumable_upload(tenant, page, video, settings):
+    settings.META_APP_ID = "APP1"
+    page.secondary_token = "USER-TOKEN"
+    page.save()
+    video.size_bytes = 1234
+    video.save()
+    start = responses.post(g("APP1/uploads"), json={"id": "upload:S1"})
+    up = responses.post(g("upload:S1"), json={"h": "2:HANDLE"})
+    pub = responses.post(
+        f"https://graph-video.facebook.com/{settings.META_GRAPH_VERSION}/{PAGE}/videos",
+        json={"id": "V9"})
+    permalink("V9", "/watch/?v=V9")
+    t = target_for(tenant, page, "feed", [video], caption="Winter blend\nNow in store")
+    with mock.patch("apps.posts.storage.open_stream", return_value=FakeStream(b"x" * 1234)) as st:
+        r = FacebookPageAdapter(page).publish(t)
+
+    assert r.status == "published" and r.external_post_id == "V9"
+    assert r.external_url == "https://www.facebook.com/watch/?v=V9"
+    sb = form(start.calls[0])
+    assert sb["file_length"] == "1234" and sb["file_type"] == "video/mp4"
+    assert sb["access_token"] == "USER-TOKEN"  # user token, not the Page token
+    h = up.calls[0].request.headers
+    assert h["Authorization"] == "OAuth USER-TOKEN" and h["file_offset"] == "0"
+    st.assert_called_once_with(video.storage_key, 0)
+    pb = form(pub.calls[0])
+    assert pb["fbuploader_video_file_chunk"] == "2:HANDLE" and pb["access_token"] == "PAGE-TOKEN"
+    assert pb["title"] == "Winter blend" and pb["description"] == "Winter blend\nNow in store"
+
+
+@responses.activate
+def test_feed_video_resumes_from_server_offset(tenant, page, video, settings):
+    settings.META_APP_ID = "APP1"
+    page.secondary_token = "USER-TOKEN"
+    video.size_bytes = 1234
+    video.save()
+    t = target_for(tenant, page, "feed", [video])
+    t.state = {"upload_session": "upload:S1"}
+    responses.get(g("upload:S1"), json={"id": "upload:S1", "file_offset": 1000})
+    up = responses.post(g("upload:S1"), json={"h": "2:H"})
+    responses.post(f"https://graph-video.facebook.com/{settings.META_GRAPH_VERSION}/{PAGE}/videos",
+                   json={"id": "V1"})
+    permalink("V1")
+    with mock.patch("apps.posts.storage.open_stream", return_value=FakeStream(b"x" * 234)) as st:
+        FacebookPageAdapter(page).publish(t)
+    st.assert_called_once_with(video.storage_key, 1000)
+    assert up.calls[0].request.headers["file_offset"] == "1000"
 
 
 def test_long_video_story_rejected(tenant, page, video):
@@ -160,3 +230,17 @@ def test_expired_page_token(tenant, page):
                    json={"error": {"code": 190, "message": "Session has expired"}})
     with pytest.raises(AuthError):
         FacebookPageAdapter(page).publish(target_for(tenant, page, "feed", []))
+
+
+
+@responses.activate
+def test_expired_user_token_does_not_flag_page(tenant, page, video, settings):
+    settings.META_APP_ID = "APP1"
+    page.secondary_token = "OLD-USER"
+    video.size_bytes = 10
+    video.save()
+    responses.post(g("APP1/uploads"), status=400,
+                   json={"error": {"code": 190, "message": "Session has expired"}})
+    with pytest.raises(PermanentError, match="reconnect Meta") as exc:
+        FacebookPageAdapter(page).publish(target_for(tenant, page, "feed", [video]))
+    assert not isinstance(exc.value, AuthError)
