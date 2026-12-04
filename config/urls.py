@@ -13,6 +13,7 @@ from apps.analytics.api import AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
 from apps.posts.api import BulkImportView, MediaAssetViewSet, PostViewSet
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant
+from config.metrics import metrics_view
 
 def healthz(request):
     """Liveness + DB check for load balancers. No auth, no details."""
@@ -32,6 +33,7 @@ router.register("posts", PostViewSet, basename="post")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("healthz", healthz),
+    path("metrics", metrics_view),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),
     path("api/v1/ai/captions/", CaptionsView.as_view(), name="ai-captions"),
     path("api/v1/usage/", UsageView.as_view(), name="usage"),

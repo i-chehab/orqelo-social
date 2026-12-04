@@ -257,6 +257,8 @@ ORQELO_WEBHOOK_SECRET = env("ORQELO_WEBHOOK_SECRET", default="")
 # Orqelo backend -> this service, tenant-wide calls (suspend/resume/delete).
 # Empty = those routes answer 503.
 ORQELO_INTERNAL_KEY = env("ORQELO_INTERNAL_KEY", default="")
+# Prometheus scrape token for GET /metrics. Empty = /metrics answers 404.
+METRICS_TOKEN = env("METRICS_TOKEN", default="")
 # Set only while rotating: deliveries are signed with both (X-Webhook-Signature-V2-Previous).
 ORQELO_WEBHOOK_SECRET_PREVIOUS = env("ORQELO_WEBHOOK_SECRET_PREVIOUS", default="")
 WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)

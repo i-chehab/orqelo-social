@@ -309,6 +309,24 @@ after publishing (`PostMetric`, kinds `d1`/`d7`). Collected today:
 - LinkedIn and TikTok: not yet (each needs another permission).
 Metrics a platform doesn't report are left out (shown as "—"), not counted as 0.
 
+## Monitoring (Prometheus)
+Set `METRICS_TOKEN` and scrape `GET /metrics` with `Authorization: Bearer <token>`
+(unset: 404). Values are read from the database on each scrape, so they are
+right across all web and Celery processes. All gauges, prefixed `orqelo_social_`:
+
+| Metric | Meaning |
+|---|---|
+| `targets{status}` | post targets in each status |
+| `dispatch_lag_seconds` | oldest due target not yet picked up (beat or dispatcher stuck) |
+| `queue_wait_seconds` | oldest queued target waiting for a worker (workers down or busy) |
+| `published_24h{platform}`, `failed_24h{platform}` | outcomes in the last 24 h |
+| `accounts{platform,status}` | connected accounts, incl. `needs_reauth` |
+| `webhooks_pending`, `webhooks_pending_oldest_seconds`, `webhooks_given_up` | delivery to Orqelo |
+
+Suggested alerts (tune to taste): `dispatch_lag_seconds > 120`,
+`queue_wait_seconds > 600`, `webhooks_given_up > 0`,
+`webhooks_pending_oldest_seconds > 900`, and `failed_24h` well above its usual level.
+
 ## Error tracking
 Set `SENTRY_DSN` to send errors to Sentry (Django + Celery). User info,
 request bodies and local variables are not collected, so tokens stay out of
