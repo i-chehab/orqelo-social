@@ -137,6 +137,19 @@ META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
     "instagram_basic",
     "instagram_content_publish",
 ])
+# LinkedIn app (linkedin.com/developers): products "Sign In with LinkedIn using
+# OpenID Connect" + "Share on LinkedIn". Tokens last 60 days; refresh tokens are
+# only issued to approved partners, so users reconnect when a token expires.
+LINKEDIN_CLIENT_ID = env("LINKEDIN_CLIENT_ID", default="")
+LINKEDIN_CLIENT_SECRET = env("LINKEDIN_CLIENT_SECRET", default="")
+LINKEDIN_OAUTH_REDIRECT_URI = env(
+    "LINKEDIN_OAUTH_REDIRECT_URI", default="http://localhost:8000/oauth/linkedin/callback"
+)
+LINKEDIN_OAUTH_SCOPES = env.list("LINKEDIN_OAUTH_SCOPES", default=["openid", "profile", "w_member_social"])
+# YYYYMM. Versions are sunset about a year after release; check LinkedIn's
+# versioning page and bump this before it expires.
+LINKEDIN_API_VERSION = env("LINKEDIN_API_VERSION", default="202611")
+
 # Hosts allowed in return_url (where the user lands after connecting).
 ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhost"])
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)

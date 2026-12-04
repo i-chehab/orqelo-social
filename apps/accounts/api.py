@@ -26,8 +26,8 @@ class SocialAccountViewSet(
 ):
     """Connected accounts.
 
-    POST is a temporary way to register a token by hand while building.
-    It will be replaced by per-platform OAuth connect/callback endpoints.
+    Normally accounts arrive through /api/v1/connect/{provider}/. POST here
+    registers a token by hand, for testing.
     """
 
     serializer_class = SocialAccountSerializer

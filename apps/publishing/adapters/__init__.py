@@ -10,7 +10,8 @@ from .base import (
 )
 from .facebook import FacebookPageAdapter
 from .instagram import InstagramAdapter
-from .stubs import LinkedInAdapter, TikTokAdapter, YouTubeAdapter
+from .linkedin import LinkedInAdapter
+from .stubs import TikTokAdapter, YouTubeAdapter
 
 REGISTRY: dict[str, type[BaseAdapter]] = {
     Platform.INSTAGRAM: InstagramAdapter,

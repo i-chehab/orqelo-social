@@ -74,6 +74,11 @@ def publish_target(self, target_id: int) -> str:
     account = target.account
     if account.status != SocialAccount.Status.ACTIVE:
         return _finish_failed(target, f"Account is {account.status}; reconnect it.")
+    if account.token_expires_at and account.token_expires_at <= now:
+        SocialAccount.objects.filter(id=account.id).update(
+            status=SocialAccount.Status.NEEDS_REAUTH
+        )
+        return _finish_failed(target, "Access token expired; reconnect the account.")
 
     adapter = get_adapter(account)
     try:

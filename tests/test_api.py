@@ -67,15 +67,15 @@ def test_draft_when_no_schedule(api, ig_account, image):
     assert PostTarget.objects.get().status == S.DRAFT
 
 
-def test_adapter_validation_blocks_scheduling(api, ig_account, li_account, image):
+def test_adapter_validation_blocks_scheduling(api, ig_account, stub_account, image):
     r = api().post(
         "/api/v1/posts/",
-        {"caption": "x", "account_ids": [ig_account.id, li_account.id],
+        {"caption": "x", "account_ids": [ig_account.id, stub_account.id],
          "media_ids": [image.id], "scheduled_at": LATER()},
         format="json",
     )
     assert r.status_code == 400
-    assert str(li_account.id) in r.json()["targets"]
+    assert str(stub_account.id) in r.json()["targets"]
     assert not Post.objects.exists()  # rolled back
 
 
@@ -121,9 +121,9 @@ def test_cannot_edit_published(api, ig_account, image):
     assert r.status_code == 400
 
 
-def test_publish_now_validation_failure_rolls_back(api, li_account, image):
+def test_publish_now_validation_failure_rolls_back(api, stub_account, image):
     pid = api().post(
-        "/api/v1/posts/", {"account_ids": [li_account.id], "media_ids": [image.id]}, format="json"
+        "/api/v1/posts/", {"account_ids": [stub_account.id], "media_ids": [image.id]}, format="json"
     ).json()["id"]
     r = api().post(f"/api/v1/posts/{pid}/publish-now/")
     assert r.status_code == 400

@@ -52,7 +52,16 @@ def ig_account(tenant):
 @pytest.fixture
 def li_account(tenant):
     return SocialAccount.objects.create(
-        tenant=tenant, platform=Platform.LINKEDIN, external_id="urn:li:person:x", access_token="LI"
+        tenant=tenant, platform=Platform.LINKEDIN, external_id="urn:li:person:abc",
+        display_name="Ibrahim", access_token="LI-TOKEN",
+    )
+
+
+@pytest.fixture
+def stub_account(tenant):
+    """An account on a platform whose adapter isn't implemented yet."""
+    return SocialAccount.objects.create(
+        tenant=tenant, platform=Platform.TIKTOK, external_id="tt1", access_token="TT"
     )
 
 

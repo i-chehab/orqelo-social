@@ -3,10 +3,10 @@
 Multi-platform post scheduler, built as a separate service for Orqelo.
 Orqelo calls it over a REST API with a JWT, and shows it as a "Social" tab.
 
-**Status:** Instagram and Facebook Page publishing and the Meta connect flow
-are implemented and covered by tests against mocked Graph API responses (not
-yet run against the live API). LinkedIn, YouTube and TikTok are stubs that
-reject scheduling with a clear error.
+**Status:** Instagram, Facebook Page and LinkedIn (personal profile)
+publishing, plus the Meta and LinkedIn connect flows, are implemented and
+covered by tests against mocked API responses (not yet run against the live
+APIs). YouTube and TikTok are stubs that reject scheduling with a clear error.
 
 ## Stack
 Django 6.1 + DRF, Celery 5 + Redis, PostgreSQL, S3-compatible storage (MinIO locally).
@@ -67,10 +67,32 @@ photo story, video story (≤60 s), reel (3–90 s). A plain feed video is not
 supported yet (Meta's video-post endpoint needs the Resumable Upload API);
 use the reel format. Meta caps API-published reels at 30 per Page per 24 h.
 
+LinkedIn (personal profile): text, single image, single video (3 s–30 min,
+≤500 MB, chunked upload), multi-image (2–20 images). No stories or reels.
+Company pages need `w_organization_social` (separate LinkedIn review) and
+aren't supported yet.
+
 Meta downloads all media itself: `MEDIA_PUBLIC_BASE_URL` must be public, and
 for videos the host's robots.txt must allow `facebookexternalhit/1.1`.
 
-## Connecting Meta accounts (Facebook Pages + Instagram)
+## Connecting accounts
+Same flow for every provider (`meta`, `linkedin`):
+`POST /api/v1/connect/{provider}/` with `{"return_url": ...}` returns
+`authorize_url`; the provider redirects to `/oauth/{provider}/callback`; the
+browser lands on `return_url?{provider}=connected&count=N` or
+`?{provider}=error&reason=...`. The signed `state` is bound to the provider
+and expires after 15 minutes.
+
+### LinkedIn
+Products on the LinkedIn app: "Sign In with LinkedIn using OpenID Connect"
+and "Share on LinkedIn" (scopes `openid profile w_member_social`). Add
+`LINKEDIN_OAUTH_REDIRECT_URI` to the app's authorized redirect URLs.
+Tokens last 60 days; LinkedIn gives refresh tokens only to approved partners,
+so an expired account is flagged `needs_reauth` and the user reconnects.
+`LINKEDIN_API_VERSION` (YYYYMM) must be a version LinkedIn still supports;
+they sunset about a year after release.
+
+### Meta (Facebook Pages + Instagram)
 1. Orqelo calls `POST /api/v1/connect/meta/` with `{"return_url": "https://app.orqelo.com/social"}`
    and redirects the browser to the returned `authorize_url`.
 2. Meta redirects to `/oauth/meta/callback`. We exchange the code, upgrade to a
@@ -91,8 +113,8 @@ through App Review before going live.
 ## API (v1)
 | Method | Path | |
 |---|---|---|
-| POST | `/api/v1/connect/meta/` | returns the Facebook dialog URL |
-| GET | `/oauth/meta/callback` | public; Meta redirects here |
+| POST | `/api/v1/connect/{provider}/` | `meta` or `linkedin`; returns the consent URL |
+| GET | `/oauth/{provider}/callback` | public; the provider redirects here |
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
 | GET/POST | `/api/v1/media/` | multipart upload (jpeg, png, mp4, mov) |
 | CRUD | `/api/v1/posts/` | `account_ids`, `media_ids`, `format`, `caption`, `scheduled_at` |
@@ -100,8 +122,8 @@ through App Review before going live.
 | POST | `/api/v1/posts/{id}/publish-now/` | |
 
 ## Next steps
-1. Test the Meta flow end to end with a real app in development mode.
-2. LinkedIn adapter + OAuth (personal first; company pages need w_organization_social).
+1. Test the Meta and LinkedIn flows end to end with real apps.
+2. LinkedIn company pages (w_organization_social).
 3. YouTube Shorts adapter. Check whether unverified projects still get forced private.
 4. TikTok: inbox/draft upload until the Content Posting API audit passes.
 5. Facebook feed video via the Resumable Upload API.

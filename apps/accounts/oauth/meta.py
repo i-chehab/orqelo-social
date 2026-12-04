@@ -12,42 +12,28 @@
    or ?meta=error&reason=...
 """
 
-import secrets
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode
 
 from django.conf import settings
-from django.core import signing
 from django.db import transaction
 
 from apps.publishing.adapters.meta import MetaGraph
 from apps.tenants.models import Tenant
 
-from .models import Platform, SocialAccount
+from ..models import Platform, SocialAccount
+from .common import ConnectError, make_state, tenant_from_state
 
-STATE_SALT = "orqelo-social.meta-oauth"
-STATE_MAX_AGE = 15 * 60
+NAME = "meta"
 MAX_PAGE_LISTS = 10  # pagination guard for /me/accounts
 
 
-class ConnectError(Exception):
-    """Short machine-readable reason, passed back to Orqelo in the redirect."""
+def is_configured() -> bool:
+    return bool(settings.META_APP_ID and settings.META_APP_SECRET)
 
 
 # ------------------------------------------------------------------ start
-def is_allowed_return_url(url: str) -> bool:
-    parsed = urlparse(url)
-    return (
-        parsed.scheme in ("https", "http")
-        and parsed.hostname in settings.ORQELO_RETURN_URL_HOSTS
-        and (parsed.scheme == "https" or parsed.hostname == "localhost")
-    )
-
-
 def build_authorize_url(tenant: Tenant, user_id: str, return_url: str) -> str:
-    state = signing.dumps(
-        {"tid": tenant.id, "uid": user_id, "ret": return_url, "n": secrets.token_urlsafe(8)},
-        salt=STATE_SALT,
-    )
+    state = make_state(NAME, tenant, user_id, return_url)
     params = {
         "client_id": settings.META_APP_ID,
         "redirect_uri": settings.META_OAUTH_REDIRECT_URI,
@@ -61,17 +47,10 @@ def build_authorize_url(tenant: Tenant, user_id: str, return_url: str) -> str:
     return f"https://www.facebook.com/{settings.META_GRAPH_VERSION}/dialog/oauth?{urlencode(params)}"
 
 
-def read_state(state: str) -> dict:
-    """Raises signing.BadSignature / SignatureExpired on tampered or old state."""
-    return signing.loads(state, salt=STATE_SALT, max_age=STATE_MAX_AGE)
-
-
 # --------------------------------------------------------------- callback
 def complete_connect(state: dict, code: str) -> int:
     """Exchange the code, store Page + Instagram accounts. Returns accounts saved."""
-    tenant = Tenant.objects.filter(id=state["tid"], is_active=True).first()
-    if not tenant:
-        raise ConnectError("tenant_not_found")
+    tenant = tenant_from_state(state)
 
     app = MetaGraph(None, label="Meta OAuth")
     try:

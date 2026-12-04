@@ -35,3 +35,11 @@ def upload(tenant_external_id: str, fileobj, content_type: str) -> tuple[str, st
 
 def delete(key: str) -> None:
     _client().delete_object(Bucket=settings.S3["BUCKET"], Key=key)
+
+
+def read_bytes(key: str, first: int | None = None, last: int | None = None) -> bytes:
+    """Read an object, or the inclusive byte range [first, last] of it."""
+    kwargs = {"Bucket": settings.S3["BUCKET"], "Key": key}
+    if first is not None:
+        kwargs["Range"] = f"bytes={first}-{last}"
+    return _client().get_object(**kwargs)["Body"].read()

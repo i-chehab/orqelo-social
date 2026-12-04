@@ -5,7 +5,7 @@ import responses
 from django.conf import settings
 from django.core import signing
 
-from apps.accounts import oauth_meta
+from apps.accounts.oauth import common
 from apps.accounts.models import Platform, SocialAccount
 from apps.tenants.models import Tenant
 
@@ -54,7 +54,7 @@ def test_start_returns_dialog_url(api):
     assert url.netloc == "www.facebook.com" and url.path.endswith("/dialog/oauth")
     assert q["client_id"] == "APPID" and q["response_type"] == "code"
     assert "pages_manage_posts" in q["scope"] and "instagram_content_publish" in q["scope"]
-    st = oauth_meta.read_state(q["state"])
+    st = common.read_state("meta", q["state"])
     assert st["ret"] == RETURN and st["uid"] == "u1"
 
 
@@ -159,5 +159,16 @@ def test_callback_rejects_tampered_state(client):
 
 def test_callback_rejects_expired_state(api, client, monkeypatch):
     state = state_from(start(api).json()["authorize_url"])
-    monkeypatch.setattr(oauth_meta, "STATE_MAX_AGE", -1)
+    monkeypatch.setattr(common, "STATE_MAX_AGE", -1)
     assert client.get("/oauth/meta/callback", {"code": "C", "state": state}).status_code == 400
+
+
+def test_meta_state_rejected_by_linkedin_callback(api, client):
+    state = state_from(start(api).json()["authorize_url"])
+    assert client.get("/oauth/linkedin/callback", {"code": "C", "state": state}).status_code == 400
+
+
+def test_unknown_provider_404(api, client):
+    assert api().post("/api/v1/connect/myspace/", {"return_url": RETURN},
+                      format="json").status_code == 404
+    assert client.get("/oauth/myspace/callback").status_code == 404

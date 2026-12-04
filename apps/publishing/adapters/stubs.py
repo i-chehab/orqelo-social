@@ -1,8 +1,6 @@
 """Placeholders. Each gets a real adapter in its own milestone.
 
 Known constraints to design for (check current docs when implementing):
-- LinkedIn: w_member_social for personal profiles; company pages need
-  w_organization_social and an admin role. No stories.
 - YouTube: videos.insert (Shorts = short vertical video). Confirm whether
   uploads from unverified projects are still forced to private.
 - TikTok: unaudited clients can only post privately (max 5 users / 24h).
@@ -20,10 +18,6 @@ class _NotYet(BaseAdapter):
 
     def publish(self, target):
         self.validate(target)
-
-
-class LinkedInAdapter(_NotYet):
-    platform = "linkedin"
 
 
 class YouTubeAdapter(_NotYet):
