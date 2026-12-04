@@ -280,3 +280,48 @@ def test_posts_as_organization(tenant):
     posts = responses.post(f"{API}/posts", status=201, headers={"x-restli-id": "urn:li:share:9"})
     LinkedInAdapter(org).publish(target_for(tenant, org, "feed", []))
     assert body(posts.calls[0])["author"] == "urn:li:organization:111"
+
+
+# ------------------------------------------------------------- link posts
+def with_opts(t, **opts):
+    t.options = opts
+    t.save()
+    return t
+
+
+@responses.activate
+def test_link_post_sends_article(tenant, li_account):
+    posts = responses.post(f"{API}/posts", status=201, headers={"x-restli-id": "urn:li:share:9"})
+    t = with_opts(target_for(tenant, li_account, "feed", []), link="https://acme.coffee/menu",
+                  link_title="  Winter menu ", link_description="New drinks")
+    LinkedInAdapter(li_account).publish(t)
+    assert body(posts.calls[0])["content"] == {"article": {
+        "source": "https://acme.coffee/menu", "title": "Winter menu", "description": "New drinks"}}
+
+
+@responses.activate
+def test_link_post_image_becomes_thumbnail(tenant, li_account, image, fake_storage):
+    responses.post(f"{API}/images?action=initializeUpload", json={"value": {
+        "uploadUrl": "https://www.linkedin.com/dms-uploads/t", "image": "urn:li:image:T"}})
+    responses.put("https://www.linkedin.com/dms-uploads/t", status=201)
+    posts = responses.post(f"{API}/posts", status=201, headers={"x-restli-id": "urn:li:share:10"})
+    t = with_opts(target_for(tenant, li_account, "feed", [image]), link="https://acme.coffee", link_title="Acme")
+    LinkedInAdapter(li_account).publish(t)
+    art = body(posts.calls[0])["content"]["article"]
+    assert art["thumbnail"] == "urn:li:image:T" and "media" not in body(posts.calls[0])["content"]
+
+
+@pytest.mark.parametrize("opts,msg", [
+    ({"link": "acme.coffee", "link_title": "x"}, "full web address"),
+    ({"link": "javascript:alert(1)", "link_title": "x"}, "full web address"),
+    ({"link": "https://acme.coffee"}, "title"),
+])
+def test_link_validation(tenant, li_account, opts, msg):
+    with pytest.raises(PermanentError, match=msg):
+        LinkedInAdapter(li_account).validate(with_opts(target_for(tenant, li_account, "feed", []), **opts))
+
+
+def test_link_with_video_refused(tenant, li_account, video):
+    t = with_opts(target_for(tenant, li_account, "feed", [video]), link="https://a.b", link_title="x")
+    with pytest.raises(PermanentError, match="not a video"):
+        LinkedInAdapter(li_account).validate(t)

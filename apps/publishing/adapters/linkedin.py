@@ -24,7 +24,7 @@ from django.utils import timezone
 from apps.posts import storage
 from apps.posts.models import MediaAsset, Post
 
-from .base import AuthError, BaseAdapter, PermanentError, PublishResult, RetryableError
+from .base import AuthError, BaseAdapter, PermanentError, PublishResult, RetryableError, check_link
 
 log = logging.getLogger(__name__)
 
@@ -101,8 +101,17 @@ class LinkedInAdapter(BaseAdapter):
         if target.post.format == Post.Format.FEED:
             if len(media) > 1:
                 raise PermanentError("Use the carousel format for more than one image.")
-            if not media and not target.caption:
+            if not media and not target.caption and not target.options.get("link"):
                 raise PermanentError("A text post needs a caption.")
+            if target.options.get("link"):
+                # LinkedIn doesn't read the page: we must send the preview's title
+                # (and thumbnail) ourselves (Posts API, article content).
+                check_link(target.options["link"])
+                if not (target.options.get("link_title") or "").strip():
+                    raise PermanentError("Give the LinkedIn link a title: LinkedIn doesn't read it from the page.")
+                if media and media[0].kind == MediaAsset.Kind.VIDEO:
+                    raise PermanentError(
+                        "A LinkedIn link post can take an image (shown as the link's preview), not a video.")
             if media and media[0].kind == MediaAsset.Kind.VIDEO:
                 v = media[0]
                 if v.size_bytes and v.size_bytes > MAX_VIDEO_BYTES:
@@ -124,7 +133,15 @@ class LinkedInAdapter(BaseAdapter):
         media = self.media_of(target.post)
 
         content = None
-        if target.post.format == Post.Format.CAROUSEL:
+        link = target.options.get("link") if target.post.format == Post.Format.FEED else None
+        if link:
+            article = {"source": link, "title": target.options["link_title"].strip()[:400]}
+            if (target.options.get("link_description") or "").strip():
+                article["description"] = target.options["link_description"].strip()[:4086]
+            if media:  # the attached image becomes the preview thumbnail
+                article["thumbnail"] = self._upload_images(media[:1], state)[0]
+            content = {"article": article}
+        elif target.post.format == Post.Format.CAROUSEL:
             urns = self._upload_images(media, state)
             content = {"multiImage": {"images": [{"id": u, "altText": ""} for u in urns]}}
         elif media and media[0].kind == MediaAsset.Kind.IMAGE:

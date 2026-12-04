@@ -404,6 +404,14 @@ const ar: Record<string, string> = {
   "That time has already passed.": "هذا الوقت قد مضى.",
   "Moved to {when}.": "نُقل إلى {when}.",
   "Drag a scheduled post to another day to move it.": "اسحب منشوراً مجدولاً إلى يوم آخر لنقله.",
+  "The link must be a full web address starting with https://": "يجب أن يكون الرابط عنواناً كاملاً يبدأ بـ https://",
+  "Facebook link posts can't also have an image or video": "منشورات الروابط على Facebook لا تقبل صورة أو فيديو أيضاً",
+  "Give the LinkedIn link a title": "أضف عنواناً لرابط LinkedIn",
+  "A LinkedIn link post can take an image, not a video": "منشور الرابط على LinkedIn يقبل صورة وليس فيديو",
+  "Facebook shows the page's own preview, so the post can't also have an image.": "يعرض Facebook معاينة الصفحة نفسها، لذلك لا يمكن إضافة صورة للمنشور.",
+  "Link title": "عنوان الرابط",
+  "Link description (optional)": "وصف الرابط (اختياري)",
+  "LinkedIn doesn't read the page, so the preview shows this title and description, with the post's image as the picture.": "لا يقرأ LinkedIn الصفحة، لذلك تعرض المعاينة هذا العنوان والوصف، مع صورة المنشور.",
 };
 
 export default ar;

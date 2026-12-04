@@ -32,7 +32,7 @@ from django.utils import timezone
 from apps.posts import storage
 from apps.posts.models import MediaAsset, Post
 
-from .base import AuthError, BaseAdapter, DeferError, PermanentError, PublishResult, RetryableError
+from .base import AuthError, BaseAdapter, DeferError, PermanentError, PublishResult, RetryableError, check_link
 from .meta import MetaGraph, raise_for_graph_error
 
 log = logging.getLogger(__name__)
@@ -69,6 +69,12 @@ class FacebookPageAdapter(BaseAdapter):
                     raise PermanentError("Reconnect Meta once to enable Facebook video posts.")
             if not media and not (target.caption or target.options.get("link")):
                 raise PermanentError("A text post needs a caption or a link.")
+            if target.options.get("link"):
+                check_link(target.options["link"])
+                if media:
+                    raise PermanentError(
+                        "A Facebook post with a link can't also have an image or video: Facebook "
+                        "shows the link's preview instead. Remove the media or the link.")
         elif post.format == Post.Format.CAROUSEL:
             if len(media) < 2:
                 raise PermanentError("A multi-photo post needs at least 2 images.")

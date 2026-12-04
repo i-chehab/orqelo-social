@@ -69,3 +69,12 @@ class BaseAdapter:
     @staticmethod
     def media_of(post: Post):
         return list(post.media.order_by("postmedia__position"))
+
+
+def check_link(url: str) -> None:
+    """A link option must be an absolute http(s) URL."""
+    from urllib.parse import urlparse
+
+    u = urlparse(url or "")
+    if u.scheme not in ("http", "https") or not u.netloc or len(url) > 2000:
+        raise PermanentError("The link must be a full web address starting with https://")

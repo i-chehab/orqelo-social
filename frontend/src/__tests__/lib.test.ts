@@ -173,3 +173,33 @@ describe("saved text", () => {
     expect(insertSnippet("", "hashtags", "#a #b", null).caption).toBe("#a #b");
   });
 });
+
+
+import { linkProblem } from "../lib/compose";
+
+describe("link posts", () => {
+  const opts = () => defaultOptions();
+  it("checks the address and the platform's rules", () => {
+    const o = opts();
+    o.facebook.link = "acme.coffee";
+    expect(linkProblem("facebook", "feed", o, [])).toMatch(/full web address/);
+    o.facebook.link = "https://acme.coffee";
+    expect(linkProblem("facebook", "feed", o, [])).toBeNull();
+    expect(linkProblem("facebook", "feed", o, [{ kind: "image" }])).toMatch(/can't also have/);
+    o.linkedin.link = "https://acme.coffee/menu";
+    expect(linkProblem("linkedin", "feed", o, [{ kind: "image" }])).toMatch(/title/);
+    o.linkedin.link_title = "Menu";
+    expect(linkProblem("linkedin", "feed", o, [{ kind: "image" }])).toBeNull();
+    expect(linkProblem("linkedin", "feed", o, [{ kind: "video" }])).toMatch(/not a video/);
+    expect(linkProblem("linkedin", "carousel", o, [{ kind: "video" }])).toBeNull();
+  });
+  it("sends LinkedIn link fields only for feed posts with a link", () => {
+    const o = opts();
+    Object.assign(o.linkedin, { link: " https://a.b ", link_title: " T ", link_description: "" });
+    const li = { id: 3, platform: "linkedin" } as never;
+    const feed = buildPostInput({ format: "feed", caption: "", scheduledAt: null, accounts: [li], mediaIds: [], options: o });
+    expect(feed.target_options["3"]).toEqual({ link: "https://a.b", link_title: "T" });
+    const car = buildPostInput({ format: "carousel", caption: "", scheduledAt: null, accounts: [li], mediaIds: [], options: o });
+    expect(car.target_options["3"]).toBeUndefined();
+  });
+});

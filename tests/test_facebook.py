@@ -256,3 +256,12 @@ def test_reel_minimum_resolution(tenant, page, video):
     video.width, video.height = 1080, 1920
     video.save()
     FacebookPageAdapter(page).validate(target_for(tenant, page, "reel", [video]))
+
+
+def test_link_with_media_refused_and_bad_link(tenant, page, image):
+    from apps.publishing.adapters import PermanentError
+    from apps.publishing.adapters.facebook import FacebookPageAdapter
+    with pytest.raises(PermanentError, match="can't also have an image"):
+        FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [image], options={"link": "https://a.b"}))
+    with pytest.raises(PermanentError, match="full web address"):
+        FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [], options={"link": "a.b"}))

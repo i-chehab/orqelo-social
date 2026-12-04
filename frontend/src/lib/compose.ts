@@ -1,10 +1,13 @@
 import type { Platform, PostFormat, PostInput, SocialAccount } from "../api";
+import { t } from "../i18n";
 
 /** Options the composer collects per platform, applied to every account on it. */
 export interface PlatformOptions {
   /** Applies to every platform that has an AI label in its API. */
   common: { ai_generated: boolean };
   facebook: { link: string };
+  /** LinkedIn doesn't read the page, so the preview's title is ours to send. */
+  linkedin: { link: string; link_title: string; link_description: string };
   instagram: { share_to_feed: boolean };
   youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
   tiktok: TikTokOptions;
@@ -26,6 +29,7 @@ export function defaultOptions(): PlatformOptions {
   return {
     common: { ai_generated: false },
     facebook: { link: "" },
+    linkedin: { link: "", link_title: "", link_description: "" },
     instagram: { share_to_feed: true },
     youtube: { title: "", privacy: "public", made_for_kids: false },
     tiktok: {
@@ -50,6 +54,13 @@ function platformOptions(platform: Platform, format: PostFormat, opts: PlatformO
   switch (platform) {
     case "facebook":
       return format === "feed" && opts.facebook.link.trim() ? { link: opts.facebook.link.trim() } : {};
+    case "linkedin": {
+      const l = opts.linkedin;
+      if (format !== "feed" || !l.link.trim()) return {};
+      const o: Record<string, unknown> = { link: l.link.trim(), link_title: l.link_title.trim() };
+      if (l.link_description.trim()) o.link_description = l.link_description.trim();
+      return o;
+    }
     case "instagram":
       return format === "reel" ? { share_to_feed: opts.instagram.share_to_feed } : {};
     case "youtube": {
@@ -109,6 +120,11 @@ export function optionsFromTargets(
     const v = t.options;
     if (v.ai_generated === true) o.common.ai_generated = true;
     if (t.platform === "facebook" && typeof v.link === "string") o.facebook.link = v.link;
+    if (t.platform === "linkedin" && typeof v.link === "string") {
+      o.linkedin.link = v.link;
+      o.linkedin.link_title = typeof v.link_title === "string" ? v.link_title : "";
+      o.linkedin.link_description = typeof v.link_description === "string" ? v.link_description : "";
+    }
     if (t.platform === "instagram" && typeof v.share_to_feed === "boolean") o.instagram.share_to_feed = v.share_to_feed;
     if (t.platform === "youtube") {
       if (typeof v.title === "string") o.youtube.title = v.title;
@@ -123,4 +139,21 @@ export function optionsFromTargets(
     }
   }
   return o;
+}
+
+
+/** Link rules the platforms enforce, checked before posting. */
+export function linkProblem(
+  platform: Platform, format: PostFormat, opts: PlatformOptions, media: { kind: "image" | "video" }[],
+): string | null {
+  if (format !== "feed") return null;
+  const link = platform === "facebook" ? opts.facebook.link.trim() : platform === "linkedin" ? opts.linkedin.link.trim() : "";
+  if (!link) return null;
+  if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link)) return t("The link must be a full web address starting with https://");
+  if (platform === "facebook" && media.length) return t("Facebook link posts can't also have an image or video");
+  if (platform === "linkedin") {
+    if (!opts.linkedin.link_title.trim()) return t("Give the LinkedIn link a title");
+    if (media.some((m) => m.kind === "video")) return t("A LinkedIn link post can take an image, not a video");
+  }
+  return null;
 }

@@ -9,7 +9,7 @@ import { insertSnippet } from "../lib/snippets";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
-import { AI_LABEL_PLATFORMS, buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
+import { AI_LABEL_PLATFORMS, buildPostInput, defaultOptions, linkProblem, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
 import { ACCEPT, checkFile, fmtDuration, readMeta } from "../lib/media";
 import { checkPlatform, FORMAT_LABELS, PLATFORMS } from "../lib/platforms";
@@ -186,7 +186,8 @@ const issues = computed(() =>
     account: a,
     problem: targetErrors.value[String(a.id)]
       ?? checkPlatform(a.platform, format.value, mediaKinds.value, caption.value)
-      ?? tiktokIssue(a),
+      ?? tiktokIssue(a)
+      ?? linkProblem(a.platform, format.value, options, mediaKinds.value),
   })),
 );
 const blocking = computed(() => issues.value.filter((i) => i.problem));
@@ -195,6 +196,7 @@ const failedUploads = computed(() => items.value.some((i) => i.error));
 
 const hasOptions = computed(() =>
   (platforms.value.includes("facebook") && format.value === "feed") ||
+  (platforms.value.includes("linkedin") && format.value === "feed") ||
   (platforms.value.includes("instagram") && format.value === "reel") ||
   platforms.value.includes("youtube") ||
   platforms.value.includes("tiktok"),
@@ -577,7 +579,26 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <label class="field">
               <span>{{ $t("Link (optional)") }}</span>
               <input v-model="options.facebook.link" class="input" type="url" placeholder="https://" :disabled="locked" />
+              <span class="hint">{{ $t("Facebook shows the page's own preview, so the post can't also have an image.") }}</span>
             </label>
+          </div>
+          <div v-if="platforms.includes('linkedin') && format === 'feed'" class="opt">
+            <h3>LinkedIn</h3>
+            <label class="field">
+              <span>{{ $t("Link (optional)") }}</span>
+              <input v-model="options.linkedin.link" class="input" type="url" placeholder="https://" :disabled="locked" />
+            </label>
+            <template v-if="options.linkedin.link.trim()">
+              <label class="field">
+                <span>{{ $t("Link title") }}</span>
+                <input v-model="options.linkedin.link_title" dir="auto" class="input" maxlength="400" :disabled="locked" />
+              </label>
+              <label class="field">
+                <span>{{ $t("Link description (optional)") }}</span>
+                <input v-model="options.linkedin.link_description" dir="auto" class="input" :disabled="locked" />
+              </label>
+              <p class="hint">{{ $t("LinkedIn doesn't read the page, so the preview shows this title and description, with the post's image as the picture.") }}</p>
+            </template>
           </div>
           <div v-if="platforms.includes('instagram') && format === 'reel'" class="opt">
             <h3>Instagram</h3>
