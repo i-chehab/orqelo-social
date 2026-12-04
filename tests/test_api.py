@@ -145,3 +145,29 @@ def test_media_upload_rejects_type(api, tenant):
 
 def test_openapi_schema_public(client):
     assert client.get("/api/schema/").status_code == 200
+
+
+def test_list_filters(api, ig_account, image):
+    c = api()
+    soon = (timezone.now() + timedelta(days=1)).isoformat()
+    later = (timezone.now() + timedelta(days=40)).isoformat()
+    for when in (soon, later, None):
+        c.post("/api/v1/posts/", {"account_ids": [ig_account.id], "media_ids": [image.id],
+                                  **({"scheduled_at": when} if when else {})}, format="json")
+    window = {"from": timezone.now().isoformat(),
+              "to": (timezone.now() + timedelta(days=7)).isoformat()}
+    assert c.get("/api/v1/posts/", window).json()["count"] == 1
+    assert c.get("/api/v1/posts/", {"unscheduled": "true"}).json()["count"] == 1
+    assert c.get("/api/v1/posts/", {"status": "scheduled"}).json()["count"] == 2
+    assert c.get("/api/v1/posts/", {"from": "nope"}).status_code == 400
+    assert c.get("/api/v1/posts/", {"page_size": 1}).json()["next"]
+
+
+def test_dev_token_command(settings):
+    from io import StringIO
+
+    from django.core.management import call_command
+    settings.DEBUG = True
+    out = StringIO()
+    call_command("dev_token", "--tenant", "x", stdout=out)
+    assert out.getvalue().count(".") == 2

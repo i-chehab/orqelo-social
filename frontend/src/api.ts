@@ -1,0 +1,189 @@
+// Thin client for the Orqelo Social API.
+// Orqelo supplies the JWT. When embedded, call configure({ getToken }) once;
+// in standalone dev the token comes from VITE_DEV_TOKEN or the dev login screen.
+
+export type Platform = "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok";
+export type Provider = "meta" | "linkedin" | "youtube" | "tiktok";
+export type PostFormat = "feed" | "carousel" | "reel" | "story";
+export type TargetStatus =
+  | "draft" | "scheduled" | "queued" | "publishing" | "processing"
+  | "published" | "in_inbox" | "failed" | "cancelled";
+
+export interface SocialAccount {
+  id: number;
+  platform: Platform;
+  external_id: string;
+  display_name: string;
+  status: "active" | "needs_reauth" | "disabled";
+  token_expires_at: string | null;
+  scopes: string[];
+  extra: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface MediaAsset {
+  id: number;
+  kind: "image" | "video";
+  public_url: string;
+  mime_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+  created_at: string;
+}
+
+export interface PostTarget {
+  id: number;
+  account: number;
+  platform: Platform;
+  account_name: string;
+  status: TargetStatus;
+  publish_at: string | null;
+  caption_override: string;
+  options: Record<string, unknown>;
+  attempts: number;
+  external_post_id: string;
+  external_url: string;
+  last_error: string;
+  published_at: string | null;
+}
+
+export interface Post {
+  id: number;
+  format: PostFormat;
+  caption: string;
+  scheduled_at: string | null;
+  media: MediaAsset[];
+  targets: PostTarget[];
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PostInput {
+  format: PostFormat;
+  caption: string;
+  scheduled_at: string | null;
+  account_ids: number[];
+  media_ids: number[];
+  target_options: Record<string, Record<string, unknown>>;
+}
+
+export interface Page<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+/** Error from the API. `fields` holds DRF validation errors when present. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public fields: Record<string, unknown> = {},
+  ) {
+    super(ApiError.summarize(status, fields));
+  }
+
+  static summarize(status: number, fields: Record<string, unknown>): string {
+    if (typeof fields.detail === "string") return fields.detail;
+    const parts: string[] = [];
+    for (const [key, value] of Object.entries(fields)) {
+      if (key === "targets") continue; // shown per account by the composer
+      const text = Array.isArray(value) ? value.join(" ") : typeof value === "string" ? value : "";
+      if (text) parts.push(key === "non_field_errors" ? text : `${key}: ${text}`);
+    }
+    return parts.join(" · ") || `Request failed (${status})`;
+  }
+
+  /** Per-account errors returned as {"targets": {"<account id>": "message"}}. */
+  get targetErrors(): Record<string, string> {
+    const t = this.fields.targets;
+    return t && typeof t === "object" ? (t as Record<string, string>) : {};
+  }
+}
+
+const TOKEN_KEY = "orqelo_social_token";
+
+let config = {
+  baseUrl: import.meta.env.VITE_API_BASE ?? "",
+  getToken: (): string | null => readStoredToken() ?? import.meta.env.VITE_DEV_TOKEN ?? null,
+};
+
+export function configure(opts: Partial<typeof config>) {
+  config = { ...config, ...opts };
+}
+
+function readStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function storeDevToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage unavailable: token lasts for this page only */
+    if (token) configure({ getToken: () => token });
+  }
+}
+
+export function hasToken(): boolean {
+  return !!config.getToken();
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = config.getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const res = await fetch(`${config.baseUrl}${path}`, { method, headers, body: payload });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data as T;
+}
+
+function qs(params: Record<string, string | number | boolean | undefined | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export const api = {
+  accounts: {
+    list: () => request<Page<SocialAccount>>("GET", "/api/v1/accounts/?page_size=200"),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/accounts/${id}/`),
+  },
+  connect: (provider: Provider, returnUrl: string) =>
+    request<{ authorize_url: string }>("POST", `/api/v1/connect/${provider}/`, { return_url: returnUrl }),
+  media: {
+    upload: (file: File, meta: { width?: number; height?: number; duration_seconds?: number }) => {
+      const form = new FormData();
+      form.append("file", file);
+      for (const [k, v] of Object.entries(meta)) if (v !== undefined) form.append(k, String(v));
+      return request<MediaAsset>("POST", "/api/v1/media/", form);
+    },
+  },
+  posts: {
+    list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; page_size?: number; page?: number } = {}) =>
+      request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),
+    get: (id: number) => request<Post>("GET", `/api/v1/posts/${id}/`),
+    create: (input: PostInput) => request<Post>("POST", "/api/v1/posts/", input),
+    update: (id: number, input: Partial<PostInput>) => request<Post>("PATCH", `/api/v1/posts/${id}/`, input),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/posts/${id}/`),
+    cancel: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/cancel/`),
+    publishNow: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/publish-now/`),
+  },
+};

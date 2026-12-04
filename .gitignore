@@ -4,3 +4,5 @@ __pycache__/
 .env
 staticfiles/
 .pytest_cache/
+node_modules/
+frontend/dist/

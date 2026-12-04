@@ -1,0 +1,12 @@
+import { createRouter, createWebHistory } from "vue-router";
+
+export const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: "/", redirect: "/posts" },
+    { path: "/posts", name: "posts", component: () => import("./views/PostsView.vue") },
+    { path: "/compose", name: "compose", component: () => import("./views/ComposerView.vue") },
+    { path: "/compose/:id(\\d+)", name: "edit", component: () => import("./views/ComposerView.vue"), props: true },
+    { path: "/accounts", name: "accounts", component: () => import("./views/AccountsView.vue") },
+  ],
+});

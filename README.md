@@ -30,6 +30,36 @@ Without Docker: create a venv, `pip install -r requirements-dev.txt`, point
 
 Tests: `pytest` (needs Postgres, because the dispatcher uses `SKIP LOCKED`).
 
+## Frontend (`frontend/`)
+Vue 3 + Vite + TypeScript. Pages: **Posts** (month calendar and list with
+Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
+accounts, format, caption, media upload, per-platform options, live checks per
+account, schedule / publish now / draft), **Accounts** (connect, reconnect,
+disconnect, expiry warnings).
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api and /oauth to :8000
+npm test           # unit tests (vitest)
+npm run build      # type-check + production build into dist/
+```
+
+Local sign-in: `python manage.py dev_token` (DEBUG only) prints a JWT; paste it
+on the first screen, or set `VITE_DEV_TOKEN`.
+
+Inside Orqelo: serve `dist/` under a path (build with `VITE_BASE=/social/`)
+behind the same domain as the API, and pass Orqelo's token in before mounting:
+
+```ts
+import { configure } from "./api";
+configure({ getToken: () => orqeloSession.token, baseUrl: "https://social-api.example.com" });
+```
+
+Add the UI's host to `ORQELO_RETURN_URL_HOSTS` so OAuth can send users back
+to the Accounts page. If the UI and API are on different origins, the API
+also needs CORS headers (not set up yet).
+
 ## Auth (Orqelo -> this service)
 Orqelo signs a JWT with `ORQELO_JWT_KEY` (HS256) containing
 `sub` (user ID), `tid` (tenant ID), `iss`, `aud`, `exp`, and optionally `name`.
@@ -150,8 +180,8 @@ through App Review before going live.
 | POST | `/api/v1/posts/{id}/publish-now/` | |
 
 ## Next steps
-1. Frontend (Vue): connect accounts, composer, calendar, status.
-2. Test every platform end to end with real apps.
+1. Test every platform end to end with real apps.
+2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. LinkedIn company pages (w_organization_social); TikTok photo posts;
    Facebook feed video via the Resumable Upload API.
 4. Per-Page reel quota, media cleanup task, token health check, Sentry.

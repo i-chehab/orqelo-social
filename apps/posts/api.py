@@ -1,8 +1,11 @@
 from django.db import transaction
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from django.utils.dateparse import parse_datetime
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, parsers, serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.accounts.models import SocialAccount
@@ -190,15 +193,42 @@ def _apply_schedule(post: Post) -> None:
         raise serializers.ValidationError({"targets": errors})
 
 
+class PostPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = "page_size"
+    max_page_size = 500
+
+
+@extend_schema_view(list=extend_schema(parameters=[
+    OpenApiParameter("from", OpenApiTypes.DATETIME, description="scheduled_at >= from"),
+    OpenApiParameter("to", OpenApiTypes.DATETIME, description="scheduled_at < to"),
+    OpenApiParameter("status", str, description="has a target with this status"),
+    OpenApiParameter("unscheduled", bool, description="only posts without scheduled_at"),
+]))
 class PostViewSet(viewsets.ModelViewSet):
     serializer_class = PostSerializer
     queryset = Post.objects.none()
+    pagination_class = PostPagination
 
     def get_queryset(self):
-        return (
+        qs = (
             Post.objects.for_tenant(self.request.user.tenant)
             .prefetch_related("media", "targets__account")
         )
+        if self.action != "list":
+            return qs
+        p = self.request.query_params
+        for key, lookup in (("from", "scheduled_at__gte"), ("to", "scheduled_at__lt")):
+            if p.get(key):
+                value = parse_datetime(p[key])
+                if value is None:
+                    raise serializers.ValidationError({key: "Use an ISO 8601 datetime."})
+                qs = qs.filter(**{lookup: value})
+        if p.get("status"):
+            qs = qs.filter(targets__status=p["status"]).distinct()
+        if p.get("unscheduled") in ("1", "true"):
+            qs = qs.filter(scheduled_at__isnull=True)
+        return qs
 
     def perform_destroy(self, post):
         if post.targets.exclude(status__in=EDITABLE).exists():

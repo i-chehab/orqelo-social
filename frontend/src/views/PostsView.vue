@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { api, type Post, type TargetStatus } from "../api";
+import PlatformLabel from "../components/PlatformLabel.vue";
+import PostDetail from "../components/PostDetail.vue";
+import StatusBadge from "../components/StatusBadge.vue";
+import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
+import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
+
+const route = useRoute();
+const router = useRouter();
+
+type View = "calendar" | "list";
+type Tab = "upcoming" | "drafts" | "failed" | "published" | "inbox";
+const TABS: { id: Tab; label: string; params: { status?: TargetStatus; unscheduled?: boolean } }[] = [
+  { id: "upcoming", label: "Scheduled", params: { status: "scheduled" } },
+  { id: "drafts", label: "Drafts", params: { unscheduled: true } },
+  { id: "failed", label: "Failed", params: { status: "failed" } },
+  { id: "inbox", label: "In app inbox", params: { status: "in_inbox" } },
+  { id: "published", label: "Published", params: { status: "published" } },
+];
+const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2024, 0, 1 + i)),
+); // 2024-01-01 was a Monday
+
+const view = computed<View>(() => (route.query.view === "list" ? "list" : "calendar"));
+const tab = computed<Tab>(() => (TABS.some((t) => t.id === route.query.tab) ? (route.query.tab as Tab) : "upcoming"));
+const month = ref(startOfMonth(new Date()));
+const posts = ref<Post[]>([]);
+const loading = ref(false);
+const error = ref("");
+const open = ref<Post | null>(null);
+const today = new Date();
+
+const days = computed(() => monthGrid(month.value));
+const byDay = computed(() => {
+  const map = new Map<string, Post[]>();
+  for (const p of posts.value) {
+    if (!p.scheduled_at) continue;
+    const d = new Date(p.scheduled_at);
+    const key = d.toDateString();
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(p);
+  }
+  for (const list of map.values()) list.sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!));
+  return map;
+});
+
+function setQuery(q: Record<string, string | undefined>) {
+  router.replace({ query: { ...route.query, ...q } });
+}
+
+/** One status for the whole post: the "worst" target wins, so failures stand out. */
+function overall(p: Post): TargetStatus {
+  const order: TargetStatus[] = ["failed", "publishing", "processing", "queued", "in_inbox", "scheduled", "draft", "published", "cancelled"];
+  return order.find((s) => p.targets.some((t) => t.status === s)) ?? "draft";
+}
+
+async function load() {
+  loading.value = true;
+  error.value = "";
+  try {
+    if (view.value === "calendar") {
+      const grid = days.value;
+      const from = grid[0];
+      const to = new Date(grid[41].getFullYear(), grid[41].getMonth(), grid[41].getDate() + 1);
+      posts.value = (await api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 })).results;
+    } else {
+      const t = TABS.find((x) => x.id === tab.value)!;
+      posts.value = (await api.posts.list({ ...t.params, page_size: 100 })).results;
+      if (tab.value === "upcoming") posts.value.sort((a, b) => (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""));
+    }
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function openPost(id: number) {
+  const found = posts.value.find((p) => p.id === id);
+  try {
+    open.value = found ?? (await api.posts.get(id));
+  } catch {
+    setQuery({ open: undefined });
+  }
+}
+
+function select(p: Post) {
+  open.value = p;
+  setQuery({ open: String(p.id) });
+}
+
+function close() {
+  open.value = null;
+  setQuery({ open: undefined });
+}
+
+function onChanged(updated: Post | null) {
+  if (updated) open.value = updated;
+  else close();
+  load();
+}
+
+function shiftMonth(n: number) {
+  month.value = addMonths(month.value, n);
+}
+
+watch([view, tab, month], load);
+onMounted(async () => {
+  await load();
+  if (route.query.open) openPost(Number(route.query.open));
+});
+</script>
+
+<template>
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Posts</h1>
+        <p>Everything scheduled, sent and waiting.</p>
+      </div>
+      <span class="spacer" />
+      <div class="seg" role="tablist" aria-label="View">
+        <button :class="{ on: view === 'calendar' }" @click="setQuery({ view: undefined })">Calendar</button>
+        <button :class="{ on: view === 'list' }" @click="setQuery({ view: 'list' })">List</button>
+      </div>
+    </div>
+
+    <p v-if="error" class="error-text">Couldn't load posts: {{ error }}</p>
+
+    <!-- calendar -->
+    <section v-if="view === 'calendar'" class="card cal">
+      <div class="cal-head">
+        <button class="btn ghost sm" aria-label="Previous month" @click="shiftMonth(-1)">‹</button>
+        <h2>{{ fmtMonth(month) }}</h2>
+        <button class="btn ghost sm" aria-label="Next month" @click="shiftMonth(1)">›</button>
+        <button class="btn sm" @click="month = startOfMonth(new Date())">Today</button>
+        <span class="spacer" />
+        <span v-if="loading" class="muted">Loading…</span>
+      </div>
+      <div class="grid">
+        <div v-for="w in WEEKDAYS" :key="w" class="wd">{{ w }}</div>
+        <div
+          v-for="d in days" :key="d.toISOString()" class="day"
+          :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today) }"
+        >
+          <span class="num">{{ d.getDate() }}</span>
+          <button
+            v-for="p in byDay.get(d.toDateString()) ?? []" :key="p.id"
+            class="ev" :class="STATUS_TONE[overall(p)]" :title="p.caption" @click="select(p)"
+          >
+            <span class="t">{{ fmtTime(p.scheduled_at!) }}</span>
+            <span class="dots">
+              <span v-for="t in p.targets" :key="t.id" class="dot" :style="{ background: PLATFORMS[t.platform].color }" />
+            </span>
+            <span class="c">{{ p.caption || FORMAT_LABELS[p.format] }}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- list -->
+    <section v-else class="card">
+      <div class="tabs">
+        <button v-for="t in TABS" :key="t.id" :class="{ on: tab === t.id }" @click="setQuery({ tab: t.id })">{{ t.label }}</button>
+      </div>
+      <p v-if="loading && !posts.length" class="empty">Loading…</p>
+      <p v-else-if="!posts.length" class="empty">
+        Nothing here yet. <RouterLink to="/compose">Write a post</RouterLink>
+      </p>
+      <ul v-else class="rows">
+        <li v-for="p in posts" :key="p.id">
+          <button class="rowbtn" @click="select(p)">
+            <span class="when">{{ p.scheduled_at ? fmtDateTime(p.scheduled_at) : "Draft" }}</span>
+            <span class="what">
+              <span class="cap">{{ p.caption || "(no caption)" }}</span>
+              <span class="accs">
+                <PlatformLabel v-for="t in p.targets" :key="t.id" :platform="t.platform" />
+              </span>
+            </span>
+            <span class="fmt muted">{{ FORMAT_LABELS[p.format] }}</span>
+            <StatusBadge :status="overall(p)" />
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <PostDetail v-if="open" :post="open" @close="close" @changed="onChanged" />
+  </main>
+</template>
+
+<style scoped>
+.seg { display: inline-flex; padding: 3px; background: #eceef1; border-radius: 8px; }
+.seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 6px; font: inherit; font-weight: 550; color: var(--ink-2); cursor: pointer; }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+
+.cal { padding: 14px; }
+.cal-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 12px; }
+.cal-head h2 { min-width: 170px; text-align: center; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.wd { padding: 8px; font-size: 12px; font-weight: 600; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #fafbfc; }
+.day { min-height: 112px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.day.out { background: #fafbfc; }
+.day.out .num { color: #b0b5bd; }
+.num { font-size: 12px; font-weight: 600; color: var(--ink-2); width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+.day.today .num { background: var(--primary); color: #fff; }
+.ev {
+  display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; overflow: hidden;
+  padding: 3px 6px; border: 0; border-left: 3px solid var(--line-2); border-radius: 4px;
+  background: #f3f4f6; font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.ev:hover { filter: brightness(.97); }
+.ev.info { border-left-color: var(--info); background: var(--info-soft); }
+.ev.good { border-left-color: var(--good); background: var(--good-soft); }
+.ev.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.ev.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+.ev .t { font-weight: 600; flex: none; }
+.ev .dots { display: inline-flex; gap: 2px; flex: none; }
+.ev .dots .dot { width: 6px; height: 6px; }
+.ev .c { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+
+.tabs { display: flex; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 6px; font: inherit; font-weight: 550; color: var(--ink-2); cursor: pointer; }
+.tabs button:hover { background: #f3f4f6; }
+.tabs button.on { background: var(--primary-soft); color: var(--primary); }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rowbtn {
+  display: grid; grid-template-columns: 170px minmax(0, 1fr) 100px auto; gap: 16px; align-items: center;
+  width: 100%; padding: 12px 16px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer;
+}
+.rowbtn:hover { background: #fafbfc; }
+.when { font-weight: 550; font-size: 13px; }
+.what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accs { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+.fmt { font-size: 13px; }
+@media (max-width: 760px) {
+  .rowbtn { grid-template-columns: 1fr auto; }
+  .when, .fmt { display: none; }
+  .day { min-height: 64px; padding: 4px; }
+  .ev { height: 6px; padding: 0; border-left: 0; border-radius: 3px; }
+  .ev.info { background: var(--info); }
+  .ev.good { background: var(--good); }
+  .ev.warn { background: var(--warn); }
+  .ev.bad { background: var(--bad); }
+  .ev .t, .ev .c, .ev .dots { display: none; }
+}
+</style>

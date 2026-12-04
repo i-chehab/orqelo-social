@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, type SocialAccount } from "../api";
+import { buildPostInput, defaultOptions, optionsFromTargets } from "../lib/compose";
+import { fromLocalInput, monthGrid, toLocalInput } from "../lib/dates";
+import { checkFile } from "../lib/media";
+import { checkPlatform, daysUntil } from "../lib/platforms";
+
+const img = { kind: "image" as const };
+const vid = { kind: "video" as const };
+
+describe("checkPlatform mirrors the backend adapters", () => {
+  it.each([
+    ["instagram", "feed", [img], "", null],
+    ["instagram", "feed", [], "hi", "Needs an image or video"],
+    ["instagram", "carousel", [img], "", "Carousel takes 2–10 items"],
+    ["instagram", "reel", [img], "", "Reels need a video"],
+    ["facebook", "feed", [], "hello", null],
+    ["facebook", "feed", [], "", "Write something or add an image"],
+    ["facebook", "feed", [vid], "", "Post videos as a reel"],
+    ["facebook", "carousel", [img, vid], "", "Needs 2+ images, no videos"],
+    ["linkedin", "story", [img], "", "LinkedIn doesn't support stories"],
+    ["linkedin", "carousel", [img, img], "", null],
+    ["youtube", "reel", [vid], "", null],
+    ["youtube", "feed", [img], "", "Needs exactly one video"],
+    ["tiktok", "reel", [vid, vid], "", "Needs exactly one video"],
+  ] as const)("%s %s", (platform, format, media, caption, expected) => {
+    expect(checkPlatform(platform, format, [...media], caption)).toBe(expected);
+  });
+});
+
+describe("buildPostInput", () => {
+  const acc = (id: number, platform: SocialAccount["platform"]) =>
+    ({ id, platform }) as SocialAccount;
+
+  it("sends only options that apply to each platform and format", () => {
+    const opts = defaultOptions();
+    opts.facebook.link = " https://orqelo.com ";
+    opts.youtube.title = "My video";
+    const input = buildPostInput({
+      format: "feed", caption: "c", scheduledAt: null, mediaIds: [7],
+      accounts: [acc(1, "facebook"), acc(2, "youtube"), acc(3, "instagram"), acc(4, "linkedin")],
+      options: opts,
+    });
+    expect(input.account_ids).toEqual([1, 2, 3, 4]);
+    expect(input.target_options).toEqual({
+      "1": { link: "https://orqelo.com" },
+      "2": { privacy: "public", made_for_kids: false, title: "My video" },
+    });
+  });
+
+  it("round-trips options from saved targets", () => {
+    const o = optionsFromTargets([
+      { platform: "youtube", options: { privacy: "unlisted", title: "T" } },
+      { platform: "tiktok", options: { privacy_level: "PUBLIC_TO_EVERYONE" } },
+    ]);
+    expect(o.youtube.privacy).toBe("unlisted");
+    expect(o.youtube.title).toBe("T");
+    expect(o.tiktok.privacy_level).toBe("PUBLIC_TO_EVERYONE");
+  });
+});
+
+describe("dates", () => {
+  it("builds a 6-week grid starting on Monday", () => {
+    const grid = monthGrid(new Date(2026, 11, 15)); // December 2026 starts on a Tuesday
+    expect(grid).toHaveLength(42);
+    expect(grid[0].getDay()).toBe(1);
+    expect(grid[0].getDate()).toBe(30); // Mon 30 Nov
+    expect(grid[1].getDate()).toBe(1);
+  });
+
+  it("converts datetime-local values both ways", () => {
+    const iso = fromLocalInput("2026-12-24T18:30")!;
+    expect(toLocalInput(iso)).toBe("2026-12-24T18:30");
+    expect(fromLocalInput("")).toBeNull();
+  });
+
+  it("counts days until expiry", () => {
+    const now = new Date("2026-12-01T00:00:00Z");
+    expect(daysUntil("2026-12-08T00:00:00Z", now)).toBe(7);
+    expect(daysUntil(null, now)).toBeNull();
+  });
+});
+
+describe("checkFile", () => {
+  it("rejects unsupported types and oversized images", () => {
+    expect(checkFile({ type: "image/gif", size: 10 })).toMatch(/JPEG/);
+    expect(checkFile({ type: "image/png", size: 9 * 1024 * 1024 })).toMatch(/Too large/);
+    expect(checkFile({ type: "video/mp4", size: 50 * 1024 * 1024 })).toBeNull();
+  });
+});
+
+describe("ApiError", () => {
+  it("summarizes DRF errors and exposes per-account errors", () => {
+    const e = new ApiError(400, { targets: { "5": "Reels need a video." }, scheduled_at: ["in the past"] });
+    expect(e.message).toBe("scheduled_at: in the past");
+    expect(e.targetErrors).toEqual({ "5": "Reels need a video." });
+    expect(new ApiError(503, { detail: "not configured" }).message).toBe("not configured");
+  });
+});

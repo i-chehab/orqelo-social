@@ -1,0 +1,79 @@
+import type { Platform, PostFormat, PostInput, SocialAccount } from "../api";
+
+/** Options the composer collects per platform, applied to every account on it. */
+export interface PlatformOptions {
+  facebook: { link: string };
+  instagram: { share_to_feed: boolean };
+  youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
+  tiktok: { privacy_level: string };
+}
+
+export function defaultOptions(): PlatformOptions {
+  return {
+    facebook: { link: "" },
+    instagram: { share_to_feed: true },
+    youtube: { title: "", privacy: "public", made_for_kids: false },
+    tiktok: { privacy_level: "SELF_ONLY" },
+  };
+}
+
+/** Only send options that mean something for this platform and format. */
+export function optionsFor(platform: Platform, format: PostFormat, opts: PlatformOptions): Record<string, unknown> {
+  switch (platform) {
+    case "facebook":
+      return format === "feed" && opts.facebook.link.trim() ? { link: opts.facebook.link.trim() } : {};
+    case "instagram":
+      return format === "reel" ? { share_to_feed: opts.instagram.share_to_feed } : {};
+    case "youtube": {
+      const o: Record<string, unknown> = { privacy: opts.youtube.privacy, made_for_kids: opts.youtube.made_for_kids };
+      if (opts.youtube.title.trim()) o.title = opts.youtube.title.trim();
+      return o;
+    }
+    case "tiktok":
+      return { privacy_level: opts.tiktok.privacy_level };
+    default:
+      return {};
+  }
+}
+
+export function buildPostInput(args: {
+  format: PostFormat;
+  caption: string;
+  scheduledAt: string | null;
+  accounts: SocialAccount[];
+  mediaIds: number[];
+  options: PlatformOptions;
+}): PostInput {
+  const target_options: PostInput["target_options"] = {};
+  for (const a of args.accounts) {
+    const o = optionsFor(a.platform, args.format, args.options);
+    if (Object.keys(o).length) target_options[String(a.id)] = o;
+  }
+  return {
+    format: args.format,
+    caption: args.caption,
+    scheduled_at: args.scheduledAt,
+    account_ids: args.accounts.map((a) => a.id),
+    media_ids: args.mediaIds,
+    target_options,
+  };
+}
+
+/** Read options back from an existing post's targets (for editing). */
+export function optionsFromTargets(
+  targets: { platform: Platform; options: Record<string, unknown> }[],
+): PlatformOptions {
+  const o = defaultOptions();
+  for (const t of targets) {
+    const v = t.options;
+    if (t.platform === "facebook" && typeof v.link === "string") o.facebook.link = v.link;
+    if (t.platform === "instagram" && typeof v.share_to_feed === "boolean") o.instagram.share_to_feed = v.share_to_feed;
+    if (t.platform === "youtube") {
+      if (typeof v.title === "string") o.youtube.title = v.title;
+      if (v.privacy === "public" || v.privacy === "unlisted" || v.privacy === "private") o.youtube.privacy = v.privacy;
+      if (typeof v.made_for_kids === "boolean") o.youtube.made_for_kids = v.made_for_kids;
+    }
+    if (t.platform === "tiktok" && typeof v.privacy_level === "string") o.tiktok.privacy_level = v.privacy_level;
+  }
+  return o;
+}
