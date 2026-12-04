@@ -341,6 +341,49 @@ class PostViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(post).data)
 
 
+    @extend_schema(
+        request=inline_serializer("RetryInput", {
+            "target_ids": serializers.ListField(child=serializers.IntegerField(), required=False,
+                                                help_text="Only these failed targets; default all failed"),
+        }),
+        responses=PostSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def retry(self, request, pk=None):
+        """Send failed accounts again now, leaving the ones that worked alone."""
+        from apps.publishing.tasks import publish_target
+
+        post = self.get_object()
+        wanted = request.data.get("target_ids") if isinstance(request.data, dict) else None
+        with transaction.atomic():
+            failed = post.targets.select_for_update().select_related("account").filter(status=S.FAILED)
+            if wanted:
+                if not isinstance(wanted, list) or not all(isinstance(i, int) for i in wanted):
+                    return Response({"target_ids": "A list of target IDs."}, status=400)
+                failed = failed.filter(id__in=wanted)
+            failed = list(failed)
+            if not failed:
+                return Response({"detail": "Nothing failed to retry.", "code": "nothing_to_retry"},
+                                status=status.HTTP_409_CONFLICT)
+            errors = {}
+            for t in failed:
+                try:
+                    get_adapter(t.account).validate(t)
+                except PermanentError as exc:
+                    errors[str(t.account_id)] = str(exc)
+            if errors:
+                return Response({"targets": errors}, status=status.HTTP_400_BAD_REQUEST)
+            now = timezone.now()
+            for t in failed:
+                t.status, t.publish_at = S.QUEUED, now
+                t.attempts, t.state, t.last_error = 0, {}, ""
+                t.save()
+                transaction.on_commit(lambda tid=t.id: publish_target.delay(tid))
+            activity.record(post, activity.A.RETRIED, request.user,
+                            accounts=sorted(t.account.display_name or t.account.platform for t in failed))
+        post.refresh_from_db()
+        return Response(self.get_serializer(post).data)
+
     @extend_schema(request=None, responses=PostActivitySerializer(many=True))
     @action(detail=True, methods=["get"], pagination_class=None)
     def activity(self, request, pk=None):

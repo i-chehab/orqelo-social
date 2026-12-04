@@ -34,7 +34,12 @@ watch(() => [props.post.id, props.post.updated_at, props.post.targets.map((t) =>
 const EDITABLE = ["draft", "scheduled", "failed", "cancelled"];
 const editable = computed(() => props.post.targets.every((t) => EDITABLE.includes(t.status)));
 const cancellable = computed(() => props.post.targets.some((t) => ["draft", "scheduled", "queued"].includes(t.status)));
-const retryable = computed(() => editable.value && props.post.targets.some((t) => t.status === "failed"));
+const failed = computed(() => props.post.targets.filter((t) => t.status === "failed"));
+// Publish now re-sends every account, so only offer it when nothing failed
+// (failed accounts get their own retry, which leaves the others alone).
+const canPublishNow = computed(() => editable.value && !failed.value.length);
+// The worker stopped mid-call: the platform may have posted it already.
+const MAYBE_SENT = "Worker stopped mid-publish";
 
 async function run(fn: () => Promise<Post | void>, done: string) {
   busy.value = true;
@@ -50,6 +55,12 @@ async function run(fn: () => Promise<Post | void>, done: string) {
 }
 
 const publishNow = () => run(() => api.posts.publishNow(props.post.id), t("Publishing now."));
+function retry(targets: Post["targets"]) {
+  if (targets.some((x) => x.last_error.startsWith(MAYBE_SENT))
+      && !window.confirm(t("This may already be on the platform: the upload stopped halfway. Check the account first. Send it again anyway?"))) return;
+  const ids = targets.length === failed.value.length ? undefined : targets.map((x) => x.id);
+  run(() => api.posts.retry(props.post.id, ids), t("Sending again."));
+}
 const cancel = () => run(() => api.posts.cancel(props.post.id), t("Cancelled."));
 function remove() {
   if (!window.confirm(t("Delete this post? This can't be undone."))) return;
@@ -93,6 +104,9 @@ function remove() {
               {{ $t("Sent to the TikTok app as a draft. Open TikTok's inbox to finish posting.") }}
             </p>
             <p v-if="t.last_error" class="err">{{ t.last_error }}</p>
+            <p v-if="t.status === 'failed' && failed.length > 1" class="meta">
+              <button class="btn ghost sm" :disabled="busy" @click="retry([t])">{{ $t("Retry this account") }}</button>
+            </p>
             <p v-if="t.published_at || t.external_url" class="meta">
               <span v-if="t.published_at">{{ $t("Sent {when}", { when: fmtDateTime(t.published_at) }) }}</span>
               <a v-if="t.external_url" :href="t.external_url" target="_blank" rel="noopener">{{ $t("View post") }} ↗</a>
@@ -131,7 +145,10 @@ function remove() {
 
       <footer class="foot">
         <button v-if="editable" class="btn" :disabled="busy" @click="router.push({ name: 'edit', params: { id: String(post.id) } })">{{ $t("Edit") }}</button>
-        <button v-if="editable" class="btn" :disabled="busy" @click="publishNow">{{ retryable ? $t("Retry now") : $t("Publish now") }}</button>
+        <button v-if="failed.length" class="btn primary" :disabled="busy" @click="retry(failed)">
+          {{ $tn(failed.length, "Retry the failed account", "Retry the {n} failed accounts") }}
+        </button>
+        <button v-if="canPublishNow" class="btn" :disabled="busy" @click="publishNow">{{ $t("Publish now") }}</button>
         <button v-if="cancellable" class="btn" :disabled="busy" @click="cancel">{{ $t("Cancel") }}</button>
         <button class="btn" :disabled="busy" @click="router.push({ name: 'compose', query: { from: String(post.id) } })">{{ $t("Duplicate") }}</button>
         <span class="spacer" />

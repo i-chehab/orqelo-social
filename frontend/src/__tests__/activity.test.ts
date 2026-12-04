@@ -25,6 +25,11 @@ group("activity lines", () => {
     expect(lines).toEqual(["Changed caption, per-account captions", "Added acme, Ibrahim", "Moved to drafts"]);
   });
 
+  it("lists the accounts sent again", () => {
+    expect(describe(ev({ action: "retried", detail: { accounts: ["acme", "Ibrahim"] } })))
+      .toEqual(["Sent again to acme, Ibrahim"]);
+  });
+
   it("names the account for publisher events", () => {
     expect(describe(ev({ action: "failed", actor: "", account_name: "acme" }))).toEqual(["Failed on acme"]);
   });

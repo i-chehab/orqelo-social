@@ -314,6 +314,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send failed accounts again now, leaving the ones that worked alone. */
+        post: operations["v1_posts_retry_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/next/": {
         parameters: {
             query?: never;
@@ -374,13 +391,14 @@ export interface components {
          * @description * `created` - Created
          *     * `edited` - Edited
          *     * `publish_now` - Publish Now
+         *     * `retried` - Retried
          *     * `cancelled` - Cancelled
          *     * `published` - Published
          *     * `in_inbox` - In Inbox
          *     * `failed` - Failed
          * @enum {string}
          */
-        ActionEnum: "created" | "edited" | "publish_now" | "cancelled" | "published" | "in_inbox" | "failed";
+        ActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
         Analytics: {
             /** Format: date-time */
             from: string;
@@ -649,6 +667,10 @@ export interface components {
          * @enum {string}
          */
         PostTargetStatusEnum: "draft" | "scheduled" | "queued" | "publishing" | "processing" | "published" | "in_inbox" | "failed" | "cancelled";
+        RetryInput: {
+            /** @description Only these failed targets; default all failed */
+            target_ids?: number[];
+        };
         Slot: {
             weekday: number;
             /** Format: time */
@@ -1292,6 +1314,34 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+        };
+    };
+    v1_posts_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RetryInput"];
+                "multipart/form-data": components["schemas"]["RetryInput"];
+            };
+        };
         responses: {
             200: {
                 headers: {

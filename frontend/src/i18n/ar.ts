@@ -88,7 +88,6 @@ const ar: Record<string, string> = {
   "{n} shares": "{n} مشاركة",
   "after 7 days": "بعد 7 أيام",
   "after 1 day": "بعد يوم واحد",
-  "Retry now": "أعد المحاولة الآن",
   "Publish now": "انشر الآن",
   "Duplicate": "نسخ",
   "Publishing now.": "جارٍ النشر الآن.",
@@ -340,6 +339,12 @@ const ar: Record<string, string> = {
   "Failed on {account}": "فشل على {account}",
   "Rescheduled to {when}": "أُعيدت جدولته إلى {when}",
   "That post doesn't exist any more.": "هذا المنشور لم يعد موجوداً.",
+  "This may already be on the platform: the upload stopped halfway. Check the account first. Send it again anyway?": "قد يكون المنشور موجوداً على المنصة: توقف الرفع في منتصفه. تحقق من الحساب أولاً. هل تريد الإرسال مرة أخرى؟",
+  "Sending again.": "جارٍ الإرسال مرة أخرى.",
+  "Retry this account": "إعادة المحاولة لهذا الحساب",
+  "Retry the failed account": "إعادة المحاولة للحساب الذي فشل",
+  "Retry the {n} failed accounts": "إعادة المحاولة لـ {n} حسابات فشلت",
+  "Sent again to {accounts}": "أُعيد الإرسال إلى {accounts}",
 };
 
 export default ar;

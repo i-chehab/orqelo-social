@@ -180,3 +180,55 @@ def test_actor_name_from_token(ig_account, image):
     assert (a.actor, a.actor_name) == ("u1", "Ibrahim Chehab")
     body = c.get(f"/api/v1/posts/{a.post_id}/activity/").json()
     assert body[0]["actor_name"] == "Ibrahim Chehab"
+
+
+# ------------------------------------------------------------------ retry
+def partial(tenant, ig_account, li_account, image):
+    post = Post.objects.create(tenant=tenant, created_by="u1", format="feed", caption="c")
+    PostMedia.objects.create(post=post, asset=image, position=0)
+    ok = PostTarget.objects.create(post=post, account=ig_account, status=S.PUBLISHED,
+                                   published_at=timezone.now(), external_post_id="M1")
+    bad = PostTarget.objects.create(post=post, account=li_account, status=S.FAILED,
+                                    attempts=3, last_error="boom", state={"x": 1})
+    return post, ok, bad
+
+
+def test_retry_only_failed_targets(api, tenant, ig_account, li_account, image,
+                                   django_capture_on_commit_callbacks):
+    post, ok, bad = partial(tenant, ig_account, li_account, image)
+    # publish-now refuses because one account already published
+    assert api().post(f"/api/v1/posts/{post.id}/publish-now/").status_code == 409
+    with mock.patch("apps.publishing.tasks.publish_target.delay") as delay, \
+         django_capture_on_commit_callbacks(execute=True):
+        r = api().post(f"/api/v1/posts/{post.id}/retry/", {}, format="json")
+    assert r.status_code == 200, r.json()
+    delay.assert_called_once_with(bad.id)
+    ok.refresh_from_db(); bad.refresh_from_db()
+    assert ok.status == S.PUBLISHED and ok.external_post_id == "M1"
+    assert (bad.status, bad.attempts, bad.last_error, bad.state) == (S.QUEUED, 0, "", {})
+    a = PostActivity.objects.get(post=post, action=A.RETRIED)
+    assert a.detail == {"accounts": ["Ibrahim"]} and a.actor == "u1"
+
+
+def test_retry_nothing_failed_is_409(api, tenant, ig_account, image):
+    post = Post.objects.create(tenant=tenant, created_by="u1", caption="c")
+    PostTarget.objects.create(post=post, account=ig_account, status=S.PUBLISHED)
+    r = api().post(f"/api/v1/posts/{post.id}/retry/", {}, format="json")
+    assert r.status_code == 409 and r.json()["code"] == "nothing_to_retry"
+
+
+def test_retry_selected_and_validates(api, tenant, ig_account, li_account, image):
+    post, ok, bad = partial(tenant, ig_account, li_account, image)
+    r = api().post(f"/api/v1/posts/{post.id}/retry/", {"target_ids": [ok.id]}, format="json")
+    assert r.status_code == 409  # ok isn't failed
+    r = api().post(f"/api/v1/posts/{post.id}/retry/", {"target_ids": "x"}, format="json")
+    assert r.status_code == 400
+    PostMedia.objects.filter(post=post).delete()  # LinkedIn with format feed and no media is fine; IG would fail
+    with mock.patch("apps.publishing.tasks.publish_target.delay"):
+        r = api().post(f"/api/v1/posts/{post.id}/retry/", {"target_ids": [bad.id]}, format="json")
+    assert r.status_code == 200
+
+
+def test_retry_other_tenant_404(api, tenant, ig_account, li_account, image):
+    post, ok, bad = partial(tenant, ig_account, li_account, image)
+    assert api("t2").post(f"/api/v1/posts/{post.id}/retry/", {}, format="json").status_code == 404

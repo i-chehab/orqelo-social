@@ -763,6 +763,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Post'
           description: ''
+  /api/v1/posts/{id}/retry/:
+    post:
+      operationId: v1_posts_retry_create
+      description: Send failed accounts again now, leaving the ones that worked alone.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RetryInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RetryInput'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
   /api/v1/queue/next/:
     get:
       operationId: v1_queue_next_retrieve
@@ -864,6 +897,7 @@ components:
       - created
       - edited
       - publish_now
+      - retried
       - cancelled
       - published
       - in_inbox
@@ -873,6 +907,7 @@ components:
         * `created` - Created
         * `edited` - Edited
         * `publish_now` - Publish Now
+        * `retried` - Retried
         * `cancelled` - Cancelled
         * `published` - Published
         * `in_inbox` - In Inbox
@@ -1449,6 +1484,14 @@ components:
         * `in_inbox` - In Inbox
         * `failed` - Failed
         * `cancelled` - Cancelled
+    RetryInput:
+      type: object
+      properties:
+        target_ids:
+          type: array
+          items:
+            type: integer
+          description: Only these failed targets; default all failed
     Slot:
       type: object
       properties:

@@ -105,6 +105,7 @@ class PostActivity(models.Model):
         EDITED = "edited"            # detail: changes, added, removed, schedule? (scheduled /
         #                              rescheduled / draft), scheduled_at?
         PUBLISH_NOW = "publish_now"
+        RETRIED = "retried"          # detail: accounts (names)
         CANCELLED = "cancelled"      # detail: count
         PUBLISHED = "published"      # per account; detail: url?
         IN_INBOX = "in_inbox"        # per account (TikTok inbox)

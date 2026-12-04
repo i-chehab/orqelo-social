@@ -44,6 +44,8 @@ export function describe(a: PostActivity): string[] {
     }
     case "publish_now":
       return [t("Asked to publish now")];
+    case "retried":
+      return [t("Sent again to {accounts}", { accounts: list(d.accounts ?? []) })];
     case "cancelled":
       return [t("Cancelled")];
     case "published":

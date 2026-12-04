@@ -100,7 +100,7 @@ export interface Post {
 }
 
 export type ActivityAction =
-  | "created" | "edited" | "publish_now" | "cancelled" | "published" | "in_inbox" | "failed";
+  | "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
 
 export interface PostActivity {
   id: number;
@@ -120,6 +120,7 @@ export interface PostActivity {
     removed?: string[];
     schedule?: "scheduled" | "rescheduled" | "draft";
     count?: number;
+    accounts?: string[];
     url?: string;
     error?: string;
   };
@@ -325,6 +326,9 @@ export const api = {
     remove: (id: number) => request<void>("DELETE", `/api/v1/posts/${id}/`),
     cancel: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/cancel/`),
     publishNow: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/publish-now/`),
+    /** Send failed accounts again (all failed, or just these target IDs). */
+    retry: (id: number, targetIds?: number[]) =>
+      request<Post>("POST", `/api/v1/posts/${id}/retry/`, targetIds ? { target_ids: targetIds } : {}),
     activity: (id: number) => request<PostActivity[]>("GET", `/api/v1/posts/${id}/activity/`),
   },
 };
