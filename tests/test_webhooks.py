@@ -14,6 +14,7 @@ from apps.events.models import WebhookEvent
 from apps.posts.models import Post, PostMedia, PostTarget
 from apps.publishing import tasks
 from apps.publishing.adapters import AuthError, PermanentError, PublishResult
+from apps.tenants.models import Tenant
 
 HOOK = "https://orqelo.example.com/hooks/social"
 SECRET = "whsec_test"
@@ -94,11 +95,15 @@ def test_delivery_is_signed(hooks_on, tenant):
     assert webhooks.deliver_webhook(str(ev.id)) == "delivered"
 
     req = call.calls[0].request
-    assert req.headers["X-Orqelo-Social-Event"] == "post_target.failed"
-    assert req.headers["X-Orqelo-Social-Delivery"] == str(ev.id)
-    t, v1 = (p.split("=", 1)[1] for p in req.headers["X-Orqelo-Social-Signature"].split(","))
-    expected = hmac.new(SECRET.encode(), f"{t}.".encode() + req.body, hashlib.sha256).hexdigest()
-    assert hmac.compare_digest(v1, expected)
+    h = req.headers
+    assert h["X-Webhook-Event-Type"] == "post_target.failed"
+    assert h["X-Webhook-Event-Id"] == str(ev.id)
+    assert "X-Webhook-Signature-V2-Previous" not in h
+    parts = dict(p.split("=", 1) for p in h["X-Webhook-Signature-V2"].split(","))
+    assert parts["t"] == h["X-Webhook-Timestamp"]
+    expected = hmac.new(SECRET.encode(), f"{parts['t']}.".encode() + req.body,
+                        hashlib.sha256).hexdigest()
+    assert hmac.compare_digest(parts["v2"], expected)
     body = json.loads(req.body)
     assert body["tenant_id"] == "t1" and body["data"] == {"a": 1}
     ev.refresh_from_db()
@@ -128,3 +133,39 @@ def test_resend_pending(hooks_on, tenant):
     with mock.patch.object(webhooks.deliver_webhook, "delay") as delay:
         assert webhooks.resend_pending_webhooks() == 1
     delay.assert_called_once_with(str(old.id))
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_retry_keeps_event_id_new_delivery_id(hooks_on, tenant):
+    ev = WebhookEvent.objects.create(tenant=tenant, type="x", data={})
+    responses.post(HOOK, status=500)
+    with mock.patch.object(webhooks.deliver_webhook, "apply_async"):
+        webhooks.deliver_webhook(str(ev.id))
+        webhooks.deliver_webhook(str(ev.id))
+    first, second = (c.request.headers for c in responses.calls[:2])
+    assert first["X-Webhook-Event-Id"] == second["X-Webhook-Event-Id"] == str(ev.id)
+    assert first["X-Webhook-Delivery-Id"] != second["X-Webhook-Delivery-Id"]
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_rotation_signs_with_both_secrets(hooks_on, tenant, settings):
+    settings.ORQELO_WEBHOOK_SECRET_PREVIOUS = "old-secret"
+    ev = WebhookEvent.objects.create(tenant=tenant, type="x", data={})
+    call = responses.post(HOOK, status=204)
+    webhooks.deliver_webhook(str(ev.id))
+    h, body = call.calls[0].request.headers, call.calls[0].request.body
+    prev = dict(p.split("=", 1) for p in h["X-Webhook-Signature-V2-Previous"].split(","))
+    assert prev["v2"] == hmac.new(b"old-secret", f"{prev['t']}.".encode() + body,
+                                  hashlib.sha256).hexdigest()
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_numeric_tenant_id_sent_as_number(hooks_on):
+    t = Tenant.objects.create(external_id="4821", name="Acme")
+    ev = WebhookEvent.objects.create(tenant=t, type="x", data={})
+    call = responses.post(HOOK, status=204)
+    webhooks.deliver_webhook(str(ev.id))
+    assert json.loads(call.calls[0].request.body)["tenant_id"] == 4821

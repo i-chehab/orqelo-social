@@ -181,3 +181,49 @@ def test_per_account_caption_overrides(api, ig_account, image, tenant):
     api().patch(f"/api/v1/posts/{pid}/", {"target_captions": {str(fb.id): "FB version"}}, format="json")
     t = {t.account_id: t for t in PostTarget.objects.filter(post_id=pid)}
     assert t[fb.id].caption == "FB version" and t[ig_account.id].caption == "main"
+
+
+# ------------------------------------------------------- Orqelo LLM provider
+ORQ_AI = "https://api.orqelo.test/api/internal/social-studio/ai/caption"
+
+
+@pytest.fixture
+def orqelo_ai(settings):
+    settings.AI_PROVIDER = "orqelo"
+    settings.ORQELO_AI_URL = ORQ_AI
+    settings.ORQELO_AI_KEY = "orq-key"
+    settings.ANTHROPIC_API_KEY = ""
+
+
+@responses.activate
+def test_orqelo_provider_sends_tenant_and_request_id(client, orqelo_ai):
+    call = responses.post(ORQ_AI, json={"data": {
+        "content": '{"tiktok": {"caption": "hey"}}', "model": "routed-model",
+        "usage": {"prompt_tokens": 50, "completion_tokens": 20}}})
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {make_token('4821')}"
+    r = client.post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]},
+                    content_type="application/json", HTTP_X_REQUEST_ID="orq-req-1")
+    assert r.status_code == 200, r.json()
+    assert r.json()["variants"]["tiktok"] == {"caption": "hey"}
+    h = call.calls[0].request.headers
+    assert h["Authorization"] == "Bearer orq-key" and h["X-Tenant-ID"] == "4821"
+    assert h["X-Request-ID"] == "orq-req-1"
+    assert "model" not in json.loads(call.calls[0].request.body)
+    u = AIUsage.objects.get()
+    assert (u.model, u.input_tokens, u.output_tokens) == ("routed-model", 50, 20)
+
+
+@responses.activate
+def test_orqelo_provider_budget_and_bad_reply(api, orqelo_ai):
+    responses.post(ORQ_AI, status=402, json={"error": {"code": 3001}})
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and "budget" in r.json()["detail"]
+    responses.replace(responses.POST, ORQ_AI, json={"unexpected": True})
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and not AIUsage.objects.exists()
+
+
+def test_orqelo_provider_never_calls_for_tenant_zero(orqelo_ai):
+    from apps.ai.llm import LLMUnavailable, complete
+    with pytest.raises(LLMUnavailable):
+        complete("s", "u", tenant_id="0")

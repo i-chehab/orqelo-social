@@ -3,13 +3,15 @@
 Orqelo decides what to do with each event (WhatsApp the owner, email, in-app).
 
 Request: POST ORQELO_WEBHOOK_URL, JSON body = WebhookEvent.payload()
-Headers:
-    X-Orqelo-Social-Event: <type>
-    X-Orqelo-Social-Delivery: <event id>   (use it to drop duplicates)
-    X-Orqelo-Social-Signature: t=<unix ts>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
-
-Verify on the Orqelo side by recomputing v1 over the raw body, comparing in
-constant time, and rejecting timestamps older than 5 minutes.
+Headers follow Orqelo's INT-004 v2 webhook contract (SB/internal/webhookobs/contract.go),
+so Orqelo can check them with its existing VerifyV2:
+    X-Webhook-Signature-V2: t=<unix>,v2=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+    X-Webhook-Signature-V2-Previous: same, signed with ORQELO_WEBHOOK_SECRET_PREVIOUS
+                                     (only while rotating secrets)
+    X-Webhook-Timestamp: <unix>
+    X-Webhook-Event-Id: <event id>      stable across retries: drop duplicates on it
+    X-Webhook-Delivery-Id: <uuid>       new for every attempt
+    X-Webhook-Event-Type: <type>
 
 Delivery is at-least-once: retries back off up to WEBHOOK_MAX_ATTEMPTS, and a
 beat job re-sends anything still pending.
@@ -20,6 +22,7 @@ import hmac
 import json
 import logging
 import time
+import uuid
 from datetime import timedelta
 
 import requests
@@ -49,7 +52,23 @@ def enabled() -> bool:
 def sign(secret: str, body: bytes, ts: int | None = None) -> str:
     ts = int(time.time()) if ts is None else ts
     mac = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
-    return f"t={ts},v1={mac}"
+    return f"t={ts},v2={mac}"
+
+
+def headers_for(event: WebhookEvent, body: bytes, ts: int | None = None) -> dict:
+    ts = int(time.time()) if ts is None else ts
+    headers = {
+        "Content-Type": "application/json",
+        "X-Webhook-Signature-V2": sign(settings.ORQELO_WEBHOOK_SECRET, body, ts),
+        "X-Webhook-Timestamp": str(ts),
+        "X-Webhook-Event-Id": str(event.id),
+        "X-Webhook-Delivery-Id": str(uuid.uuid4()),
+        "X-Webhook-Event-Type": event.type,
+    }
+    if settings.ORQELO_WEBHOOK_SECRET_PREVIOUS:
+        headers["X-Webhook-Signature-V2-Previous"] = sign(
+            settings.ORQELO_WEBHOOK_SECRET_PREVIOUS, body, ts)
+    return headers
 
 
 def emit(tenant: Tenant, type_: str, data: dict) -> WebhookEvent | None:
@@ -102,12 +121,7 @@ def deliver_webhook(self, event_id: str) -> str:
         return "disabled"
 
     body = json.dumps(event.payload(), separators=(",", ":")).encode()
-    headers = {
-        "Content-Type": "application/json",
-        "X-Orqelo-Social-Event": event.type,
-        "X-Orqelo-Social-Delivery": str(event.id),
-        "X-Orqelo-Social-Signature": sign(settings.ORQELO_WEBHOOK_SECRET, body),
-    }
+    headers = headers_for(event, body)
     event.attempts += 1
     try:
         resp = requests.post(settings.ORQELO_WEBHOOK_URL, data=body, headers=headers,

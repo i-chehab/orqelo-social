@@ -2,11 +2,11 @@ import type { PostActivity } from "../api";
 import { t } from "../i18n";
 import { fmtDateTime } from "./dates";
 
-/** Who did it: "You", "System", or the Orqelo user ID until Orqelo supplies names. */
+/** Who did it: "You", "System", the user's name, or their ID if no name was sent. */
 export function actorLabel(a: PostActivity, me: string | null): string {
   if (!a.actor) return t("System");
   if (me && a.actor === me) return t("You");
-  return t("User {id}", { id: a.actor });
+  return a.actor_name || t("User {id}", { id: a.actor });
 }
 
 function changeLabel(c: string): string {

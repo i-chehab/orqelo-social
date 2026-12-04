@@ -26,6 +26,8 @@ class WebhookEvent(models.Model):
             "id": str(self.id),
             "type": self.type,
             "created_at": self.created_at.isoformat(),
-            "tenant_id": self.tenant.external_id,
+            # Orqelo tenant IDs are integers; send them as JSON numbers.
+            "tenant_id": int(self.tenant.external_id) if self.tenant.external_id.isdigit()
+            else self.tenant.external_id,
             "data": self.data,
         }

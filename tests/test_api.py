@@ -210,3 +210,17 @@ def test_media_library_filters_and_delete(api, tenant, ig_account, image, video)
         assert c.delete(f"/api/v1/media/{video.id}/").status_code == 204
     delete.assert_called_once_with(video.storage_key)
     assert api("t2").delete(f"/api/v1/media/{image.id}/").status_code == 404
+
+
+def test_integer_tenant_id_from_orqelo(client):
+    tok = make_token(tenant_id=4821, user_id="77")
+    r = client.get("/api/v1/posts/", HTTP_AUTHORIZATION=f"Bearer {tok}")
+    assert r.status_code == 200
+    assert Tenant.objects.filter(external_id="4821").exists()
+
+
+def test_request_id_echoed_or_generated(api):
+    r = api().get("/api/v1/posts/", HTTP_X_REQUEST_ID="orq-abc.123")
+    assert r["X-Request-ID"] == "orq-abc.123"
+    r = api().get("/api/v1/posts/", HTTP_X_REQUEST_ID="bad id\nwith newline")
+    assert r["X-Request-ID"] != "bad id\nwith newline" and len(r["X-Request-ID"]) == 32

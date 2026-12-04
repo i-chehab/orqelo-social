@@ -1,6 +1,8 @@
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -33,6 +35,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "config.request_id.RequestIDMiddleware",  # first, so every log line carries the ID
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # serves admin/DRF static files
     "corsheaders.middleware.CorsMiddleware",
@@ -239,12 +242,20 @@ PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
 FACEBOOK_REELS_PER_DAY = env.int("FACEBOOK_REELS_PER_DAY", default=30)
 # AI captions (Anthropic Messages API). Set the model ID explicitly, e.g. the
 # same small model Orqelo routes tenant traffic to.
+# "anthropic" (direct) or "orqelo" (Orqelo's LLM layer; see apps/ai/llm.py)
+AI_PROVIDER = env("AI_PROVIDER", default="anthropic")
+if AI_PROVIDER not in ("anthropic", "orqelo"):
+    raise ImproperlyConfigured("AI_PROVIDER must be 'anthropic' or 'orqelo'.")
+ORQELO_AI_URL = env("ORQELO_AI_URL", default="")
+ORQELO_AI_KEY = env("ORQELO_AI_KEY", default="")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 AI_CAPTIONS_MODEL = env("AI_CAPTIONS_MODEL", default="")
 
 # Signed event webhooks to Orqelo (empty URL = off). See apps/events/webhooks.py.
 ORQELO_WEBHOOK_URL = env("ORQELO_WEBHOOK_URL", default="")
 ORQELO_WEBHOOK_SECRET = env("ORQELO_WEBHOOK_SECRET", default="")
+# Set only while rotating: deliveries are signed with both (X-Webhook-Signature-V2-Previous).
+ORQELO_WEBHOOK_SECRET_PREVIOUS = env("ORQELO_WEBHOOK_SECRET_PREVIOUS", default="")
 WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)
 # Analytics: 1-day and 7-day snapshots of published posts. YouTube works with
 # the scopes we already request. Instagram/Facebook need extra Meta
@@ -272,6 +283,11 @@ if SENTRY_DSN:
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "filters": {"request_id": {"()": "config.request_id.RequestIDFilter"}},
+    "formatters": {
+        "default": {"format": "%(asctime)s %(levelname)s %(name)s [rid=%(request_id)s] %(message)s"},
+    },
+    "handlers": {"console": {"class": "logging.StreamHandler", "filters": ["request_id"],
+                             "formatter": "default"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
 }

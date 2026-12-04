@@ -4,7 +4,7 @@ import { setLocale } from "../i18n";
 import { actorLabel, describe } from "../lib/activity";
 
 const ev = (over: Partial<PostActivity>): PostActivity => ({
-  id: 1, at: "2026-12-04T10:00:00Z", actor: "u1", action: "created",
+  id: 1, at: "2026-12-04T10:00:00Z", actor: "u1", actor_name: "", action: "created",
   account_name: "", platform: "", detail: {}, ...over,
 });
 
@@ -39,6 +39,7 @@ group("activity lines", () => {
     expect(actorLabel(ev({ actor: "" }), "u1")).toBe("System");
     expect(actorLabel(ev({ actor: "u1" }), "u1")).toBe("You");
     expect(actorLabel(ev({ actor: "u9" }), "u1")).toBe("User u9");
+    expect(actorLabel(ev({ actor: "u9", actor_name: "Rana" }), "u1")).toBe("Rana");
   });
 });
 

@@ -22,8 +22,10 @@ services:
       interval: 5s
       retries: 10
 
-  redis:
+  redis:  # Celery broker: never evict (an evicted key is a lost post), persist to disk
     image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes: [redisdata:/data]
 
   minio:
     image: minio/minio
@@ -63,4 +65,5 @@ services:
 
 volumes:
   pgdata:
+  redisdata:
   miniodata:

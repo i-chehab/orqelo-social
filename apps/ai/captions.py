@@ -78,7 +78,7 @@ def parse_variants(text: str, platforms: list[str]) -> dict:
 
 
 def generate(draft: str, platforms: list[str], fmt: str, language: str = "auto",
-             tone: str = "") -> tuple[dict, Completion]:
+             tone: str = "", tenant_id: str = "") -> tuple[dict, Completion]:
     system, user = build_prompt(draft, platforms, fmt, language, tone)
-    completion = complete(system, user)
+    completion = complete(system, user, tenant_id=tenant_id)
     return parse_variants(completion.text, platforms), completion

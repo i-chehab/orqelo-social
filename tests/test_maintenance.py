@@ -87,3 +87,17 @@ def test_task_reschedules_deferred_without_counting_attempt(tenant, page, video)
     t.refresh_from_db()
     assert t.status == S.SCHEDULED and t.attempts == 0
     assert timezone.now() + timedelta(seconds=540) < t.publish_at < timezone.now() + timedelta(seconds=660)
+
+
+def test_broker_eviction_warning(caplog, settings):
+    from unittest import mock as m
+
+    from config import celery as c
+    settings.CELERY_BROKER_URL = "redis://x:6379/0"
+    with m.patch.object(c, "broker_eviction_policy", return_value="allkeys-lru"):
+        c.warn_if_broker_evicts()
+    assert "allkeys-lru" in caplog.text
+    caplog.clear()
+    with m.patch.object(c, "broker_eviction_policy", return_value="noeviction"):
+        c.warn_if_broker_evicts()
+    assert caplog.text == ""

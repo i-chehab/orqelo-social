@@ -167,3 +167,16 @@ def test_csv_preview_leaves_no_activity(api, ig_account, image):
     f = SimpleUploadedFile("p.csv", csv.encode(), content_type="text/csv")
     api().post("/api/v1/import/", {"file": f, "timezone": "UTC"}, format="multipart")
     assert not PostActivity.objects.exists()
+
+
+def test_actor_name_from_token(ig_account, image):
+    from rest_framework.test import APIClient
+    from .conftest import make_token
+    c = APIClient()
+    c.credentials(HTTP_AUTHORIZATION=f"Bearer {make_token(user_name='Ibrahim Chehab')}")
+    r = c.post("/api/v1/posts/", {"caption": "x", "account_ids": [ig_account.id],
+                                  "media_ids": [image.id]}, format="json")
+    a = PostActivity.objects.get(post_id=r.json()["id"])
+    assert (a.actor, a.actor_name) == ("u1", "Ibrahim Chehab")
+    body = c.get(f"/api/v1/posts/{a.post_id}/activity/").json()
+    assert body[0]["actor_name"] == "Ibrahim Chehab"

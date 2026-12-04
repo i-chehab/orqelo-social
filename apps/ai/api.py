@@ -51,7 +51,8 @@ class CaptionsView(APIView):
         platforms = list(dict.fromkeys(v["platforms"]))
         try:
             variants, completion = captions.generate(
-                v["caption"], platforms, v["format"], v["language"], v["tone"]
+                v["caption"], platforms, v["format"], v["language"], v["tone"],
+                tenant_id=tenant.external_id,
             )
         except LLMUnavailable as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)

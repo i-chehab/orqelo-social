@@ -107,6 +107,8 @@ export interface PostActivity {
   at: string;
   /** Orqelo user ID; "" = the system (publisher). */
   actor: string;
+  /** Display name from Orqelo's token at the time; may be "". */
+  actor_name: string;
   action: ActivityAction;
   account_name: string;
   platform: Platform | "";

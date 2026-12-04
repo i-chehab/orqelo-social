@@ -113,6 +113,7 @@ class PostActivity(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="activity")
     at = models.DateTimeField(auto_now_add=True, db_index=True)
     actor = models.CharField(max_length=64, blank=True)  # Orqelo user ID; "" = system
+    actor_name = models.CharField(max_length=150, blank=True)  # from the token, at the time
     action = models.CharField(max_length=20, choices=Action.choices)
     account_name = models.CharField(max_length=255, blank=True)  # copied, survives disconnect
     platform = models.CharField(max_length=20, blank=True)

@@ -140,7 +140,7 @@ class PostTargetSerializer(serializers.ModelSerializer):
 class PostActivitySerializer(serializers.ModelSerializer):
     class Meta:
         model = PostActivity
-        fields = ["id", "at", "actor", "action", "account_name", "platform", "detail"]
+        fields = ["id", "at", "actor", "actor_name", "action", "account_name", "platform", "detail"]
         read_only_fields = fields
 
 
@@ -206,7 +206,7 @@ class PostSerializer(serializers.ModelSerializer):
             PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}),
                                       caption_override=captions.get(str(acc.id), ""))
         _apply_schedule(post)
-        activity.record(post, activity.A.CREATED, user.user_id,
+        activity.record(post, activity.A.CREATED, user,
                         scheduled_at=post.scheduled_at.isoformat() if post.scheduled_at else None,
                         source=self.context.get("source"))
         return post
@@ -242,7 +242,7 @@ class PostSerializer(serializers.ModelSerializer):
         _apply_schedule(post)
         change = activity.diff(before, activity.snapshot(post))
         if change:
-            activity.record(post, activity.A.EDITED, self.context["request"].user.user_id, **change)
+            activity.record(post, activity.A.EDITED, self.context["request"].user, **change)
         return post
 
 
@@ -320,7 +320,7 @@ class PostViewSet(viewsets.ModelViewSet):
             status=S.CANCELLED, updated_at=timezone.now()
         )
         if n:
-            activity.record(post, activity.A.CANCELLED, request.user.user_id, count=n)
+            activity.record(post, activity.A.CANCELLED, request.user, count=n)
         return Response(self.get_serializer(post).data)
 
     @extend_schema(request=None, responses=PostSerializer)
@@ -337,7 +337,7 @@ class PostViewSet(viewsets.ModelViewSet):
             except serializers.ValidationError as exc:
                 transaction.set_rollback(True)
                 return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
-            activity.record(post, activity.A.PUBLISH_NOW, request.user.user_id)
+            activity.record(post, activity.A.PUBLISH_NOW, request.user)
         return Response(self.get_serializer(post).data)
 
 

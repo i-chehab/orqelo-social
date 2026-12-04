@@ -78,14 +78,17 @@ use Arabic month and day names with Western digits. Inside Orqelo, call
 `setLocale("ar")` from `src/i18n` to follow Orqelo's language.
 
 ## Contract with Orqelo
-Open questions about Orqelo's side are collected by
-[docs/ORQELO_DISCOVERY_PROMPT.md](docs/ORQELO_DISCOVERY_PROMPT.md).
+What Orqelo has to build (proxy, webhook receiver, AI endpoint, entitlement,
+dashboard views, deployment) is in
+[docs/ORQELO_INTEGRATION.md](docs/ORQELO_INTEGRATION.md).
 
 ### Auth (Orqelo → this service)
-Orqelo signs a JWT with `ORQELO_JWT_KEY` (HS256) containing
-`sub` (user ID), `tid` (tenant ID), `iss`, `aud`, `exp`, and optionally `name`
-and `limits`. The tenant row is created on first request. Move to RS256 with
-Orqelo's public key once Orqelo exposes one.
+Orqelo's backend proxies the dashboard's calls and signs a short-lived JWT with
+`ORQELO_JWT_KEY` (HS256) containing `sub` (user ID, as a string), `tid` (tenant
+ID; Orqelo's integers are fine), `iss`, `aud`, `exp`, and optionally `name`
+(tenant), `user_name` (shown in the activity log) and `limits`. The tenant row
+is created on first request. An incoming `X-Request-ID` is echoed back and
+added to every log line.
 
 ### Plan limits (in the JWT)
 `"limits": {"accounts": 5, "posts_per_month": 300, "ai_captions_per_month": 100}`
@@ -102,20 +105,25 @@ Set `ORQELO_WEBHOOK_URL` + `ORQELO_WEBHOOK_SECRET`. Events:
 `post_target.published`, `post_target.failed`, `post_target.in_inbox`,
 `account.needs_reauth` (sent once per transition). JSON body:
 `{"id", "type", "created_at", "tenant_id", "data": {...}}`.
-Headers: `X-Orqelo-Social-Event`, `X-Orqelo-Social-Delivery` (event ID, use
-for de-duplication), `X-Orqelo-Social-Signature: t=<unix>,v1=<hex>` where
-`v1 = HMAC-SHA256(secret, "<t>.<raw body>")`. Verify in constant time and
-reject timestamps older than 5 minutes. Delivery is at-least-once with
+`tenant_id` is a number when Orqelo's ID is numeric. Headers follow Orqelo's
+INT-004 v2 contract, so its `VerifyV2` can check them:
+`X-Webhook-Signature-V2: t=<unix>,v2=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`,
+`X-Webhook-Timestamp`, `X-Webhook-Event-Id` (stable across retries; dedupe on
+it), `X-Webhook-Delivery-Id` (new per attempt) and `X-Webhook-Event-Type`.
+While rotating, set `ORQELO_WEBHOOK_SECRET_PREVIOUS` to also send
+`X-Webhook-Signature-V2-Previous`. Delivery is at-least-once with
 retries (`WEBHOOK_MAX_ATTEMPTS`) plus a resend sweep every 5 minutes.
 
 ### AI captions
 `POST /api/v1/ai/captions/` with `{caption, platforms, format, language}`
 (`language`: auto / ar / en / ar+en) returns one caption per platform (plus a
-title for YouTube). Uses the Anthropic Messages API with `ANTHROPIC_API_KEY`
-and `AI_CAPTIONS_MODEL` (no default model: set it explicitly). The prompt
-tells the model to keep the draft's facts and language/dialect. Usage (tokens,
-model) is stored per tenant in `AIUsage`. `apps/ai/llm.py` is the one place to
-switch to Orqelo's own LLM layer later. In the composer, results land in
+title for YouTube). `AI_PROVIDER=anthropic` (default) calls the Anthropic
+Messages API with `ANTHROPIC_API_KEY` and `AI_CAPTIONS_MODEL` (no default
+model: set it explicitly). `AI_PROVIDER=orqelo` calls Orqelo's LLM layer at
+`ORQELO_AI_URL` with `ORQELO_AI_KEY` and the tenant's ID, so Orqelo meters it
+and picks the model; that Orqelo endpoint still has to be built (see the
+integration doc). The prompt tells the model to keep the draft's facts and
+language/dialect. Usage (tokens, model) is stored per tenant in `AIUsage`. In the composer, results land in
 per-account captions the user can edit before posting.
 
 ## How publishing works

@@ -1,9 +1,10 @@
 """Authenticate requests with JWTs issued by Orqelo.
 
 Expected claims:
-    sub  - Orqelo user ID
-    tid  - Orqelo tenant ID
+    sub  - Orqelo user ID (string, per RFC 7519)
+    tid  - Orqelo tenant ID (Orqelo uses integers; strings also accepted)
     name - tenant display name (optional)
+    user_name - the user's display name (optional; shown in post activity)
     limits - plan limits (optional), e.g. {"accounts": 5, "posts_per_month": 300,
              "ai_captions_per_month": 100}; a missing key means unlimited
     iss, aud, exp - standard
@@ -22,6 +23,7 @@ from .models import Tenant
 class OrqeloPrincipal:
     user_id: str
     tenant: Tenant
+    user_name: str = ""
 
     is_authenticated = True
     is_anonymous = False
@@ -62,7 +64,11 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
         if isinstance(limits, dict) and limits != tenant.limits:
             tenant.limits = limits
             tenant.save(update_fields=["limits"])
-        return OrqeloPrincipal(user_id=str(claims["sub"]), tenant=tenant), claims
+        user_name = claims.get("user_name")
+        return OrqeloPrincipal(
+            user_id=str(claims["sub"]), tenant=tenant,
+            user_name=user_name[:150] if isinstance(user_name, str) else "",
+        ), claims
 
     def authenticate_header(self, request):
         return self.keyword
