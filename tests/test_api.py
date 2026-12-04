@@ -266,3 +266,43 @@ def test_attention_counts(api, tenant, ig_account, li_account):
     assert body["reconnect"] == [{"id": li_account.id, "platform": "linkedin", "display_name": "Ibrahim"}]
     assert body["total"] == 4
     assert api("t2").get("/api/v1/attention/").json()["total"] == 0
+
+
+# ------------------------------------------------------ search and bulk
+def _post(tenant, account, caption, status="scheduled", override=""):
+    from apps.posts.models import Post
+    p = Post.objects.create(tenant=tenant, created_by="u1", caption=caption)
+    PostTarget.objects.create(post=p, account=account, status=status, caption_override=override)
+    return p
+
+
+def test_search_and_account_filter(api, tenant, ig_account, li_account):
+    a = _post(tenant, ig_account, "Winter blend is here")
+    b = _post(tenant, li_account, "Hiring a barista", override="WINTER hiring")
+    _post(tenant, li_account, "Something else")
+    ids = lambda qs: sorted(x["id"] for x in api().get("/api/v1/posts/" + qs).json()["results"])
+    assert ids("?q=winter") == sorted([a.id, b.id])
+    assert ids(f"?q=winter&account={li_account.id}") == [b.id]
+    assert api().get("/api/v1/posts/?account=x").status_code == 400
+
+
+def test_bulk_cancel_and_delete(api, tenant, ig_account):
+    from apps.posts.models import Post, PostActivity
+    s1, s2 = _post(tenant, ig_account, "a"), _post(tenant, ig_account, "b")
+    pub = _post(tenant, ig_account, "c", status="published")
+    other = _post(Tenant.objects.create(external_id="t9"), ig_account, "x")
+    r = api().post("/api/v1/posts/bulk/", {"action": "cancel", "ids": [s1.id, pub.id, other.id]}, format="json").json()
+    assert r["done"] == [s1.id]
+    assert set(r["skipped"]) == {str(pub.id), str(other.id)}
+    assert PostActivity.objects.filter(post=s1, action="cancelled").exists()
+    r = api().post("/api/v1/posts/bulk/", {"action": "delete", "ids": [s1.id, s2.id, pub.id]}, format="json").json()
+    assert r["done"] == [s1.id, s2.id] and "published" in r["skipped"][str(pub.id)]
+    assert set(Post.objects.values_list("id", flat=True)) == {pub.id, other.id}
+
+
+@pytest.mark.parametrize("body", [
+    {"action": "nuke", "ids": [1]}, {"action": "cancel", "ids": []},
+    {"action": "cancel", "ids": list(range(101))}, {"action": "cancel", "ids": ["1"]},
+])
+def test_bulk_validation(api, body):
+    assert api().post("/api/v1/posts/bulk/", body, format="json").status_code == 400

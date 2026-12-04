@@ -125,6 +125,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "MediaAssetKindEnum": "apps.posts.models.MediaAsset.Kind",
         "SnippetKindEnum": "apps.posts.models.Snippet.Kind",
+        "ActivityActionEnum": "apps.posts.models.PostActivity.Action",
+        "BulkActionEnum": ["cancel", "delete"],
     },
 }
 

@@ -27,7 +27,7 @@ export const checks: true[] = [
   true as Same<Api.Platform, S["PlatformEnum"]>,
   true as Same<Api.PostFormat, S["PostFormatEnum"]>,
   true as Same<Api.TargetStatus, S["PostTargetStatusEnum"]>,
-  true as Same<Api.ActivityAction, S["ActionEnum"]>,
+  true as Same<Api.ActivityAction, S["ActivityActionEnum"]>,
   true as Same<Api.SocialAccount["status"], S["SocialAccountStatusEnum"]>,
   true as Same<Api.MediaAsset["kind"], S["MediaAssetKindEnum"]>,
   true as Same<Api.Snippet["kind"], S["SnippetKindEnum"]>,

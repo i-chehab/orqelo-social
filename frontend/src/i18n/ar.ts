@@ -422,6 +422,21 @@ const ar: Record<string, string> = {
   "{n} account needs reconnecting:": "حساب واحد يحتاج إلى إعادة ربط:",
   "{n} accounts need reconnecting:": "{n} حسابات تحتاج إلى إعادة ربط:",
   "Reconnect": "إعادة الربط",
+  "Delete {n} post? This can't be undone.": "حذف منشور واحد؟ لا يمكن التراجع.",
+  "Delete {n} posts? This can't be undone.": "حذف {n} منشورات؟ لا يمكن التراجع.",
+  "Cancel {n} post?": "إلغاء منشور واحد؟",
+  "Cancel {n} posts?": "إلغاء {n} منشورات؟",
+  "Deleted {n} post.": "تم حذف منشور واحد.",
+  "Deleted {n} posts.": "تم حذف {n} منشورات.",
+  "Cancelled {n} post.": "تم إلغاء منشور واحد.",
+  "Cancelled {n} posts.": "تم إلغاء {n} منشورات.",
+  "{n} post was skipped: it's publishing or already sent.": "تم تخطي منشور واحد: إنه قيد النشر أو أُرسل.",
+  "{n} posts were skipped: they're publishing or already sent.": "تم تخطي {n} منشورات: إنها قيد النشر أو أُرسلت.",
+  "Search captions": "ابحث في النصوص",
+  "All accounts": "كل الحسابات",
+  "Select all": "تحديد الكل",
+  "No posts match.": "لا توجد منشورات مطابقة.",
+  "Select": "تحديد",
 };
 
 export default ar;

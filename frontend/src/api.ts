@@ -365,8 +365,10 @@ export const api = {
       ),
   },
   posts: {
-    list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; page_size?: number; page?: number } = {}) =>
+    list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; q?: string; account?: number; page_size?: number; page?: number } = {}) =>
       request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),
+    bulk: (action: "cancel" | "delete", ids: number[]) =>
+      request<{ done: number[]; skipped: Record<string, string> }>("POST", "/api/v1/posts/bulk/", { action, ids }),
     get: (id: number) => request<Post>("GET", `/api/v1/posts/${id}/`),
     create: (input: PostInput) => request<Post>("POST", "/api/v1/posts/", input),
     update: (id: number, input: Partial<PostInput>) => request<Post>("PATCH", `/api/v1/posts/${id}/`, input),

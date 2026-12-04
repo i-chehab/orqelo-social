@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, type Post, type TargetStatus } from "../api";
+import { api, type Post, type SocialAccount, type TargetStatus } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import PostDetail from "../components/PostDetail.vue";
 import StatusBadge from "../components/StatusBadge.vue";
@@ -11,7 +11,7 @@ import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 import { toast } from "../lib/toast";
 import { attention, refreshAttention } from "../lib/attention";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 
 const route = useRoute();
 const router = useRouter();
@@ -71,7 +71,9 @@ async function load() {
       posts.value = (await api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 })).results;
     } else {
       const t = TABS.find((x) => x.id === tab.value)!;
-      posts.value = (await api.posts.list({ ...t.params, page_size: 100 })).results;
+      const filters = { q: search.value.trim() || undefined, account: accountFilter.value || undefined };
+      posts.value = (await api.posts.list({ ...t.params, ...filters, page_size: 100 })).results;
+      picked.value = picked.value.filter((id) => posts.value.some((p) => p.id === id));
       if (tab.value === "upcoming") posts.value.sort((a, b) => (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""));
     }
   } catch (e) {
@@ -108,6 +110,44 @@ function onChanged(updated: Post | null) {
   else close();
   load();
   refreshAttention();
+}
+
+// ------------------------------------------- list: search, filter, bulk
+const search = ref("");
+const accountFilter = ref<number | 0>(0);
+const accounts = ref<SocialAccount[]>([]);
+const picked = ref<number[]>([]);
+const bulkBusy = ref(false);
+let searchTimer: number | undefined;
+watch(search, () => { window.clearTimeout(searchTimer); searchTimer = window.setTimeout(load, 300); });
+watch(accountFilter, () => load());
+watch(tab, () => (picked.value = []));
+const allPicked = computed(() => posts.value.length > 0 && picked.value.length === posts.value.length);
+function togglePickAll() {
+  picked.value = allPicked.value ? [] : posts.value.map((p) => p.id);
+}
+
+async function bulk(action: "cancel" | "delete") {
+  const n = picked.value.length;
+  const ask = action === "delete"
+    ? tn(n, "Delete {n} post? This can't be undone.", "Delete {n} posts? This can't be undone.")
+    : tn(n, "Cancel {n} post?", "Cancel {n} posts?");
+  if (!n || !window.confirm(ask)) return;
+  bulkBusy.value = true;
+  try {
+    const r = await api.posts.bulk(action, picked.value);
+    const skipped = Object.keys(r.skipped).length;
+    toast(action === "delete" ? tn(r.done.length, "Deleted {n} post.", "Deleted {n} posts.")
+      : tn(r.done.length, "Cancelled {n} post.", "Cancelled {n} posts."), "good");
+    if (skipped) toast(tn(skipped, "{n} post was skipped: it's publishing or already sent.", "{n} posts were skipped: they're publishing or already sent."), "info", 7000);
+    picked.value = [];
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  } finally {
+    bulkBusy.value = false;
+    load();
+    refreshAttention();
+  }
 }
 
 // ------------------------------------------------- drag to another day
@@ -157,6 +197,7 @@ watch(() => route.query.open, (id) => {
   else open.value = null;
 });
 onMounted(async () => {
+  api.accounts.list().then((r) => (accounts.value = r.results)).catch(() => {});
   await load();
   if (route.query.open) openPost(Number(route.query.open));
 });
@@ -232,12 +273,29 @@ onMounted(async () => {
       <div class="tabs">
         <button v-for="t in TABS" :key="t.id" :class="{ on: tab === t.id }" @click="setQuery({ tab: t.id })">{{ $t(t.label) }}</button>
       </div>
+      <div class="filters">
+        <input v-model="search" type="search" class="input" dir="auto" :placeholder="$t('Search captions')" :aria-label="$t('Search captions')" />
+        <select v-model="accountFilter" class="input" :aria-label="$t('Account')">
+          <option :value="0">{{ $t("All accounts") }}</option>
+          <option v-for="a in accounts" :key="a.id" :value="a.id">{{ $t(PLATFORMS[a.platform].label) }} · {{ a.display_name }}</option>
+        </select>
+      </div>
+      <div v-if="posts.length" class="bulkbar">
+        <label class="check"><input type="checkbox" :checked="allPicked" :indeterminate="picked.length > 0 && !allPicked" @change="togglePickAll" />
+          {{ picked.length ? $tn(picked.length, "{n} selected", "{n} selected") : $t("Select all") }}</label>
+        <template v-if="picked.length">
+          <button class="btn sm" :disabled="bulkBusy" @click="bulk('cancel')">{{ $t("Cancel") }}</button>
+          <button class="btn sm danger" :disabled="bulkBusy" @click="bulk('delete')">{{ $t("Delete") }}</button>
+        </template>
+      </div>
       <p v-if="loading && !posts.length" class="empty">{{ $t("Loading…") }}</p>
+      <p v-else-if="!posts.length && (search || accountFilter)" class="empty">{{ $t("No posts match.") }}</p>
       <p v-else-if="!posts.length" class="empty">
         {{ $t("Nothing here yet.") }} <RouterLink to="/compose">{{ $t("Write a post") }}</RouterLink>
       </p>
       <ul v-else class="rows">
-        <li v-for="p in posts" :key="p.id">
+        <li v-for="p in posts" :key="p.id" class="pickable">
+          <input v-model="picked" type="checkbox" :value="p.id" class="pick" :aria-label="$t('Select')" />
           <button class="rowbtn" @click="select(p)">
             <span class="when">{{ p.scheduled_at ? fmtDateTime(p.scheduled_at) : $t("Draft") }}</span>
             <span class="what">
@@ -320,4 +378,10 @@ onMounted(async () => {
 .drag-hint { margin: 0 0 8px; font-size: 12px; }
 .attention { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: var(--bad-soft); color: var(--ink); font-size: 14px; }
 .attention .mark { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: #fff; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
+.filters { display: flex; gap: 8px; padding: 10px 14px 0; flex-wrap: wrap; }
+.filters input { flex: 1; min-width: 200px; }
+.filters select { max-width: 260px; }
+.bulkbar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); min-height: 44px; }
+.rows li.pickable { display: flex; align-items: center; gap: 4px; padding-inline-start: 14px; }
+.rows li.pickable .rowbtn { flex: 1; }
 </style>

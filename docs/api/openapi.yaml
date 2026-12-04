@@ -583,6 +583,11 @@ paths:
       operationId: v1_posts_list
       parameters:
       - in: query
+        name: account
+        schema:
+          type: integer
+        description: has a target on this account
+      - in: query
         name: from
         schema:
           type: string
@@ -600,6 +605,11 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: text in the caption or a per-account caption
       - in: query
         name: status
         schema:
@@ -850,6 +860,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Post'
           description: ''
+  /api/v1/posts/bulk/:
+    post:
+      operationId: v1_posts_bulk_create
+      description: |-
+        Cancel or delete several posts. Each post is handled on its own: ones
+        that can't be changed (publishing, published) are skipped with a reason.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkResult'
+          description: ''
   /api/v1/queue/next/:
     get:
       operationId: v1_queue_next_retrieve
@@ -1099,7 +1138,7 @@ paths:
           description: ''
 components:
   schemas:
-    ActionEnum:
+    ActivityActionEnum:
       enum:
       - created
       - edited
@@ -1161,6 +1200,14 @@ components:
       - failed_posts
       - reconnect
       - total
+    BulkActionEnum:
+      enum:
+      - cancel
+      - delete
+      type: string
+      description: |-
+        * `cancel` - cancel
+        * `delete` - delete
     BulkImportInput:
       type: object
       properties:
@@ -1195,6 +1242,34 @@ components:
       - invalid
       - rows
       - valid
+    BulkInput:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/BulkActionEnum'
+        ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 100
+      required:
+      - action
+      - ids
+    BulkResult:
+      type: object
+      properties:
+        done:
+          type: array
+          items:
+            type: integer
+        skipped:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'post id: reason'
+      required:
+      - done
+      - skipped
     CaptionVariants:
       type: object
       properties:
@@ -1615,7 +1690,7 @@ components:
           readOnly: true
         action:
           allOf:
-          - $ref: '#/components/schemas/ActionEnum'
+          - $ref: '#/components/schemas/ActivityActionEnum'
           readOnly: true
         account_name:
           type: string

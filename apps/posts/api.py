@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
@@ -281,6 +281,8 @@ def _apply_schedule(post: Post) -> None:
     OpenApiParameter("to", OpenApiTypes.DATETIME, description="scheduled_at < to"),
     OpenApiParameter("status", str, description="has a target with this status"),
     OpenApiParameter("unscheduled", bool, description="only posts without scheduled_at"),
+    OpenApiParameter("q", str, description="text in the caption or a per-account caption"),
+    OpenApiParameter("account", int, description="has a target on this account"),
 ]))
 class PostViewSet(viewsets.ModelViewSet):
     serializer_class = PostSerializer
@@ -305,6 +307,13 @@ class PostViewSet(viewsets.ModelViewSet):
             qs = qs.filter(targets__status=p["status"]).distinct()
         if p.get("unscheduled") in ("1", "true"):
             qs = qs.filter(scheduled_at__isnull=True)
+        if p.get("q", "").strip():
+            q = p["q"].strip()[:200]
+            qs = qs.filter(Q(caption__icontains=q) | Q(targets__caption_override__icontains=q)).distinct()
+        if p.get("account"):
+            if not str(p["account"]).isdigit():
+                raise serializers.ValidationError({"account": "An account ID."})
+            qs = qs.filter(targets__account_id=int(p["account"])).distinct()
         return qs
 
     def perform_destroy(self, post):
@@ -340,6 +349,48 @@ class PostViewSet(viewsets.ModelViewSet):
             activity.record(post, activity.A.PUBLISH_NOW, request.user)
         return Response(self.get_serializer(post).data)
 
+
+    @extend_schema(
+        request=inline_serializer("BulkInput", {
+            "action": serializers.ChoiceField(choices=["cancel", "delete"]),
+            "ids": serializers.ListField(child=serializers.IntegerField(), max_length=100),
+        }),
+        responses=inline_serializer("BulkResult", {
+            "done": serializers.ListField(child=serializers.IntegerField()),
+            "skipped": serializers.DictField(child=serializers.CharField(), help_text="post id: reason"),
+        }),
+    )
+    @action(detail=False, methods=["post"])
+    def bulk(self, request):
+        """Cancel or delete several posts. Each post is handled on its own: ones
+        that can't be changed (publishing, published) are skipped with a reason."""
+        act, ids = request.data.get("action"), request.data.get("ids")
+        if act not in ("cancel", "delete"):
+            raise serializers.ValidationError({"action": "cancel or delete."})
+        if not isinstance(ids, list) or not ids or len(ids) > 100 or not all(isinstance(i, int) for i in ids):
+            raise serializers.ValidationError({"ids": "1 to 100 post IDs."})
+        posts = {p.id: p for p in Post.objects.for_tenant(request.user.tenant).filter(id__in=ids)}
+        done, skipped = [], {}
+        for pid in dict.fromkeys(ids):
+            post = posts.get(pid)
+            if post is None:
+                skipped[str(pid)] = "Not found."
+                continue
+            with transaction.atomic():
+                if act == "delete":
+                    if post.targets.exclude(status__in=EDITABLE).exists():
+                        skipped[str(pid)] = "Publishing or published; can't be deleted."
+                        continue
+                    post.delete()
+                else:
+                    n = post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(
+                        status=S.CANCELLED, updated_at=timezone.now())
+                    if not n:
+                        skipped[str(pid)] = "Nothing left to cancel."
+                        continue
+                    activity.record(post, activity.A.CANCELLED, request.user, count=n)
+            done.append(pid)
+        return Response({"done": done, "skipped": skipped})
 
     @extend_schema(
         request=inline_serializer("RetryInput", {

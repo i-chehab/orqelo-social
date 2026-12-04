@@ -385,6 +385,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Cancel or delete several posts. Each post is handled on its own: ones
+         *     that can't be changed (publishing, published) are skipped with a reason.
+         */
+        post: operations["v1_posts_bulk_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/next/": {
         parameters: {
             query?: never;
@@ -490,7 +510,7 @@ export interface components {
          *     * `failed` - Failed
          * @enum {string}
          */
-        ActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
+        ActivityActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
         Analytics: {
             /** Format: date-time */
             from: string;
@@ -514,6 +534,12 @@ export interface components {
             }[];
             total: number;
         };
+        /**
+         * @description * `cancel` - cancel
+         *     * `delete` - delete
+         * @enum {string}
+         */
+        BulkActionEnum: "cancel" | "delete";
         BulkImportInput: {
             /** Format: uri */
             file: string;
@@ -529,6 +555,17 @@ export interface components {
             rows: {
                 [key: string]: unknown;
             }[];
+        };
+        BulkInput: {
+            action: components["schemas"]["BulkActionEnum"];
+            ids: number[];
+        };
+        BulkResult: {
+            done: number[];
+            /** @description post id: reason */
+            skipped: {
+                [key: string]: string;
+            };
         };
         CaptionVariants: {
             variants: {
@@ -732,7 +769,7 @@ export interface components {
             readonly at: string;
             readonly actor: string;
             readonly actor_name: string;
-            readonly action: components["schemas"]["ActionEnum"];
+            readonly action: components["schemas"]["ActivityActionEnum"];
             readonly account_name: string;
             readonly platform: string;
             readonly detail: unknown;
@@ -1314,12 +1351,16 @@ export interface operations {
     v1_posts_list: {
         parameters: {
             query?: {
+                /** @description has a target on this account */
+                account?: number;
                 /** @description scheduled_at >= from */
                 from?: string;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description text in the caption or a per-account caption */
+                q?: string;
                 /** @description has a target with this status */
                 status?: string;
                 /** @description scheduled_at < to */
@@ -1557,6 +1598,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Post"];
+                };
+            };
+        };
+    };
+    v1_posts_bulk_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkInput"];
+                "multipart/form-data": components["schemas"]["BulkInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
                 };
             };
         };
