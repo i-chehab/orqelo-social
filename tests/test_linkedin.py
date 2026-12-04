@@ -228,3 +228,55 @@ def test_connect_callback_token_failure(api, client, linkedin_app):
     r = client.get("/oauth/linkedin/callback", {"code": "BAD", "state": state})
     assert "linkedin=error" in r["Location"] and "token_exchange_failed" in r["Location"]
     assert not SocialAccount.objects.exists()
+
+
+# ------------------------------------------------------- company pages
+@responses.activate
+def test_connect_with_organizations(api, client, linkedin_app, settings):
+    settings.LINKEDIN_ORGANIZATIONS = True
+    url = start(api)
+    q = parse_qs(urlparse(url).query)
+    assert "w_organization_social" in q["scope"][0] and "rw_organization_admin" in q["scope"][0]
+    state = q["state"][0]
+    responses.post("https://www.linkedin.com/oauth/v2/accessToken", json={
+        "access_token": "AT", "expires_in": 5184000,
+        "scope": "openid,profile,w_member_social,w_organization_social,rw_organization_admin"})
+    responses.get("https://api.linkedin.com/v2/userinfo", json={"sub": "abc", "name": "Ibrahim"})
+    acls = responses.get("https://api.linkedin.com/rest/organizationAcls", json={"elements": [
+        {"role": "ADMINISTRATOR", "organization": "urn:li:organization:111", "state": "APPROVED"},
+        {"role": "CONTENT_ADMINISTRATOR", "organizationTarget": "urn:li:organization:222", "state": "APPROVED"},
+        {"role": "DIRECT_SPONSORED_CONTENT_POSTER", "organization": "urn:li:organization:333", "state": "APPROVED"},
+    ], "paging": {"links": []}})
+    responses.get("https://api.linkedin.com/rest/organizationsLookup?ids=List(111,222)",
+                  json={"results": {"111": {"localizedName": "IYC"}, "222": {"localizedName": "Orqelo"}}})
+
+    r = client.get("/oauth/linkedin/callback", {"code": "C", "state": state})
+
+    assert parse_qs(urlparse(r["Location"]).query)["count"] == ["3"]
+    accs = {a.external_id: a for a in SocialAccount.objects.filter(platform=Platform.LINKEDIN)}
+    assert set(accs) == {AUTHOR, "urn:li:organization:111", "urn:li:organization:222"}
+    assert accs["urn:li:organization:111"].display_name == "IYC"
+    assert accs["urn:li:organization:222"].extra["kind"] == "organization"
+    assert acls.calls[0].request.headers["X-Restli-Protocol-Version"] == "2.0.0"
+
+
+@responses.activate
+def test_org_listing_failure_keeps_profile(api, client, linkedin_app, settings):
+    settings.LINKEDIN_ORGANIZATIONS = True
+    state = parse_qs(urlparse(start(api)).query)["state"][0]
+    responses.post("https://www.linkedin.com/oauth/v2/accessToken", json={
+        "access_token": "AT", "expires_in": 100, "scope": "openid,w_member_social,w_organization_social"})
+    responses.get("https://api.linkedin.com/v2/userinfo", json={"sub": "abc", "name": "I"})
+    responses.get("https://api.linkedin.com/rest/organizationAcls", status=403, json={"message": "no"})
+    r = client.get("/oauth/linkedin/callback", {"code": "C", "state": state})
+    assert parse_qs(urlparse(r["Location"]).query)["count"] == ["1"]
+
+
+@responses.activate
+def test_posts_as_organization(tenant):
+    org = SocialAccount.objects.create(tenant=tenant, platform=Platform.LINKEDIN,
+                                       external_id="urn:li:organization:111", access_token="AT",
+                                       extra={"kind": "organization"})
+    posts = responses.post(f"{API}/posts", status=201, headers={"x-restli-id": "urn:li:share:9"})
+    LinkedInAdapter(org).publish(target_for(tenant, org, "feed", []))
+    assert body(posts.calls[0])["author"] == "urn:li:organization:111"

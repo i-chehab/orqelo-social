@@ -197,6 +197,9 @@ LINKEDIN_OAUTH_SCOPES = env.list("LINKEDIN_OAUTH_SCOPES", default=["openid", "pr
 # YYYYMM. Versions are sunset about a year after release; check LinkedIn's
 # versioning page and bump this before it expires.
 LINKEDIN_API_VERSION = env("LINKEDIN_API_VERSION", default="202611")
+# Company Pages: needs LinkedIn's Community Management API product approved for
+# the app (w_organization_social + rw_organization_admin). Off until then.
+LINKEDIN_ORGANIZATIONS = env.bool("LINKEDIN_ORGANIZATIONS", default=False)
 
 # Google Cloud OAuth client (web application) with the YouTube Data API enabled.
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")

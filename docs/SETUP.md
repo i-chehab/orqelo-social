@@ -65,6 +65,10 @@ see a container status of ERROR in the target's error message.
    LinkedIn's versioning page.
 5. Connect, then test: text post → single image → 2-image post → short video.
 
+Company Pages: request the **Community Management API** product for the app.
+After LinkedIn approves it, set `LINKEDIN_ORGANIZATIONS=true` and reconnect;
+your Pages appear as separate accounts.
+
 First thing to verify: the image upload. The adapter sends the bytes with
 `PUT` to the `uploadUrl`; if LinkedIn rejects it, that's the line to change
 (`apps/publishing/adapters/linkedin.py`, `put_bytes`).

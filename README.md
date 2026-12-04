@@ -138,8 +138,11 @@ photo story, video story (≤60 s), reel (3–90 s). Meta caps API-published ree
 
 LinkedIn (personal profile): text, single image, single video (3 s–30 min,
 ≤500 MB, chunked upload), multi-image (2–20 images). No stories or reels.
-Company pages need `w_organization_social` (separate LinkedIn review) and
-aren't supported yet.
+Company Pages: set `LINKEDIN_ORGANIZATIONS=true` once LinkedIn approves the
+Community Management API for the app. Connect then also asks for
+`w_organization_social` + `rw_organization_admin` and adds every Page where the
+member is an approved ADMINISTRATOR or CONTENT_ADMINISTRATOR; posts to those
+go out with the organization as author.
 
 YouTube: one video, uploaded with the resumable protocol in 8 MB chunks; after
 an interruption it asks YouTube how many bytes arrived and resumes from there.
@@ -220,7 +223,7 @@ through App Review before going live.
 ## Next steps
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
-3. LinkedIn company pages (w_organization_social); TikTok photo posts;
+3. TikTok photo posts;
 4. Per-tenant API rate limits.
 
 ## Error tracking
