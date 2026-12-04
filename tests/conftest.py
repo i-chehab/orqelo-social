@@ -79,3 +79,11 @@ def video(tenant):
         tenant=tenant, kind="video", storage_key="t1/v.mp4",
         public_url="https://cdn.example.com/t1/v.mp4", mime_type="video/mp4",
     )
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Rate-limit counters live in the cache; start each test clean."""
+    from django.core.cache import cache
+    cache.clear()
+    yield

@@ -98,6 +98,13 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["apps.tenants.auth.IsTenantMember"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_THROTTLE_CLASSES": ["apps.tenants.throttles.TenantThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        "tenant": env("THROTTLE_TENANT", default="600/min"),
+        "ai": env("THROTTLE_AI", default="20/min"),
+        "upload": env("THROTTLE_UPLOAD", default="60/min"),
+        "connect": env("THROTTLE_CONNECT", default="20/min"),
+    },
     "PAGE_SIZE": 50,
 }
 SPECTACULAR_SETTINGS = {
@@ -118,6 +125,9 @@ ORQELO_JWT = {
 
 # Fernet keys, comma-separated. First key encrypts; all keys decrypt (rotation).
 TOKEN_ENCRYPTION_KEYS = env.list("TOKEN_ENCRYPTION_KEYS")
+
+# Shared cache (rate limits). Redis by default so limits hold across workers.
+CACHES = {"default": env.cache("CACHE_URL", default=env("REDIS_URL", default="redis://localhost:6379/0").replace("redis://", "rediscache://", 1))}
 
 # --- Celery ------------------------------------------------------------
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")

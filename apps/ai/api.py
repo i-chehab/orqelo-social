@@ -3,6 +3,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.tenants.throttles import AIThrottle, TenantThrottle
+
 from apps.accounts.models import Platform
 from apps.tenants.limits import ai_used, usage
 
@@ -23,6 +25,8 @@ class CaptionsInput(serializers.Serializer):
 
 class CaptionsView(APIView):
     """Rewrite one draft caption for each platform (one AI call)."""
+
+    throttle_classes = [TenantThrottle, AIThrottle]
 
     @extend_schema(
         request=CaptionsInput,

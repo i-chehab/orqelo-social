@@ -185,3 +185,12 @@ def test_cors_only_for_allowed_origins(client, settings):
     bad = client.options("/api/v1/posts/", HTTP_ORIGIN="https://evil.com",
                          HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET")
     assert "access-control-allow-origin" not in bad
+
+
+def test_rate_limit_is_per_tenant(api, settings):
+    from rest_framework.throttling import SimpleRateThrottle
+    rates = {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "tenant": "3/min"}
+    with mock.patch.object(SimpleRateThrottle, "THROTTLE_RATES", rates):
+        a, b = api("ta"), api("tb")
+        assert [a.get("/api/v1/posts/").status_code for _ in range(4)] == [200, 200, 200, 429]
+        assert b.get("/api/v1/posts/").status_code == 200  # other tenant unaffected

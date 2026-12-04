@@ -8,6 +8,8 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.tenants.throttles import ConnectThrottle, TenantThrottle
+
 from . import PROVIDERS
 from .common import ConnectError, is_allowed_return_url, read_state
 
@@ -23,6 +25,8 @@ def _provider(name: str):
 
 class ConnectStart(APIView):
     """Returns the provider's consent URL. Orqelo redirects the browser to it."""
+
+    throttle_classes = [TenantThrottle, ConnectThrottle]
 
     class Input(serializers.Serializer):
         return_url = serializers.URLField()

@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from apps.accounts.models import SocialAccount
 from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
+from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import storage
 from .models import MediaAsset, Post, PostMedia, PostTarget
@@ -64,6 +65,11 @@ class MediaAssetViewSet(
 ):
     serializer_class = MediaAssetSerializer
     queryset = MediaAsset.objects.none()
+
+    def get_throttles(self):
+        if self.action == "create":
+            return [TenantThrottle(), UploadThrottle()]
+        return super().get_throttles()
     parser_classes = [parsers.MultiPartParser]
 
     def get_queryset(self):
