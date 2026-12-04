@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db import connection
 from django.http import JsonResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -8,6 +9,16 @@ from apps.accounts.api import SocialAccountViewSet
 from apps.accounts.oauth.views import ConnectStart, oauth_callback
 from apps.posts.api import MediaAssetViewSet, PostViewSet
 
+def healthz(request):
+    """Liveness + DB check for load balancers. No auth, no details."""
+    try:
+        with connection.cursor() as cur:
+            cur.execute("SELECT 1")
+    except Exception:
+        return JsonResponse({"ok": False}, status=503)
+    return JsonResponse({"ok": True})
+
+
 router = DefaultRouter()
 router.register("accounts", SocialAccountViewSet, basename="account")
 router.register("media", MediaAssetViewSet, basename="media")
@@ -15,7 +26,7 @@ router.register("posts", PostViewSet, basename="post")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("healthz", lambda r: JsonResponse({"ok": True})),
+    path("healthz", healthz),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),
     path("api/v1/", include(router.urls)),
     path("oauth/<str:provider>/callback", oauth_callback, name="oauth-callback"),

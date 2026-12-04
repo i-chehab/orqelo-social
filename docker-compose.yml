@@ -45,6 +45,14 @@ services:
     command: sh -c "python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
     ports: ["8000:8000"]
 
+  ui:  # Vue app + reverse proxy to the API on one origin
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      API_UPSTREAM: web:8000
+    ports: ["8080:80"]
+    depends_on: [web]
+
   worker:
     <<: *app
     command: celery -A config worker -l info --concurrency 4

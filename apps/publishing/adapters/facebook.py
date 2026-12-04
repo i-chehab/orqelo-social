@@ -22,7 +22,12 @@ import logging
 
 from apps.posts.models import MediaAsset, Post
 
-from .base import BaseAdapter, PermanentError, PublishResult
+from datetime import timedelta
+
+from django.conf import settings
+from django.utils import timezone
+
+from .base import BaseAdapter, DeferError, PermanentError, PublishResult
 from .meta import MetaGraph
 
 log = logging.getLogger(__name__)
@@ -86,6 +91,8 @@ class FacebookPageAdapter(BaseAdapter):
             return self._feed(target, media)
         if fmt == Post.Format.CAROUSEL:
             return self._multi_photo(target, media)
+        if fmt == Post.Format.REEL and not target.state.get("video_id"):
+            self._check_reel_quota(target)
         if fmt == Post.Format.STORY:
             if media[0].kind == MediaAsset.Kind.VIDEO:
                 return self._video_story(target, media[0])
@@ -177,6 +184,24 @@ class FacebookPageAdapter(BaseAdapter):
         return PublishResult(status="processing", state=state, retry_in=30)
 
     # -------------------------------------------------------------- helpers
+    def _check_reel_quota(self, target) -> None:
+        """Meta caps reels published through the API per Page per 24 h.
+        Count our own recent reel publishes and wait instead of failing."""
+        from apps.posts.models import PostTarget  # avoid import cycle at module load
+
+        cap = settings.FACEBOOK_REELS_PER_DAY
+        since = timezone.now() - timedelta(hours=24)
+        recent = list(
+            PostTarget.objects.filter(
+                account=self.account, post__format=Post.Format.REEL,
+                status=PostTarget.Status.PUBLISHED, published_at__gte=since,
+            ).exclude(id=target.id).order_by("published_at").values_list("published_at", flat=True)
+        )
+        if len(recent) >= cap:
+            frees_at = recent[len(recent) - cap] + timedelta(hours=24)
+            wait = max(int((frees_at - timezone.now()).total_seconds()) + 60, 60)
+            raise DeferError(f"Facebook reel limit ({cap} per 24 h) reached for this Page.", wait)
+
     def _upload_video(self, endpoint: str, asset: MediaAsset, state: dict) -> None:
         if not state.get("video_id"):
             res = self.graph.call("POST", endpoint, upload_phase="start")

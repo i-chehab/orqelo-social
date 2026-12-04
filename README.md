@@ -8,6 +8,8 @@ profile, YouTube, TikTok) have a connect flow and a publishing adapter. They
 are covered by tests against mocked API responses and have not been run
 against the live APIs yet.
 
+**Testing with real accounts:** see [docs/SETUP.md](docs/SETUP.md).
+
 ## Stack
 Django 6.1 + DRF, Celery 5 + Redis, PostgreSQL, S3-compatible storage (MinIO locally).
 
@@ -20,6 +22,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 docker compose up --build
 ```
 
+- UI (Caddy, proxies the API): http://localhost:8080
 - API docs: http://localhost:8000/api/docs/
 - MinIO console: http://localhost:9001 (minioadmin / minioadmin)
 
@@ -184,7 +187,16 @@ through App Review before going live.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. LinkedIn company pages (w_organization_social); TikTok photo posts;
    Facebook feed video via the Resumable Upload API.
-4. Per-Page reel quota, media cleanup task, token health check, Sentry.
+4. Error tracking (Sentry or similar), per-tenant rate limits.
+
+## Background jobs (Celery beat)
+- every 30 s: dispatch due posts
+- hourly: flag accounts whose token expired and can't refresh (`needs_reauth`)
+- daily: delete uploads never attached to a post after `MEDIA_ORPHAN_DAYS` (7)
+
+Facebook reels: when a Page has hit `FACEBOOK_REELS_PER_DAY` (30) in the last
+24 h, the target goes back to `scheduled` for when a slot frees up, without
+counting as a failed attempt.
 
 `META_GRAPH_VERSION` defaults to v26.0, the version used in Meta's docs when
 this was written. Check Meta's changelog before going live.

@@ -1,0 +1,21 @@
+# SITE_ADDRESS=:80 for plain HTTP locally; a domain (social.example.com) gets
+# automatic HTTPS from Caddy.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	@backend path /api/* /oauth/* /admin/* /static/* /healthz
+	handle @backend {
+		reverse_proxy {$API_UPSTREAM:web:8000}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

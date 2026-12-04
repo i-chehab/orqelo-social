@@ -171,3 +171,17 @@ def test_dev_token_command(settings):
     out = StringIO()
     call_command("dev_token", "--tenant", "x", stdout=out)
     assert out.getvalue().count(".") == 2
+
+
+def test_healthz(client):
+    assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_cors_only_for_allowed_origins(client, settings):
+    settings.CORS_ALLOWED_ORIGINS = ["https://app.orqelo.com"]
+    ok = client.options("/api/v1/posts/", HTTP_ORIGIN="https://app.orqelo.com",
+                        HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET")
+    assert ok["access-control-allow-origin"] == "https://app.orqelo.com"
+    bad = client.options("/api/v1/posts/", HTTP_ORIGIN="https://evil.com",
+                         HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET")
+    assert "access-control-allow-origin" not in bad

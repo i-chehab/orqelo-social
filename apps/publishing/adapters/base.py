@@ -21,6 +21,15 @@ class AuthError(PermanentError):
     """Token revoked or expired. The account is flagged for reconnect."""
 
 
+class DeferError(PublishError):
+    """Not an error in the post: a platform quota is full. Re-schedule later
+    without counting it as a failed attempt."""
+
+    def __init__(self, message: str, retry_in: int):
+        super().__init__(message)
+        self.retry_in = retry_in
+
+
 @dataclass
 class PublishResult:
     # "inbox": delivered as a draft the user must finish in the platform's app

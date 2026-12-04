@@ -3,6 +3,7 @@ from apps.accounts.models import Platform, SocialAccount
 from .base import (
     AuthError,
     BaseAdapter,
+    DeferError,
     PermanentError,
     PublishError,
     PublishResult,
@@ -30,6 +31,7 @@ def get_adapter(account: SocialAccount) -> BaseAdapter:
 __all__ = [
     "AuthError",
     "BaseAdapter",
+    "DeferError",
     "PermanentError",
     "PublishError",
     "PublishResult",

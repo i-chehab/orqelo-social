@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
     "rest_framework",
     "drf_spectacular",
     "apps.tenants",
@@ -29,6 +30,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves admin/DRF static files
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -65,6 +68,27 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+# --- CORS --------------------------------------------------------------
+# Only needed when the UI is served from a different origin than the API.
+# Auth is a bearer token (no cookies), so credentials stay off.
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+CORS_URLS_REGEX = r"^/api/.*$"
+
+# --- HTTPS / security (production) --------------------------------------
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=60 * 60 * 24 * 30)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # --- API ---------------------------------------------------------------
 REST_FRAMEWORK = {
@@ -103,6 +127,14 @@ CELERY_BEAT_SCHEDULE = {
     "dispatch-due-posts": {
         "task": "apps.publishing.tasks.dispatch_due_targets",
         "schedule": 30.0,
+    },
+    "token-health": {
+        "task": "apps.publishing.tasks.token_health_sweep",
+        "schedule": 60 * 60.0,
+    },
+    "media-cleanup": {
+        "task": "apps.publishing.tasks.cleanup_orphan_media",
+        "schedule": 24 * 60 * 60.0,
     },
 }
 
@@ -174,6 +206,10 @@ TIKTOK_DIRECT_POST = env.bool("TIKTOK_DIRECT_POST", default=False)
 # Hosts allowed in return_url (where the user lands after connecting).
 ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhost"])
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
+# Meta's limit on reels published through the API, per Page per 24 h.
+FACEBOOK_REELS_PER_DAY = env.int("FACEBOOK_REELS_PER_DAY", default=30)
+# Uploaded media not attached to any post is deleted after this many days.
+MEDIA_ORPHAN_DAYS = env.int("MEDIA_ORPHAN_DAYS", default=7)
 
 LOGGING = {
     "version": 1,

@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.accounts.models import SocialAccount
 from apps.posts.models import PostTarget, PublishAttempt
 
-from .adapters import AuthError, PermanentError, RetryableError, get_adapter
+from .adapters import AuthError, DeferError, PermanentError, RetryableError, get_adapter
 
 log = logging.getLogger(__name__)
 S = PostTarget.Status
@@ -91,6 +91,12 @@ def publish_target(self, target_id: int) -> str:
         return _finish_failed(target, f"Auth error: {exc}")
     except PermanentError as exc:
         return _finish_failed(target, str(exc))
+    except DeferError as exc:
+        # Back to the schedule; the dispatcher picks it up when the quota frees.
+        target.publish_at = timezone.now() + timedelta(seconds=exc.retry_in)
+        _save(target, S.SCHEDULED, last_error=str(exc))
+        _log(target, "deferred", f"until {target.publish_at.isoformat()}: {exc}")
+        return "deferred"
     except RetryableError as exc:
         target.attempts += 1
         if target.attempts >= settings.PUBLISH_MAX_ATTEMPTS:
@@ -121,6 +127,38 @@ def publish_target(self, target_id: int) -> str:
     _save(target, S.PUBLISHED, last_error="")
     _log(target, "published", result.external_post_id)
     return "published"
+
+
+# ------------------------------------------------------------- maintenance
+@shared_task
+def token_health_sweep() -> int:
+    """Flag accounts whose token has expired and can't be refreshed, so the UI
+    asks the user to reconnect before a scheduled post fails on it."""
+    return SocialAccount.objects.filter(
+        status=SocialAccount.Status.ACTIVE,
+        token_expires_at__lte=timezone.now(),
+        refresh_token="",
+    ).update(status=SocialAccount.Status.NEEDS_REAUTH, updated_at=timezone.now())
+
+
+@shared_task
+def cleanup_orphan_media() -> int:
+    """Delete uploads that never got attached to a post."""
+    from apps.posts import storage
+    from apps.posts.models import MediaAsset
+
+    cutoff = timezone.now() - timedelta(days=settings.MEDIA_ORPHAN_DAYS)
+    orphans = MediaAsset.objects.filter(created_at__lt=cutoff, postmedia__isnull=True)
+    removed = 0
+    for asset in orphans.iterator():
+        try:
+            storage.delete(asset.storage_key)
+        except Exception:
+            log.warning("Could not delete media object %s; will retry next run", asset.storage_key)
+            continue
+        asset.delete()
+        removed += 1
+    return removed
 
 
 # ---------------------------------------------------------------- helpers
