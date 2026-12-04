@@ -6,7 +6,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import PostDetail from "../components/PostDetail.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
-import { calendarKey, dayKey, startOfDayIn, timeZone, todayIn } from "../lib/tz";
+import { calendarKey, dayKey, sameTimeOnDay, startOfDayIn, timeZone, todayIn } from "../lib/tz";
 import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 import { toast } from "../lib/toast";
@@ -108,6 +108,42 @@ function onChanged(updated: Post | null) {
   load();
 }
 
+// ------------------------------------------------- drag to another day
+const MOVABLE = ["draft", "scheduled", "failed", "cancelled"];
+/** Only posts with nothing sent or in flight can move. */
+const movable = (p: Post) => !!p.scheduled_at && p.targets.every((t) => MOVABLE.includes(t.status));
+const dragging = ref<Post | null>(null);
+const dropDay = ref<string | null>(null);
+
+function onDragStart(e: DragEvent, p: Post) {
+  if (!movable(p)) return e.preventDefault();
+  dragging.value = p;
+  e.dataTransfer?.setData("text/plain", String(p.id));
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+}
+
+function onDragOver(e: DragEvent, d: Date) {
+  if (!dragging.value) return;
+  e.preventDefault();
+  dropDay.value = calendarKey(d);
+}
+
+async function onDrop(d: Date) {
+  const p = dragging.value;
+  dragging.value = null;
+  dropDay.value = null;
+  if (!p?.scheduled_at || dayKey(p.scheduled_at) === calendarKey(d)) return;
+  const when = sameTimeOnDay(p.scheduled_at, d);
+  if (when.getTime() < Date.now()) return toast(t("That time has already passed."), "bad");
+  try {
+    await api.posts.update(p.id, { scheduled_at: when.toISOString() });
+    toast(t("Moved to {when}.", { when: fmtDateTime(when.toISOString()) }), "good");
+  } catch (e) {
+    toast((e as Error).message, "bad", 7000);
+  }
+  load();
+}
+
 function shiftMonth(n: number) {
   month.value = addMonths(month.value, n);
 }
@@ -151,16 +187,20 @@ onMounted(async () => {
         <span class="spacer" />
         <span v-if="loading" class="muted">{{ $t("Loading…") }}</span>
       </div>
+      <p class="hint drag-hint">{{ $t("Drag a scheduled post to another day to move it.") }}</p>
       <div class="grid">
         <div v-for="w in WEEKDAYS" :key="w" class="wd">{{ w }}</div>
         <div
           v-for="d in days" :key="d.toISOString()" class="day"
-          :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today) }"
+          :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today), drop: dropDay === calendarKey(d) }"
+          @dragover="onDragOver($event, d)" @dragleave="dropDay = null" @drop.prevent="onDrop(d)"
         >
           <span class="num">{{ d.getDate() }}</span>
           <button
             v-for="p in byDay.get(calendarKey(d)) ?? []" :key="p.id"
-            class="ev" :class="STATUS_TONE[overall(p)]" :title="p.caption" @click="select(p)"
+            class="ev" :class="[STATUS_TONE[overall(p)], { movable: movable(p) }]" :title="p.caption"
+            :draggable="movable(p)" @dragstart="onDragStart($event, p)" @dragend="dragging = null; dropDay = null"
+            @click="select(p)"
           >
             <span class="t">{{ fmtTime(p.scheduled_at!) }}</span>
             <span class="dots">
@@ -260,4 +300,7 @@ onMounted(async () => {
   .ev.bad { background: var(--bad); }
   .ev .t, .ev .c, .ev .dots { display: none; }
 }
+.ev.movable { cursor: grab; }
+.day.drop { outline: 2px dashed var(--primary); outline-offset: -3px; background: var(--primary-soft); }
+.drag-hint { margin: 0 0 8px; font-size: 12px; }
 </style>

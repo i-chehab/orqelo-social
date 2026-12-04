@@ -79,3 +79,9 @@ export function todayIn(tz = timeZone.value, now = new Date()): Date {
 export function startOfDayIn(d: Date, tz = timeZone.value): Date {
   return fromWallTime({ y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), hh: 0, mm: 0 }, tz);
 }
+
+/** The same wall-clock time as `iso`, on another calendar day, in the zone. */
+export function sameTimeOnDay(iso: string, day: Date, tz = timeZone.value): Date {
+  const w = wallTime(iso, tz);
+  return fromWallTime({ y: day.getFullYear(), m: day.getMonth() + 1, d: day.getDate(), hh: w.hh, mm: w.mm, ss: w.ss }, tz);
+}

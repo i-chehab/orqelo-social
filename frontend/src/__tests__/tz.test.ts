@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fmtTime, fromLocalInput, toLocalInput } from "../lib/dates";
-import { calendarKey, dayKey, fromWallTime, setTimeZone, startOfDayIn, todayIn, wallTime } from "../lib/tz";
+import { calendarKey, dayKey, fromWallTime, sameTimeOnDay, setTimeZone, startOfDayIn, todayIn, wallTime } from "../lib/tz";
 
 afterEach(() => setTimeZone(null));
 
@@ -41,5 +41,17 @@ describe("business time zone", () => {
     expect(fmtTime("2026-12-20T16:30:00Z")).toMatch(/06:30\s?PM|18:30/);
     setTimeZone("Not/AZone");
     expect(toLocalInput("2026-12-20T16:30:00Z")).toBe(toLocalInput("2026-12-20T16:30:00Z", Intl.DateTimeFormat().resolvedOptions().timeZone));
+  });
+});
+
+
+describe("moving a post to another day", () => {
+  it("keeps the wall-clock time in the business zone, across DST", () => {
+    // 18:30 Beirut on Dec 20 -> Dec 24 at 18:30 Beirut
+    expect(sameTimeOnDay("2026-12-20T16:30:00Z", new Date(2026, 11, 24), "Asia/Beirut").toISOString())
+      .toBe("2026-12-24T16:30:00.000Z");
+    // 09:00 New York before the March change stays 09:00 after it (UTC shifts by an hour)
+    expect(sameTimeOnDay("2026-03-06T14:00:00Z", new Date(2026, 2, 10), "America/New_York").toISOString())
+      .toBe("2026-03-10T13:00:00.000Z");
   });
 });

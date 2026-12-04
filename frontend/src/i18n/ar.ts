@@ -401,6 +401,9 @@ const ar: Record<string, string> = {
   "Text": "النص",
   "Type": "النوع",
   "Hashtag group": "مجموعة وسوم",
+  "That time has already passed.": "هذا الوقت قد مضى.",
+  "Moved to {when}.": "نُقل إلى {when}.",
+  "Drag a scheduled post to another day to move it.": "اسحب منشوراً مجدولاً إلى يوم آخر لنقله.",
 };
 
 export default ar;
