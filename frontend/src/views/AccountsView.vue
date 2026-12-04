@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { api, ApiError, type Provider, type SocialAccount, type Usage } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import { daysUntil, PLATFORMS, PROVIDERS } from "../lib/platforms";
+import { t, tn } from "../i18n";
 import { toast } from "../lib/toast";
 
 const route = useRoute();
@@ -56,11 +57,11 @@ function readReturn() {
     if (result === "connected") {
       const n = Number(route.query.count ?? 0);
       const skipped = Number(route.query.skipped ?? 0);
-      toast(`${p.label}: connected ${n} account${n === 1 ? "" : "s"}.`, "good");
-      if (skipped) toast(`${skipped} more couldn't be added: your plan's account limit is reached.`, "bad", 8000);
+      toast(tn(n, "{p}: connected {n} account.", "{p}: connected {n} accounts.", { p: t(p.label) }), "good");
+      if (skipped) toast(t("{n} more couldn't be added: your plan's account limit is reached.", { n: skipped }), "bad", 8000);
     } else {
       const reason = String(route.query.reason ?? "");
-      toast(`${p.label} not connected: ${REASONS[reason] || reason || "unknown error"}.`, "bad", 8000);
+      toast(t("{p} not connected: {reason}.", { p: t(p.label), reason: REASONS[reason] ? t(REASONS[reason]) : reason || t("unknown error") }), "bad", 8000);
     }
     router.replace({ query: {} });
   }
@@ -75,33 +76,33 @@ async function connect(provider: Provider) {
   } catch (e) {
     connecting.value = null;
     const msg = e instanceof ApiError && e.status === 503
-      ? "This platform's app keys aren't set on the server yet."
+      ? t("This platform's app keys aren't set on the server yet.")
       : (e as Error).message;
     toast(msg, "bad", 7000);
   }
 }
 
 async function disconnect(a: SocialAccount) {
-  if (!window.confirm(`Disconnect ${a.display_name || PLATFORMS[a.platform].label}? Scheduled posts to it will fail.`)) return;
+  if (!window.confirm(t("Disconnect {name}? Scheduled posts to it will fail.", { name: a.display_name || t(PLATFORMS[a.platform].label) }))) return;
   try {
     await api.accounts.remove(a.id);
     accounts.value = accounts.value.filter((x) => x.id !== a.id);
-    toast("Account disconnected.", "good");
+    toast(t("Account disconnected."), "good");
   } catch (e) {
     toast((e as Error).message, "bad");
   }
 }
 
 function health(a: SocialAccount): { text: string; tone: "good" | "warn" | "bad" } {
-  if (a.status === "needs_reauth") return { text: "Reconnect needed", tone: "bad" };
-  if (a.status === "disabled") return { text: "Disabled", tone: "bad" };
+  if (a.status === "needs_reauth") return { text: t("Reconnect needed"), tone: "bad" };
+  if (a.status === "disabled") return { text: t("Disabled"), tone: "bad" };
   const days = daysUntil(a.token_expires_at);
   // Short-lived tokens that refresh on their own (YouTube, TikTok) aren't a warning.
   if (days !== null && !["youtube", "tiktok"].includes(a.platform)) {
-    if (days < 0) return { text: "Expired — reconnect", tone: "bad" };
-    if (days <= 7) return { text: `Expires in ${days} day${days === 1 ? "" : "s"}`, tone: "warn" };
+    if (days < 0) return { text: t("Expired — reconnect"), tone: "bad" };
+    if (days <= 7) return { text: tn(days, "Expires in {n} day", "Expires in {n} days"), tone: "warn" };
   }
-  return { text: "Connected", tone: "good" };
+  return { text: t("Connected"), tone: "good" };
 }
 
 onMounted(() => {
@@ -114,27 +115,27 @@ onMounted(() => {
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>Accounts</h1>
-        <p>Connect the profiles and pages you want to post to.</p>
+        <h1>{{ $t("Accounts") }}</h1>
+        <p>{{ $t("Connect the profiles and pages you want to post to.") }}</p>
       </div>
     </div>
 
     <div v-if="usage && usage.accounts.limit !== null" class="usage card">
-      <span><b>{{ usage.accounts.used }}</b> of {{ usage.accounts.limit }} accounts connected</span>
+      <span>{{ $t("{used} of {limit} accounts connected", { used: usage.accounts.used, limit: usage.accounts.limit }) }}</span>
       <span class="bar"><span :style="{ width: Math.min(100, (usage.accounts.used / Math.max(usage.accounts.limit, 1)) * 100) + '%' }" /></span>
     </div>
 
-    <p v-if="loadError" class="error-text">Couldn't load accounts: {{ loadError }}</p>
+    <p v-if="loadError" class="error-text">{{ $t("Couldn't load accounts: {error}", { error: loadError }) }}</p>
 
     <div class="grid">
       <section v-for="g in grouped" :key="g.id" class="card provider">
         <div class="provider-head">
           <div>
-            <h2>{{ g.label }}</h2>
-            <p class="muted">{{ g.covers }}</p>
+            <h2>{{ $t(g.label) }}</h2>
+            <p class="muted">{{ $t(g.covers) }}</p>
           </div>
           <button class="btn sm" :disabled="connecting !== null" @click="connect(g.id)">
-            {{ connecting === g.id ? "Opening…" : g.accounts.length ? "Reconnect / add" : "Connect" }}
+            {{ connecting === g.id ? $t("Opening…") : g.accounts.length ? $t("Reconnect / add") : $t("Connect") }}
           </button>
         </div>
 
@@ -144,10 +145,10 @@ onMounted(() => {
               <PlatformLabel :platform="a.platform" :name="a.display_name || a.external_id" />
               <span class="health" :class="health(a).tone">{{ health(a).text }}</span>
             </span>
-            <button class="btn ghost sm danger" @click="disconnect(a)">Disconnect</button>
+            <button class="btn ghost sm danger" @click="disconnect(a)">{{ $t("Disconnect") }}</button>
           </li>
         </ul>
-        <p v-else-if="!loading" class="none">Nothing connected yet.</p>
+        <p v-else-if="!loading" class="none">{{ $t("Nothing connected yet.") }}</p>
       </section>
     </div>
   </main>
@@ -165,7 +166,7 @@ onMounted(() => {
 .list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .none { color: var(--muted); font-size: 13px; border-top: 1px dashed var(--line); padding-top: 12px; }
 .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.who .health { padding-left: 16px; }
+.who .health { padding-inline-start: 16px; }
 .health { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .health.good { color: var(--good); }
 .health.warn { color: var(--warn); }

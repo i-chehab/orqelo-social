@@ -1,3 +1,5 @@
+import { intlLocale } from "../i18n";
+
 /** Date helpers. Everything is shown in the browser's local time zone. */
 
 export function startOfMonth(d: Date): Date {
@@ -36,10 +38,10 @@ export function fromLocalInput(value: string): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const monthFmt = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+// Formatters follow the UI language (reactive through intlLocale()).
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), opts);
 
-export const fmtTime = (iso: string) => timeFmt.format(new Date(iso));
-export const fmtDateTime = (iso: string) => dateTimeFmt.format(new Date(iso));
-export const fmtMonth = (d: Date) => monthFmt.format(d);
+export const fmtTime = (iso: string) => fmt({ hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+export const fmtDateTime = (iso: string) => fmt({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+export const fmtMonth = (d: Date) => fmt({ month: "long", year: "numeric" }).format(d);
+export const fmtWeekday = (d: Date, style: "short" | "long" = "short") => fmt({ weekday: style }).format(d);

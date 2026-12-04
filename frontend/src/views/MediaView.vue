@@ -6,8 +6,8 @@ import MediaLibrary from "../components/MediaLibrary.vue";
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>Media</h1>
-        <p>Everything you've uploaded. Reuse files from the composer; files not used by any post can be deleted.</p>
+        <h1>{{ $t("Media") }}</h1>
+        <p>{{ $t("Everything you've uploaded. Reuse files from the composer; files not used by any post can be deleted.") }}</p>
       </div>
     </div>
     <section class="card block">

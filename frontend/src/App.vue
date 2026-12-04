@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { hasToken, storeDevToken } from "./api";
+import { locale, setLocale } from "./i18n";
 import { dismiss, toasts } from "./lib/toast";
 
 const signedIn = ref(hasToken());
@@ -25,30 +26,31 @@ function signOut() {
     <div class="card login-card stack">
       <h1>Orqelo Social</h1>
       <p class="muted">
-        Inside Orqelo you're signed in automatically. For local development, paste a token from
+        {{ $t("Inside Orqelo you're signed in automatically. For local development, paste a token from") }}
         <code>python manage.py dev_token</code>.
       </p>
       <label class="field">
-        <span>Dev token</span>
+        <span>{{ $t("Dev token") }}</span>
         <textarea v-model="pasted" class="input" rows="4" placeholder="eyJhbGciOi…" />
       </label>
-      <button class="btn primary" :disabled="!pasted.trim()" @click="useToken">Continue</button>
+      <button class="btn primary" :disabled="!pasted.trim()" @click="useToken">{{ $t("Continue") }}</button>
     </div>
   </div>
 
   <template v-else>
     <header class="topbar">
-      <div class="brand"><span class="mark" aria-hidden="true" /><span class="brand-text">Social</span></div>
+      <div class="brand"><span class="mark" aria-hidden="true" /><span class="brand-text">{{ $t("Social") }}</span></div>
       <nav>
-        <RouterLink to="/posts">Posts</RouterLink>
-        <RouterLink to="/analytics">Analytics</RouterLink>
-        <RouterLink to="/media">Media</RouterLink>
-        <RouterLink to="/accounts">Accounts</RouterLink>
-        <RouterLink to="/settings">Settings</RouterLink>
+        <RouterLink to="/posts">{{ $t("Posts") }}</RouterLink>
+        <RouterLink to="/analytics">{{ $t("Analytics") }}</RouterLink>
+        <RouterLink to="/media">{{ $t("Media") }}</RouterLink>
+        <RouterLink to="/accounts">{{ $t("Accounts") }}</RouterLink>
+        <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
       </nav>
       <div class="spacer" />
-      <RouterLink to="/compose" class="btn primary">New post</RouterLink>
-      <button v-if="devMode" class="btn ghost sm" title="Forget the dev token" @click="signOut">Sign out</button>
+      <RouterLink to="/compose" class="btn primary">{{ $t("New post") }}</RouterLink>
+      <button v-if="devMode" class="btn ghost sm"       :title="$t('Forget the dev token')" @click="signOut">{{ $t("Sign out") }}</button>
+      <button class="btn ghost sm lang" :title="$t('Language')" @click="setLocale(locale === 'ar' ? 'en' : 'ar')">{{ locale === "ar" ? "English" : "العربية" }}</button>
     </header>
     <RouterView :key="$route.path" />
   </template>
@@ -80,7 +82,7 @@ nav a.router-link-active { background: var(--primary-soft); color: var(--primary
 .login-card { width: min(440px, 100%); padding: 28px; }
 code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 
-.toasts { position: fixed; right: 20px; top: 68px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
+.toasts { position: fixed; inset-inline-end: 20px; top: 68px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
 .toast {
   max-width: 380px; padding: 10px 14px; border-radius: var(--radius-sm);
   background: var(--ink); color: #fff; box-shadow: var(--shadow-lg); cursor: pointer;
@@ -91,7 +93,7 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .brand-text { display: none; }
   nav a { padding: 6px 8px; }
   .topbar .btn { padding: 0 10px; }
-  .toasts { left: 12px; right: 12px; }
+  .toasts { inset-inline: 12px; }
 }
 .toast.bad { background: var(--bad); }
 </style>

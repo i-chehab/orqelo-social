@@ -9,6 +9,7 @@ import { buildPostInput, defaultOptions, optionsFromTargets, type PlatformOption
 import { fromLocalInput, toLocalInput } from "../lib/dates";
 import { ACCEPT, checkFile, fmtDuration, readMeta } from "../lib/media";
 import { checkPlatform, FORMAT_LABELS, PLATFORMS } from "../lib/platforms";
+import { intlLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
 
 const props = defineProps<{ id?: string }>();
@@ -172,7 +173,7 @@ async function adaptCaptions() {
     const yt = variants.youtube;
     if (yt?.title && !options.youtube.title.trim()) options.youtube.title = yt.title;
     showPerAccount.value = true;
-    toast("Captions written for each platform. Review them before posting.", "good");
+    toast(t("Captions written for each platform. Review them before posting."), "good");
   } catch (e) {
     toast((e as Error).message, "bad", 7000);
   } finally {
@@ -189,7 +190,7 @@ async function addToQueue() {
   try {
     const { scheduled_at } = await api.queue.next(chosen.value.map((a) => a.id), editingId.value);
     if (!scheduled_at) {
-      toast("No free posting time. Set posting times in Settings first.", "bad", 7000);
+      toast(t("No free posting time. Set posting times in Settings first."), "bad", 7000);
       return;
     }
     when.value = toLocalInput(scheduled_at);
@@ -218,8 +219,8 @@ async function save(mode: "draft" | "schedule" | "now") {
   let scheduledAt: string | null = null;
   if (mode === "schedule") {
     scheduledAt = fromLocalInput(when.value);
-    if (!scheduledAt) return (formError.value = "Pick a date and time.");
-    if (new Date(scheduledAt).getTime() < Date.now()) return (formError.value = "That time is in the past.");
+    if (!scheduledAt) return (formError.value = t("Pick a date and time."));
+    if (new Date(scheduledAt).getTime() < Date.now()) return (formError.value = t("That time is in the past."));
   }
   busy.value = true;
   try {
@@ -230,7 +231,7 @@ async function save(mode: "draft" | "schedule" | "now") {
     if (!props.id) createdId.value = post.id; // retries update this post instead of creating another
     if (mode === "now") post = await api.posts.publishNow(post.id);
     toast(
-      mode === "now" ? "Publishing now." : mode === "schedule" ? "Scheduled." : "Draft saved.",
+      mode === "now" ? t("Publishing now.") : mode === "schedule" ? t("Scheduled.") : t("Draft saved."),
       "good",
     );
     router.push({ name: "posts", query: { open: String(post.id) } });
@@ -281,29 +282,30 @@ onMounted(async () => {
 onBeforeUnmount(() => objectUrls.forEach((u) => URL.revokeObjectURL(u)));
 
 const minWhen = toLocalInput(new Date().toISOString());
+const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
 </script>
 
 <template>
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>{{ editingId ? "Edit post" : route.query.from ? "Duplicate post" : "New post" }}</h1>
-        <p>Write once, send to every account you pick.</p>
+        <h1>{{ editingId ? $t("Edit post") : route.query.from ? $t("Duplicate post") : $t("New post") }}</h1>
+        <p>{{ $t("Write once, send to every account you pick.") }}</p>
       </div>
     </div>
 
-    <p v-if="locked" class="banner">This post is already publishing or published, so it can't be edited.</p>
+    <p v-if="locked" class="banner">{{ $t("This post is already publishing or published, so it can't be edited.") }}</p>
 
     <div class="layout">
       <div class="stack main">
         <!-- accounts -->
         <section class="card block">
           <div class="block-head">
-            <h2>Post to</h2>
-            <RouterLink class="btn ghost sm" to="/accounts">Manage accounts</RouterLink>
+            <h2>{{ $t("Post to") }}</h2>
+            <RouterLink class="btn ghost sm" to="/accounts">{{ $t("Manage accounts") }}</RouterLink>
           </div>
           <p v-if="!accounts.length" class="muted">
-            No accounts yet. <RouterLink to="/accounts">Connect one</RouterLink> to start.
+            {{ $t("No accounts yet.") }} <RouterLink to="/accounts">{{ $t("Connect an account to start.") }}</RouterLink>
           </p>
           <div class="chips">
             <button
@@ -313,11 +315,11 @@ const minWhen = toLocalInput(new Date().toISOString());
               class="chip"
               :class="{ on: selected.includes(a.id) }"
               :disabled="a.status !== 'active' || locked"
-              :title="a.status !== 'active' ? 'Reconnect this account first' : ''"
+              :title="a.status !== 'active' ? $t('Reconnect this account first') : ''"
               @click="toggle(a.id)"
             >
               <PlatformLabel :platform="a.platform" :name="a.display_name || a.external_id" />
-              <span v-if="a.status !== 'active'" class="chip-note">reconnect</span>
+              <span v-if="a.status !== 'active'" class="chip-note">{{ $t("reconnect") }}</span>
             </button>
           </div>
         </section>
@@ -329,17 +331,17 @@ const minWhen = toLocalInput(new Date().toISOString());
               v-for="f in FORMATS" :key="f" role="tab" type="button"
               :aria-selected="format === f" :class="{ on: format === f }" :disabled="locked"
               @click="format = f"
-            >{{ FORMAT_LABELS[f] }}</button>
+            >{{ $t(FORMAT_LABELS[f]) }}</button>
           </div>
 
           <label class="field">
-            <span>Caption</span>
-            <textarea v-model="caption" dir="auto" class="input" :disabled="locked" placeholder="What do you want to say?" />
+            <span>{{ $t("Caption") }}</span>
+            <textarea v-model="caption" dir="auto" class="input" :disabled="locked" :placeholder="$t('What do you want to say?')" />
             <span class="hint row">
-              <span v-if="format === 'story'">Stories don't show a caption on Instagram.</span>
+              <span v-if="format === 'story'">{{ $t("Stories don't show a caption on Instagram.") }}</span>
               <span class="spacer" />
               <span :class="{ over: captionLimit && caption.length > captionLimit }">
-                {{ caption.length }}<template v-if="captionLimit"> / {{ captionLimit.toLocaleString() }}</template>
+                {{ caption.length }}<template v-if="captionLimit"> / {{ fmtInt(captionLimit) }}</template>
               </span>
             </span>
           </label>
@@ -348,18 +350,18 @@ const minWhen = toLocalInput(new Date().toISOString());
             <button
               type="button" class="btn sm"
               :disabled="locked || aiBusy || !caption.trim() || !chosen.length"
-              :title="!chosen.length ? 'Pick accounts first' : !caption.trim() ? 'Write a draft first' : ''"
+              :title="!chosen.length ? $t('Pick accounts first') : !caption.trim() ? $t('Write a draft first') : ''"
               @click="adaptCaptions"
-            >{{ aiBusy ? "Writing…" : "✨ Write a version for each platform" }}</button>
-            <select v-model="aiLanguage" class="input lang" :disabled="locked || aiBusy" aria-label="Caption language">
-              <option value="auto">Same language as draft</option>
-              <option value="ar">Arabic</option>
-              <option value="en">English</option>
-              <option value="ar+en">Arabic + English</option>
+            >{{ aiBusy ? $t("Writing…") : "✨ " + $t("Write a version for each platform") }}</button>
+            <select v-model="aiLanguage" class="input lang" :disabled="locked || aiBusy" :aria-label="$t('Caption language')">
+              <option value="auto">{{ $t("Same language as draft") }}</option>
+              <option value="ar">{{ $t("Arabic") }}</option>
+              <option value="en">{{ $t("English") }}</option>
+              <option value="ar+en">{{ $t("Arabic + English") }}</option>
             </select>
             <span class="spacer" />
             <button v-if="chosen.length > 1 || showPerAccount" type="button" class="btn ghost sm" @click="showPerAccount = !showPerAccount">
-              {{ showPerAccount ? "Hide" : "Edit" }} per-account captions
+              {{ showPerAccount ? $t("Hide per-account captions") : $t("Edit per-account captions") }}
             </button>
           </div>
 
@@ -368,19 +370,19 @@ const minWhen = toLocalInput(new Date().toISOString());
               <div class="row">
                 <PlatformLabel :platform="a.platform" :name="a.display_name" />
                 <span class="spacer" />
-                <span class="hint">{{ (captions[a.id] ?? caption).length }} / {{ PLATFORMS[a.platform].captionLimit.toLocaleString() }}</span>
-                <button v-if="captions[a.id] !== undefined" type="button" class="btn ghost sm" :disabled="locked" @click="resetCaption(a.id)">Use main</button>
+                <span class="hint">{{ (captions[a.id] ?? caption).length }} / {{ fmtInt(PLATFORMS[a.platform].captionLimit) }}</span>
+                <button v-if="captions[a.id] !== undefined" type="button" class="btn ghost sm" :disabled="locked" @click="resetCaption(a.id)">{{ $t("Use main") }}</button>
               </div>
               <textarea
                 dir="auto" class="input small" :disabled="locked"
-                :value="captions[a.id] ?? ''" :placeholder="caption || 'Uses the main caption'"
+                :value="captions[a.id] ?? ''" :placeholder="caption || $t('Uses the main caption')"
                 @input="captions[a.id] = ($event.target as HTMLTextAreaElement).value"
               />
             </div>
           </div>
 
           <div class="field">
-            <span>Media</span>
+            <span>{{ $t("Media") }}</span>
             <div
               class="drop" :class="{ over: dragging }"
               @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="onDrop"
@@ -390,20 +392,20 @@ const minWhen = toLocalInput(new Date().toISOString());
                   <video v-if="it.kind === 'video'" :src="it.preview" muted preload="metadata" />
                   <img v-else :src="it.preview" alt="" />
                   <span v-if="it.kind === 'video' && it.duration" class="dur">{{ fmtDuration(it.duration) }}</span>
-                  <span v-if="it.uploading" class="state">Uploading…</span>
-                  <span v-else-if="it.error" class="state err" :title="it.error">Upload failed</span>
+                  <span v-if="it.uploading" class="state">{{ $t("Uploading…") }}</span>
+                  <span v-else-if="it.error" class="state err" :title="it.error">{{ $t("Upload failed") }}</span>
                   <div v-if="!locked" class="thumb-actions">
-                    <button type="button" title="Move left" :disabled="i === 0" @click="move(i, -1)">‹</button>
-                    <button type="button" title="Remove" @click="removeItem(i)">✕</button>
-                    <button type="button" title="Move right" :disabled="i === items.length - 1" @click="move(i, 1)">›</button>
+                    <button type="button" :title="$t('Move earlier')" :disabled="i === 0" @click="move(i, -1)"><span class="flip">‹</span></button>
+                    <button type="button" :title="$t('Remove')" @click="removeItem(i)">✕</button>
+                    <button type="button" :title="$t('Move later')" :disabled="i === items.length - 1" @click="move(i, 1)"><span class="flip">›</span></button>
                   </div>
                 </figure>
               </div>
               <label v-if="!locked" class="pick">
                 <input type="file" :accept="ACCEPT" multiple hidden @change="onPick" />
-                <span class="btn sm">Add images or video</span>
-                <button type="button" class="btn sm" @click.prevent="libraryOpen = true">From library</button>
-                <span class="hint">or drop files here · JPEG, PNG, MP4, MOV</span>
+                <span class="btn sm">{{ $t("Add images or video") }}</span>
+                <button type="button" class="btn sm" @click.prevent="libraryOpen = true">{{ $t("From library") }}</button>
+                <span class="hint">{{ $t("or drop files here") }} · JPEG, PNG, MP4, MOV</span>
               </label>
             </div>
           </div>
@@ -411,11 +413,11 @@ const minWhen = toLocalInput(new Date().toISOString());
 
         <!-- per-platform options -->
         <section v-if="hasOptions" class="card block stack">
-          <h2>Platform options</h2>
+          <h2>{{ $t("Platform options") }}</h2>
           <div v-if="platforms.includes('facebook') && format === 'feed'" class="opt">
             <h3>Facebook</h3>
             <label class="field">
-              <span>Link (optional)</span>
+              <span>{{ $t("Link (optional)") }}</span>
               <input v-model="options.facebook.link" class="input" type="url" placeholder="https://" :disabled="locked" />
             </label>
           </div>
@@ -423,43 +425,42 @@ const minWhen = toLocalInput(new Date().toISOString());
             <h3>Instagram</h3>
             <label class="check">
               <input v-model="options.instagram.share_to_feed" type="checkbox" :disabled="locked" />
-              Also show the reel in the profile grid
+              {{ $t("Also show the reel in the profile grid") }}
             </label>
           </div>
           <div v-if="platforms.includes('youtube')" class="opt">
             <h3>YouTube</h3>
             <div class="two">
               <label class="field">
-                <span>Title</span>
-                <input v-model="options.youtube.title" dir="auto" class="input" maxlength="100" :placeholder="caption.split('\n')[0] || 'Defaults to the caption\'s first line'" :disabled="locked" />
+                <span>{{ $t("Title") }}</span>
+                <input v-model="options.youtube.title" dir="auto" class="input" maxlength="100" :placeholder="caption.split('\n')[0] || $t('Defaults to the caption\'s first line')" :disabled="locked" />
               </label>
               <label class="field">
-                <span>Visibility</span>
+                <span>{{ $t("Visibility") }}</span>
                 <select v-model="options.youtube.privacy" class="input" :disabled="locked">
-                  <option value="public">Public</option>
-                  <option value="unlisted">Unlisted</option>
-                  <option value="private">Private</option>
+                  <option value="public">{{ $t("Public") }}</option>
+                  <option value="unlisted">{{ $t("Unlisted") }}</option>
+                  <option value="private">{{ $t("Private") }}</option>
                 </select>
               </label>
             </div>
             <label class="check">
               <input v-model="options.youtube.made_for_kids" type="checkbox" :disabled="locked" />
-              Made for kids
+              {{ $t("Made for kids") }}
             </label>
           </div>
           <div v-if="platforms.includes('tiktok')" class="opt">
             <h3>TikTok</h3>
             <p class="hint">
-              Until your TikTok app passes its audit, the video arrives in the creator's TikTok inbox as a draft
-              and they tap Post in the app.
+              {{ $t("Until your TikTok app passes its audit, the video arrives in the creator's TikTok inbox as a draft and they tap Post in the app.") }}
             </p>
             <label class="field narrow">
-              <span>Who can view (direct posting only)</span>
+              <span>{{ $t("Who can view (direct posting only)") }}</span>
               <select v-model="options.tiktok.privacy_level" class="input" :disabled="locked">
-                <option value="SELF_ONLY">Only me</option>
-                <option value="MUTUAL_FOLLOW_FRIENDS">Friends</option>
-                <option value="FOLLOWER_OF_CREATOR">Followers</option>
-                <option value="PUBLIC_TO_EVERYONE">Everyone</option>
+                <option value="SELF_ONLY">{{ $t("Only me") }}</option>
+                <option value="MUTUAL_FOLLOW_FRIENDS">{{ $t("Friends") }}</option>
+                <option value="FOLLOWER_OF_CREATOR">{{ $t("Followers") }}</option>
+                <option value="PUBLIC_TO_EVERYONE">{{ $t("Everyone") }}</option>
               </select>
             </label>
           </div>
@@ -469,8 +470,8 @@ const minWhen = toLocalInput(new Date().toISOString());
       <!-- sidebar -->
       <aside class="side">
         <section class="card block stack">
-          <h2>Checks</h2>
-          <p v-if="!chosen.length" class="muted">Pick at least one account.</p>
+          <h2>{{ $t("Checks") }}</h2>
+          <p v-if="!chosen.length" class="muted">{{ $t("Pick at least one account.") }}</p>
           <ul class="checks">
             <li v-for="c in issues" :key="c.account.id" :class="{ bad: c.problem }">
               <span class="mark">{{ c.problem ? "!" : "✓" }}</span>
@@ -484,26 +485,25 @@ const minWhen = toLocalInput(new Date().toISOString());
 
         <section class="card block stack">
           <label class="field">
-            <span>Schedule for</span>
+            <span>{{ $t("Schedule for") }}</span>
             <input v-model="when" class="input" type="datetime-local" :min="minWhen" :disabled="locked" />
-            <span class="hint">Your local time ({{ Intl.DateTimeFormat().resolvedOptions().timeZone }})</span>
+            <span class="hint">{{ $t("Your local time ({tz})", { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }}</span>
           </label>
           <p v-if="formError" class="error-text">{{ formError }}</p>
           <button class="btn primary" :disabled="!canSend || !when" @click="save('schedule')">
-            {{ busy ? "Saving…" : "Schedule" }}
+            {{ busy ? $t("Saving…") : $t("Schedule") }}
           </button>
-          <button class="btn" :disabled="!canSend" title="Next free posting time from Settings" @click="addToQueue">Add to queue</button>
+          <button class="btn" :disabled="!canSend" :title="$t('Next free posting time from Settings')" @click="addToQueue">{{ $t("Add to queue") }}</button>
           <div class="row">
-            <button class="btn grow" :disabled="!canSend" @click="save('now')">Publish now</button>
-            <button class="btn grow" :disabled="!canDraft" @click="save('draft')">Save draft</button>
+            <button class="btn grow" :disabled="!canSend" @click="save('now')">{{ $t("Publish now") }}</button>
+            <button class="btn grow" :disabled="!canDraft" @click="save('draft')">{{ $t("Save draft") }}</button>
           </div>
-          <p v-if="uploading" class="hint">Waiting for uploads to finish…</p>
+          <p v-if="uploading" class="hint">{{ $t("Waiting for uploads to finish…") }}</p>
           <p v-if="usage && usage.posts_per_month.limit !== null" class="hint">
-            {{ usage.posts_per_month.used }} of {{ usage.posts_per_month.limit }} posts used this month
-            (each account counts once).
+            {{ $t("{used} of {limit} posts used this month (each account counts once).", { used: usage.posts_per_month.used, limit: usage.posts_per_month.limit }) }}
           </p>
           <p v-if="usage && usage.ai_captions_per_month.limit !== null" class="hint">
-            AI captions: {{ usage.ai_captions_per_month.used }} of {{ usage.ai_captions_per_month.limit }} this month.
+            {{ $t("AI captions: {used} of {limit} this month.", { used: usage.ai_captions_per_month.used, limit: usage.ai_captions_per_month.limit }) }}
           </p>
         </section>
         <PostPreview
@@ -513,10 +513,10 @@ const minWhen = toLocalInput(new Date().toISOString());
       </aside>
     </div>
     <div v-if="libraryOpen" class="modal-scrim" @click.self="libraryOpen = false">
-      <div class="modal card" role="dialog" aria-label="Pick from media library">
+      <div class="modal card" role="dialog" :aria-label="$t('Pick from media library')">
         <div class="modal-head">
-          <h2>Media library</h2>
-          <button class="btn ghost sm" aria-label="Close" @click="libraryOpen = false">✕</button>
+          <h2>{{ $t("Media library") }}</h2>
+          <button class="btn ghost sm" :aria-label="$t('Close')" @click="libraryOpen = false">✕</button>
         </div>
         <MediaLibrary
           mode="pick"
@@ -560,12 +560,13 @@ const minWhen = toLocalInput(new Date().toISOString());
 .thumb { position: relative; width: 120px; height: 120px; margin: 0; border-radius: 8px; overflow: hidden; background: #e5e7eb; }
 .thumb.bad { outline: 2px solid var(--bad); }
 .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.dur { position: absolute; left: 6px; bottom: 6px; background: rgb(0 0 0 / 65%); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 4px; }
+.dur { position: absolute; inset-inline-start: 6px; bottom: 6px; background: rgb(0 0 0 / 65%); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 4px; }
 .state { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / 70%); font-size: 12px; font-weight: 600; }
 .state.err { color: var(--bad); }
-.thumb-actions { position: absolute; top: 4px; right: 4px; display: none; gap: 2px; }
+.thumb-actions { position: absolute; top: 4px; inset-inline-end: 4px; display: none; gap: 2px; }
 .thumb:hover .thumb-actions, .thumb:focus-within .thumb-actions { display: flex; }
 .thumb-actions button { width: 24px; height: 24px; border: 0; border-radius: 4px; background: rgb(17 24 39 / 75%); color: #fff; cursor: pointer; font-size: 13px; }
+[dir="rtl"] .flip { display: inline-block; transform: scaleX(-1); }
 .thumb-actions button:disabled { opacity: .35; }
 
 .ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -4px; }

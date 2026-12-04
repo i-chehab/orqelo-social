@@ -9,7 +9,7 @@ defineProps<{ platform: Platform; name?: string }>();
   <span class="pl">
     <span class="dot" :style="{ background: PLATFORMS[platform].color }" />
     <span class="txt">
-      <span class="p">{{ PLATFORMS[platform].label }}</span>
+      <span class="p">{{ $t(PLATFORMS[platform].label) }}</span>
       <span v-if="name" class="n">{{ name }}</span>
     </span>
   </span>

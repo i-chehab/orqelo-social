@@ -43,12 +43,12 @@ onMounted(load);
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>Analytics</h1>
-        <p>Posts published in the last {{ days }} days. Numbers are taken 1 day and 7 days after publishing.</p>
+        <h1>{{ $t("Analytics") }}</h1>
+        <p>{{ $t("Posts published in the last {n} days. Numbers are taken 1 day and 7 days after publishing.", { n: days }) }}</p>
       </div>
       <span class="spacer" />
-      <div class="seg" role="tablist" aria-label="Range">
-        <button v-for="r in RANGES" :key="r" :class="{ on: days === r }" @click="days = r">{{ r }} days</button>
+      <div class="seg" role="tablist" :aria-label="$t('Range')">
+        <button v-for="r in RANGES" :key="r" :class="{ on: days === r }" @click="days = r">{{ $t("{n} days", { n: r }) }}</button>
       </div>
     </div>
 
@@ -56,23 +56,23 @@ onMounted(load);
 
     <template v-if="data">
       <section class="kpis">
-        <div class="card kpi"><span>Published</span><b>{{ grand.posts }}</b><small>{{ grand.measured }} with numbers</small></div>
-        <div class="card kpi"><span>Views</span><b>{{ fmtNum(grand.views) }}</b></div>
-        <div class="card kpi"><span>Likes</span><b>{{ fmtNum(grand.likes) }}</b></div>
-        <div class="card kpi"><span>Comments</span><b>{{ fmtNum(grand.comments) }}</b></div>
-        <div class="card kpi"><span>Shares</span><b>{{ fmtNum(grand.shares) }}</b></div>
+        <div class="card kpi"><span>{{ $t("Published") }}</span><b>{{ grand.posts }}</b><small>{{ $t("{n} with numbers", { n: grand.measured }) }}</small></div>
+        <div class="card kpi"><span>{{ $t("Views") }}</span><b>{{ fmtNum(grand.views) }}</b></div>
+        <div class="card kpi"><span>{{ $t("Likes") }}</span><b>{{ fmtNum(grand.likes) }}</b></div>
+        <div class="card kpi"><span>{{ $t("Comments") }}</span><b>{{ fmtNum(grand.comments) }}</b></div>
+        <div class="card kpi"><span>{{ $t("Shares") }}</span><b>{{ fmtNum(grand.shares) }}</b></div>
       </section>
 
       <section v-if="platforms.length" class="card block">
-        <h2>By platform</h2>
+        <h2>{{ $t("By platform") }}</h2>
         <table class="tbl">
-          <thead><tr><th>Platform</th><th>Posts</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead>
+          <thead><tr><th>{{ $t("Platform") }}</th><th>{{ $t("Posts") }}</th><th>{{ $t("Views") }}</th><th>{{ $t("Likes") }}</th><th>{{ $t("Comments") }}</th><th>{{ $t("Shares") }}</th></tr></thead>
           <tbody>
             <tr v-for="p in platforms" :key="p">
               <td><PlatformLabel :platform="p" /></td>
               <td>
                 {{ data.totals[p]!.posts }}
-                <span class="muted">{{ data.totals[p]!.collected || data.totals[p]!.measured ? `(${data.totals[p]!.measured} measured)` : "(not collected)" }}</span>
+                <span class="muted">{{ data.totals[p]!.collected || data.totals[p]!.measured ? $t("({n} measured)", { n: data.totals[p]!.measured }) : $t("(not collected)") }}</span>
               </td>
               <td>{{ fmtNum(data.totals[p]!.views) }}</td>
               <td>{{ fmtNum(data.totals[p]!.likes) }}</td>
@@ -82,21 +82,20 @@ onMounted(load);
           </tbody>
         </table>
         <p class="hint">
-          YouTube numbers are collected automatically. Instagram and Facebook need extra Meta permissions and are
-          off until enabled on the server; LinkedIn and TikTok aren't collected yet.
+          {{ $t("YouTube numbers are collected automatically. Instagram and Facebook need extra Meta permissions and are off until enabled on the server; LinkedIn and TikTok aren't collected yet.") }}
         </p>
       </section>
 
       <section class="card block">
-        <h2>Top posts</h2>
-        <p v-if="!data.posts.length" class="empty">Nothing published in this period yet.</p>
+        <h2>{{ $t("Top posts") }}</h2>
+        <p v-if="!data.posts.length" class="empty">{{ $t("Nothing published in this period yet.") }}</p>
         <table v-else class="tbl">
-          <thead><tr><th>Post</th><th>Account</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th><th /></tr></thead>
+          <thead><tr><th>{{ $t("Post") }}</th><th>{{ $t("Account") }}</th><th>{{ $t("Views") }}</th><th>{{ $t("Likes") }}</th><th>{{ $t("Comments") }}</th><th>{{ $t("Shares") }}</th><th /></tr></thead>
           <tbody>
             <tr v-for="r in data.posts" :key="r.target_id">
               <td class="cap">
-                <RouterLink :to="{ name: 'posts', query: { open: String(r.post_id) } }" dir="auto">{{ r.caption_preview || FORMAT_LABELS[r.format] }}</RouterLink>
-                <small class="muted">{{ fmtDateTime(r.published_at) }} · {{ FORMAT_LABELS[r.format] }}</small>
+                <RouterLink :to="{ name: 'posts', query: { open: String(r.post_id) } }" dir="auto">{{ r.caption_preview || $t(FORMAT_LABELS[r.format]) }}</RouterLink>
+                <small class="muted">{{ fmtDateTime(r.published_at) }} · {{ $t(FORMAT_LABELS[r.format]) }}</small>
               </td>
               <td><PlatformLabel :platform="r.platform" :name="r.account_name" /></td>
               <td>{{ fmtNum(r.metrics.views) }}</td>
@@ -104,17 +103,17 @@ onMounted(load);
               <td>{{ fmtNum(r.metrics.comments) }}</td>
               <td>{{ fmtNum(r.metrics.shares) }}</td>
               <td>
-                <span v-if="!r.collected && !r.snapshot" class="muted small">not collected</span>
-                <span v-else-if="!r.snapshot" class="muted small">waiting</span>
-                <span v-else class="muted small">{{ r.snapshot === "d7" ? "7-day" : "1-day" }}</span>
-                <a v-if="r.external_url" :href="r.external_url" target="_blank" rel="noopener" class="small">open ↗</a>
+                <span v-if="!r.collected && !r.snapshot" class="muted small">{{ $t("not collected") }}</span>
+                <span v-else-if="!r.snapshot" class="muted small">{{ $t("waiting") }}</span>
+                <span v-else class="muted small">{{ r.snapshot === "d7" ? $t("7-day") : $t("1-day") }}</span>
+                <a v-if="r.external_url" :href="r.external_url" target="_blank" rel="noopener" class="small">{{ $t("open") }} ↗</a>
               </td>
             </tr>
           </tbody>
         </table>
       </section>
     </template>
-    <p v-else-if="loading" class="muted">Loading…</p>
+    <p v-else-if="loading" class="muted">{{ $t("Loading…") }}</p>
   </main>
 </template>
 

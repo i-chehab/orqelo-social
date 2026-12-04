@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 export const ACCEPT = "image/jpeg,image/png,video/mp4,video/quicktime";
 export const MAX_IMAGE = 8 * 1024 * 1024;
 export const MAX_VIDEO = 1024 * 1024 * 1024;
@@ -10,9 +12,9 @@ export interface MediaMeta {
 
 /** Problem with a file before upload, or null. Mirrors the server's limits. */
 export function checkFile(file: Pick<File, "type" | "size">): string | null {
-  if (!ACCEPT.split(",").includes(file.type)) return "Use JPEG, PNG, MP4 or MOV.";
+  if (!ACCEPT.split(",").includes(file.type)) return t("Use JPEG, PNG, MP4 or MOV.");
   const max = file.type.startsWith("video/") ? MAX_VIDEO : MAX_IMAGE;
-  if (file.size > max) return `Too large (max ${Math.round(max / 1024 / 1024)} MB).`;
+  if (file.size > max) return t("Too large (max {n} MB).", { n: Math.round(max / 1024 / 1024) });
   return null;
 }
 

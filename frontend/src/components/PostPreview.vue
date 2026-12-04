@@ -37,8 +37,8 @@ watch([active, text], () => (expanded.value = false));
 <template>
   <section v-if="accounts.length" class="card block">
     <div class="head">
-      <h2>Preview</h2>
-      <span class="hint">approximate</span>
+      <h2>{{ $t("Preview") }}</h2>
+      <span class="hint">{{ $t("approximate") }}</span>
     </div>
     <div class="tabs">
       <button
@@ -47,7 +47,7 @@ watch([active, text], () => (expanded.value = false));
         @click="active = a.id"
       >
         <span class="dot" :style="{ background: PLATFORMS[a.platform].color }" />
-        {{ PLATFORMS[a.platform].label.split(" ")[0] }}
+        {{ $t(PLATFORMS[a.platform].label) }}
       </button>
     </div>
 
@@ -63,9 +63,9 @@ watch([active, text], () => (expanded.value = false));
       </div>
       <p v-if="text && format !== 'story'" class="text" :class="{ clamp: !expanded }" dir="auto">{{ text }}</p>
       <button v-if="text && format !== 'story' && text.length > 140" type="button" class="more" @click="expanded = !expanded">
-        {{ expanded ? "less" : "…more" }}
+        {{ expanded ? $t("less") : $t("…more") }}
       </button>
-      <p v-if="!first && !text" class="hint">Add a caption or media to see it here.</p>
+      <p v-if="!first && !text" class="hint">{{ $t("Add a caption or media to see it here.") }}</p>
     </div>
   </section>
 </template>
@@ -82,7 +82,7 @@ watch([active, text], () => (expanded.value = false));
 .media { position: relative; border-radius: 6px; overflow: hidden; background: #e5e7eb; aspect-ratio: 1 / 1; }
 .media.vertical { aspect-ratio: 9 / 16; max-height: 360px; margin: 0 auto; width: 100%; max-width: 202px; }
 .media img, .media video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.count { position: absolute; top: 6px; right: 6px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 999px; }
+.count { position: absolute; top: 6px; inset-inline-end: 6px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 999px; }
 .text { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
 .text.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .more { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }

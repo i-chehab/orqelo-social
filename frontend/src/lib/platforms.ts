@@ -1,4 +1,5 @@
 import type { MediaAsset, Platform, PostFormat, Provider, TargetStatus } from "../api";
+import { t } from "../i18n";
 
 export interface PlatformInfo {
   label: string;
@@ -72,37 +73,38 @@ export const STATUS_TONE: Record<TargetStatus, Tone> = {
  */
 export function checkPlatform(platform: Platform, format: PostFormat, media: Pick<MediaAsset, "kind">[], caption: string): string | null {
   const info = PLATFORMS[platform];
-  if (!info.formats.includes(format)) return `${info.label} doesn't support ${FORMAT_PLURAL[format]}`;
+  if (!info.formats.includes(format))
+    return t("{platform} doesn't support {formats}", { platform: t(info.label), formats: t(FORMAT_PLURAL[format]) });
   const n = media.length;
   const videos = media.filter((m) => m.kind === "video").length;
   const images = n - videos;
 
   switch (platform) {
     case "instagram":
-      if (n === 0) return "Needs an image or video";
-      if (format === "carousel") return n >= 2 && n <= 10 ? null : "Carousel takes 2–10 items";
-      if (n > 1) return "Use carousel for several items";
-      if (format === "reel" && videos !== 1) return "Reels need a video";
+      if (n === 0) return t("Needs an image or video");
+      if (format === "carousel") return n >= 2 && n <= 10 ? null : t("Carousel takes 2–10 items");
+      if (n > 1) return t("Use carousel for several items");
+      if (format === "reel" && videos !== 1) return t("Reels need a video");
       return null;
     case "facebook":
       if (format === "feed") {
-        if (n > 1) return "Use carousel for several images";
-        return n === 0 && !caption.trim() ? "Write something or add an image" : null;
+        if (n > 1) return t("Use carousel for several images");
+        return n === 0 && !caption.trim() ? t("Write something or add an image") : null;
       }
-      if (format === "carousel") return images >= 2 && videos === 0 ? null : "Needs 2+ images, no videos";
-      if (format === "reel") return n === 1 && videos === 1 ? null : "Reels need one video";
-      return n === 1 ? null : "A story takes one image or video";
+      if (format === "carousel") return images >= 2 && videos === 0 ? null : t("Needs 2+ images, no videos");
+      if (format === "reel") return n === 1 && videos === 1 ? null : t("Reels need one video");
+      return n === 1 ? null : t("A story takes one image or video");
     case "linkedin":
-      if (format === "carousel") return images >= 2 && images <= 20 && videos === 0 ? null : "Needs 2–20 images";
-      if (n > 1) return "Use carousel for several images";
-      return n === 0 && !caption.trim() ? "Write something" : null;
+      if (format === "carousel") return images >= 2 && images <= 20 && videos === 0 ? null : t("Needs 2–20 images");
+      if (n > 1) return t("Use carousel for several images");
+      return n === 0 && !caption.trim() ? t("Write something") : null;
     case "youtube":
-      return n === 1 && videos === 1 ? null : "Needs exactly one video";
+      return n === 1 && videos === 1 ? null : t("Needs exactly one video");
     case "tiktok":
       // Photo posts (1–35 images) need TikTok domain verification on the server.
       if (format !== "reel" && n >= 1 && n <= 35 && videos === 0) return null;
-      if (format === "carousel") return "Needs 1–35 images";
-      return n === 1 && videos === 1 ? null : "Needs one video, or images for a photo post";
+      if (format === "carousel") return t("Needs 1–35 images");
+      return n === 1 && videos === 1 ? null : t("Needs one video, or images for a photo post");
   }
 }
 

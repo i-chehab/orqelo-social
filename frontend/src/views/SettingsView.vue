@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
+import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
 
 const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -49,7 +50,7 @@ async function save() {
   try {
     grid.value = byWeekday(await api.queue.saveSlots(toSlots(grid.value, timezone.value)));
     dirty.value = false;
-    toast("Posting times saved.", "good");
+    toast(t("Posting times saved."), "good");
   } catch (e) {
     toast((e as Error).message, "bad");
   } finally {
@@ -62,52 +63,60 @@ async function save() {
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>Settings</h1>
-        <p>Workspace preferences for posting.</p>
+        <h1>{{ $t("Settings") }}</h1>
+        <p>{{ $t("Workspace preferences for posting.") }}</p>
       </div>
     </div>
 
     <section class="card block stack">
       <div class="row">
         <div>
-          <h2>Posting times</h2>
+          <h2>{{ $t("Posting times") }}</h2>
           <p class="muted small">
-            "Add to queue" in the composer picks the next of these times that the post's accounts aren't already using.
+            {{ $t("\"Add to queue\" in the composer picks the next of these times that the post's accounts aren't already using.") }}
           </p>
         </div>
         <span class="spacer" />
-        <button class="btn primary" :disabled="!dirty || saving" @click="save">{{ saving ? "Saving…" : "Save" }}</button>
+        <button class="btn primary" :disabled="!dirty || saving" @click="save">{{ saving ? $t("Saving…") : $t("Save") }}</button>
       </div>
       <p class="hint">
-        Times are in <b>{{ timezone }}</b>.
-        <button v-if="timezone !== browserTz" class="linkish" @click="timezone = browserTz; dirty = true">Use my time zone ({{ browserTz }})</button>
+        {{ $t("Times are in") }} <b>{{ timezone }}</b>.
+        <button v-if="timezone !== browserTz" class="linkish" @click="timezone = browserTz; dirty = true">{{ $t("Use my time zone ({tz})", { tz: browserTz }) }}</button>
       </p>
 
-      <p v-if="loading" class="muted">Loading…</p>
+      <p v-if="loading" class="muted">{{ $t("Loading…") }}</p>
       <div v-else class="days">
         <div v-for="d in WEEKDAYS" :key="d" class="day">
           <div class="dname">{{ weekdayName(d) }}</div>
           <div class="times">
             <span v-for="t in grid[d]" :key="t" class="time">
               {{ t }}
-              <button :aria-label="`Remove ${t}`" @click="remove(d, t)">✕</button>
+              <button :aria-label="$t('Remove {time}', { time: t })" @click="remove(d, t)">✕</button>
             </span>
             <span v-if="!grid[d].length" class="none">—</span>
           </div>
           <div class="add">
-            <input v-model="adding[d]" type="time" class="input" :aria-label="`Add a time on ${weekdayName(d)}`" @keydown.enter="add(d)" />
-            <button class="btn sm" :disabled="!adding[d]" @click="add(d)">Add</button>
-            <button v-if="d === 0 && grid[0].length" class="btn ghost sm" title="Copy Monday's times to Tuesday–Friday" @click="copyToWeekdays(0)">Copy to weekdays</button>
+            <input v-model="adding[d]" type="time" class="input" :aria-label="$t('Add a time on {day}', { day: weekdayName(d) })" @keydown.enter="add(d)" />
+            <button class="btn sm" :disabled="!adding[d]" @click="add(d)">{{ $t("Add") }}</button>
+            <button v-if="d === 0 && grid[0].length" class="btn ghost sm" :title="$t('Copy Monday\'s times to Tuesday–Friday')" @click="copyToWeekdays(0)">{{ $t("Copy to weekdays") }}</button>
           </div>
         </div>
       </div>
-      <p class="hint">{{ total }} posting time{{ total === 1 ? "" : "s" }} per week.</p>
+      <p class="hint">{{ $tn(total, "{n} posting time per week.", "{n} posting times per week.") }}</p>
+    </section>
+
+    <section class="card block stack">
+      <h2>{{ $t("Language") }}</h2>
+      <div class="row">
+        <label class="check"><input type="radio" :checked="locale === 'en'" @change="setLocale('en')" /> English</label>
+        <label class="check"><input type="radio" :checked="locale === 'ar'" @change="setLocale('ar')" /> العربية</label>
+      </div>
     </section>
   </main>
 </template>
 
 <style scoped>
-.block { padding: 18px; }
+.block { padding: 18px; margin-bottom: 16px; }
 .small { font-size: 13px; margin-top: 2px; }
 .days { display: flex; flex-direction: column; }
 .day { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }

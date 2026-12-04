@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { api, type ImportResult, type SocialAccount } from "../api";
 import { csvTemplate } from "../lib/csv";
 import { fmtDateTime } from "../lib/dates";
+import { tn } from "../i18n";
 import { toast } from "../lib/toast";
 
 const router = useRouter();
@@ -63,7 +64,7 @@ async function commit() {
   busy.value = true;
   try {
     result.value = await api.bulkImport(file.value, tz, true);
-    toast(`Scheduled ${result.value.valid} post${result.value.valid === 1 ? "" : "s"}.`, "good");
+    toast(tn(result.value.valid, "Scheduled {n} post.", "Scheduled {n} posts."), "good");
   } catch (e) {
     toast((e as Error).message, "bad", 7000);
   } finally {
@@ -76,36 +77,36 @@ async function commit() {
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>Import posts from CSV</h1>
-        <p>Schedule many posts at once. Nothing is saved until you confirm.</p>
+        <h1>{{ $t("Import posts from CSV") }}</h1>
+        <p>{{ $t("Schedule many posts at once. Nothing is saved until you confirm.") }}</p>
       </div>
     </div>
 
     <section class="card block stack">
-      <h2>1. Prepare the file</h2>
+      <h2>{{ $t("1. Prepare the file") }}</h2>
       <ul class="help">
-        <li><b>scheduled_at</b>: date and time in your time zone ({{ tz }}), e.g. <code>2026-12-20 18:30</code></li>
-        <li><b>accounts</b>: account names separated by <code>|</code>. If two accounts share a name, write <code>platform:name</code></li>
-        <li><b>caption</b>, <b>format</b> (feed, carousel, reel, story; default feed)</li>
-        <li><b>media</b>: file names from your <RouterLink to="/media">media library</RouterLink>, separated by <code>|</code>. Upload the files there first</li>
+        <li><b>scheduled_at</b>: {{ $t("date and time in your time zone ({tz}), e.g.", { tz }) }} <code>2026-12-20 18:30</code></li>
+        <li><b>accounts</b>: {{ $t("account names separated by") }} <code>|</code>. {{ $t("If two accounts share a name, write") }} <code>platform:name</code></li>
+        <li><b>caption</b>, <b>format</b> ({{ $t("feed, carousel, reel, story; default feed") }})</li>
+        <li><b>media</b>: {{ $t("file names from your media library, separated by") }} <code>|</code>. <RouterLink to="/media">{{ $t("Upload the files there first") }}</RouterLink></li>
       </ul>
-      <div><button class="btn sm" @click="downloadTemplate">Download a template</button></div>
+      <div><button class="btn sm" @click="downloadTemplate">{{ $t("Download a template") }}</button></div>
     </section>
 
     <section class="card block stack">
-      <h2>2. Upload and check</h2>
+      <h2>{{ $t("2. Upload and check") }}</h2>
       <label class="pick">
         <input type="file" accept=".csv,text/csv" @change="onPick" />
       </label>
-      <p v-if="busy" class="muted">Checking…</p>
+      <p v-if="busy" class="muted">{{ $t("Checking…") }}</p>
 
       <template v-if="result">
         <p class="summary">
-          <b class="good">{{ result.valid }} ready</b>
-          <span v-if="result.invalid"> · <b class="bad">{{ result.invalid }} with problems</b> (they'll be skipped)</span>
+          <b class="good">{{ $t("{n} ready", { n: result.valid }) }}</b>
+          <span v-if="result.invalid"> · <b class="bad">{{ $t("{n} with problems", { n: result.invalid }) }}</b> {{ $t("(they'll be skipped)") }}</span>
         </p>
         <table class="tbl">
-          <thead><tr><th>Row</th><th>When</th><th>Caption</th><th>Accounts</th><th>Status</th></tr></thead>
+          <thead><tr><th>{{ $t("Row") }}</th><th>{{ $t("When") }}</th><th>{{ $t("Caption") }}</th><th>{{ $t("Accounts") }}</th><th>{{ $t("Status") }}</th></tr></thead>
           <tbody>
             <tr v-for="r in result.rows" :key="r.row" :class="{ badrow: !r.ok }">
               <td>{{ r.row }}</td>
@@ -113,7 +114,7 @@ async function commit() {
               <td class="cap" dir="auto">{{ r.caption || "—" }}</td>
               <td>{{ r.accounts ?? "—" }}</td>
               <td>
-                <span v-if="r.ok" class="good">{{ result.committed ? "Scheduled" : "Ready" }}</span>
+                <span v-if="r.ok" class="good">{{ result.committed ? $t("Scheduled") : $t("Ready") }}</span>
                 <span v-else class="bad">{{ r.error }}</span>
               </td>
             </tr>
@@ -121,10 +122,10 @@ async function commit() {
         </table>
         <div class="row">
           <button v-if="!result.committed" class="btn primary" :disabled="!canImport || busy" @click="commit">
-            Schedule {{ result.valid }} post{{ result.valid === 1 ? "" : "s" }}
+            {{ $tn(result.valid, "Schedule {n} post", "Schedule {n} posts") }}
           </button>
-          <button v-else class="btn primary" @click="router.push({ name: 'posts' })">Go to posts</button>
-          <button v-if="!result.committed" class="btn" :disabled="busy" @click="preview">Check again</button>
+          <button v-else class="btn primary" @click="router.push({ name: 'posts' })">{{ $t("Go to posts") }}</button>
+          <button v-if="!result.committed" class="btn" :disabled="busy" @click="preview">{{ $t("Check again") }}</button>
         </div>
       </template>
     </section>

@@ -6,3 +6,4 @@ staticfiles/
 .pytest_cache/
 node_modules/
 frontend/dist/
+dump.rdb

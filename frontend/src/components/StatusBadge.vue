@@ -6,7 +6,7 @@ defineProps<{ status: TargetStatus }>();
 </script>
 
 <template>
-  <span class="badge" :class="STATUS_TONE[status]">{{ STATUS_LABELS[status] }}</span>
+  <span class="badge" :class="STATUS_TONE[status]">{{ $t(STATUS_LABELS[status]) }}</span>
 </template>
 
 <style scoped>

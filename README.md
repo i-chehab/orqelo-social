@@ -65,8 +65,17 @@ configure({ getToken: () => orqeloSession.token, baseUrl: "https://social-api.ex
 ```
 
 Add the UI's host to `ORQELO_RETURN_URL_HOSTS` so OAuth can send users back
-to the Accounts page. If the UI and API are on different origins, the API
-also needs CORS headers (not set up yet).
+to the Accounts page. If the UI and API are on different origins, list the UI
+origin in `CORS_ALLOWED_ORIGINS`.
+
+### Languages (English / Arabic)
+The UI ships in English and Arabic, with a right-to-left layout for Arabic.
+Switch from the top bar or **Settings → Language**; the choice is kept in the
+browser. Strings use the English text as the key (`$t("Save")`), and
+`src/i18n/ar.ts` holds the Arabic. A missing Arabic string falls back to
+English, and a test fails if any key has no Arabic entry. Dates and numbers
+use Arabic month and day names with Western digits. Inside Orqelo, call
+`setLocale("ar")` from `src/i18n` to follow Orqelo's language.
 
 ## Contract with Orqelo
 Open questions about Orqelo's side are collected by
