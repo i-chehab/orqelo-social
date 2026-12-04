@@ -109,7 +109,7 @@ Goal: receive signed events from Social Studio and alert the tenant's admins.
      post_target.in_inbox   -> in-app only ("Finish posting in the TikTok app")
      post_target.published  -> in-app only
    Add en + ar text for these notifications wherever notification copy lives.
-   Link target in the notification: /social-studio/posts?post=<post_id> or
+   Link target in the notification: /social-studio/posts?open=<post_id> or
    /social-studio/accounts.
 6. Declare SOCIAL_STUDIO_WEBHOOK_SECRET in the secrets inventory. Log with
    request id; never log the body's error text at more than info.

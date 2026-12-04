@@ -258,6 +258,17 @@ OAuth Redirect URIs, and request the permissions in `META_OAUTH_SCOPES`
 through App Review before going live.
 
 ## API (v1)
+The schema is committed at [docs/api/openapi.yaml](docs/api/openapi.yaml)
+(regenerate: `python manage.py spectacular --file docs/api/openapi.yaml`), and
+`npm run gen:api` turns it into TypeScript types at
+`frontend/src/generated/openapi.d.ts`, for the tenant-dashboard port too.
+`frontend/src/generated/contract.ts` fails the build if the UI's own types in
+`api.ts` name a field the API doesn't have or an enum differs. CI fails if
+either generated file is stale. Swagger UI: `/api/docs/`.
+
+Link to a post: `/posts?open=<post id>` opens its drawer (unknown IDs show a
+notice).
+
 | Method | Path | |
 |---|---|---|
 | POST | `/api/v1/connect/{provider}/` | `meta`, `linkedin`, `youtube`, `tiktok`; returns the consent URL |

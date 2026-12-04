@@ -8,6 +8,8 @@ import StatusBadge from "../components/StatusBadge.vue";
 import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
 import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
+import { toast } from "../lib/toast";
+import { t } from "../i18n";
 
 const route = useRoute();
 const router = useRouter();
@@ -78,10 +80,13 @@ async function load() {
 }
 
 async function openPost(id: number) {
+  if (!Number.isInteger(id) || id <= 0) return setQuery({ open: undefined });
+  if (open.value?.id === id) return;
   const found = posts.value.find((p) => p.id === id);
   try {
     open.value = found ?? (await api.posts.get(id));
   } catch {
+    toast(t("That post doesn't exist any more."), "bad");
     setQuery({ open: undefined });
   }
 }
@@ -107,6 +112,11 @@ function shiftMonth(n: number) {
 }
 
 watch([view, tab, month], load);
+// Links into this page (notifications, analytics) may change ?open= while it's open.
+watch(() => route.query.open, (id) => {
+  if (id) openPost(Number(id));
+  else open.value = null;
+});
 onMounted(async () => {
   await load();
   if (route.query.open) openPost(Number(route.query.open));

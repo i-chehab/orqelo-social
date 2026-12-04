@@ -1,0 +1,30 @@
+// Compile-time check that the hand-written types in api.ts still match the
+// backend's OpenAPI schema (docs/api/openapi.yaml -> openapi.d.ts, regenerated
+// with `npm run gen:api`). Nothing here runs; `vue-tsc` fails the build when
+// a field is missing from the API or an enum differs.
+import type * as Api from "../api";
+import type { components } from "./openapi";
+
+type S = components["schemas"];
+
+/** Every key of Hand must exist in Gen. */
+type KeysIn<Hand, Gen> = Exclude<keyof Hand, keyof Gen> extends never
+  ? true
+  : { missingFromApi: Exclude<keyof Hand, keyof Gen> };
+/** Two string unions must be the same set. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : { onlyInApi: Exclude<B, A> }) : { onlyInUi: Exclude<A, B> };
+
+export const checks: true[] = [
+  true as KeysIn<Api.Post, S["Post"]>,
+  true as KeysIn<Api.PostTarget, S["PostTarget"]>,
+  true as KeysIn<Api.MediaAsset, S["MediaAsset"]>,
+  true as KeysIn<Api.SocialAccount, S["SocialAccount"]>,
+  true as KeysIn<Api.PostActivity, S["PostActivity"]>,
+  true as Same<Api.Platform, S["PlatformEnum"]>,
+  true as Same<Api.PostFormat, S["PostFormatEnum"]>,
+  true as Same<Api.TargetStatus, S["PostTargetStatusEnum"]>,
+  true as Same<Api.ActivityAction, S["ActionEnum"]>,
+  true as Same<Api.SocialAccount["status"], S["SocialAccountStatusEnum"]>,
+  true as Same<Api.MediaAsset["kind"], S["KindEnum"]>,
+  true as Same<Api.CaptionLanguage, S["LanguageEnum"]>,
+];

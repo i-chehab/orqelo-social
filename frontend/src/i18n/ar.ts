@@ -339,6 +339,7 @@ const ar: Record<string, string> = {
   "Sent to the TikTok inbox of {account}": "أُرسل إلى صندوق TikTok لدى {account}",
   "Failed on {account}": "فشل على {account}",
   "Rescheduled to {when}": "أُعيدت جدولته إلى {when}",
+  "That post doesn't exist any more.": "هذا المنشور لم يعد موجوداً.",
 };
 
 export default ar;

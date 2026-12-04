@@ -1,0 +1,1551 @@
+openapi: 3.0.3
+info:
+  title: Orqelo Social API
+  version: 0.1.0
+  description: Multi-platform social post scheduler (Orqelo add-on).
+paths:
+  /api/internal/tenants/{tid}/:
+    delete:
+      operationId: internal_tenants_destroy
+      parameters:
+      - in: path
+        name: tid
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantState'
+          description: ''
+  /api/internal/tenants/{tid}/resume/:
+    post:
+      operationId: internal_tenants_resume_create
+      parameters:
+      - in: path
+        name: tid
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantState'
+          description: ''
+  /api/internal/tenants/{tid}/suspend/:
+    post:
+      operationId: internal_tenants_suspend_create
+      parameters:
+      - in: path
+        name: tid
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantState'
+          description: ''
+  /api/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - ht
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/accounts/:
+    get:
+      operationId: v1_accounts_list
+      description: |-
+        Connected accounts.
+
+        Normally accounts arrive through /api/v1/connect/{provider}/. POST here
+        registers a token by hand, for testing.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSocialAccountList'
+          description: ''
+    post:
+      operationId: v1_accounts_create
+      description: |-
+        Connected accounts.
+
+        Normally accounts arrive through /api/v1/connect/{provider}/. POST here
+        registers a token by hand, for testing.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialAccount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SocialAccount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SocialAccount'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccount'
+          description: ''
+  /api/v1/accounts/{id}/:
+    get:
+      operationId: v1_accounts_retrieve
+      description: |-
+        Connected accounts.
+
+        Normally accounts arrive through /api/v1/connect/{provider}/. POST here
+        registers a token by hand, for testing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this social account.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SocialAccount'
+          description: ''
+    delete:
+      operationId: v1_accounts_destroy
+      description: |-
+        Connected accounts.
+
+        Normally accounts arrive through /api/v1/connect/{provider}/. POST here
+        registers a token by hand, for testing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this social account.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/ai/captions/:
+    post:
+      operationId: v1_ai_captions_create
+      description: Rewrite one draft caption for each platform (one AI call).
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptionsInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CaptionsInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CaptionsInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptionVariants'
+          description: ''
+  /api/v1/analytics/:
+    get:
+      operationId: v1_analytics_retrieve
+      description: Totals per platform and top posts for posts published in [from,
+        to).
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+        description: 'default: 30 days ago'
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+        description: 'default: now'
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+          description: ''
+  /api/v1/connect/{provider}/:
+    post:
+      operationId: v1_connect_create
+      description: Returns the provider's consent URL. Orqelo redirects the browser
+        to it.
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+          enum:
+          - linkedin
+          - meta
+          - tiktok
+          - youtube
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Input'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Input'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Input'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectStart'
+          description: ''
+  /api/v1/import/:
+    post:
+      operationId: v1_import_create
+      description: Schedule many posts from a CSV. commit=false previews without saving.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkImportInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkImportResult'
+          description: ''
+  /api/v1/media/:
+    get:
+      operationId: v1_media_list
+      description: Media library. Files in use by a post can't be deleted.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - image
+          - video
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: unused
+        schema:
+          type: boolean
+        description: only files not in any post
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMediaAssetList'
+          description: ''
+    post:
+      operationId: v1_media_create
+      description: Media library. Files in use by a post can't be deleted.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MediaAsset'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaAsset'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAsset'
+          description: ''
+  /api/v1/media/{id}/:
+    get:
+      operationId: v1_media_retrieve
+      description: Media library. Files in use by a post can't be deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this media asset.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAsset'
+          description: ''
+    delete:
+      operationId: v1_media_destroy
+      description: Media library. Files in use by a post can't be deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this media asset.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/posts/:
+    get:
+      operationId: v1_posts_list
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+        description: scheduled_at >= from
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: has a target with this status
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+        description: scheduled_at < to
+      - in: query
+        name: unscheduled
+        schema:
+          type: boolean
+        description: only posts without scheduled_at
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPostList'
+          description: ''
+    post:
+      operationId: v1_posts_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Post'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Post'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+  /api/v1/posts/{id}/:
+    get:
+      operationId: v1_posts_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+    put:
+      operationId: v1_posts_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Post'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Post'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Post'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+    patch:
+      operationId: v1_posts_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPost'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPost'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPost'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+    delete:
+      operationId: v1_posts_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/posts/{id}/activity/:
+    get:
+      operationId: v1_posts_activity_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PostActivity'
+          description: ''
+  /api/v1/posts/{id}/cancel/:
+    post:
+      operationId: v1_posts_cancel_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+  /api/v1/posts/{id}/publish-now/:
+    post:
+      operationId: v1_posts_publish_now_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+  /api/v1/queue/next/:
+    get:
+      operationId: v1_queue_next_retrieve
+      description: Next posting time where none of the given accounts already has
+        a post.
+      parameters:
+      - in: query
+        name: account_ids
+        schema:
+          type: string
+        description: comma-separated
+        required: true
+      - in: query
+        name: exclude_post
+        schema:
+          type: integer
+        description: post being edited
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextSlot'
+          description: ''
+  /api/v1/queue/slots/:
+    get:
+      operationId: v1_queue_slots_list
+      description: The workspace's weekly posting times. PUT replaces the whole list.
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+          description: ''
+    put:
+      operationId: v1_queue_slots_update
+      description: The workspace's weekly posting times. PUT replaces the whole list.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Slot'
+          application/x-www-form-urlencoded:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Slot'
+          multipart/form-data:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/Slot'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Slot'
+          description: ''
+  /api/v1/usage/:
+    get:
+      operationId: v1_usage_retrieve
+      description: Plan limits and what's used this month (UTC).
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
+          description: ''
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - created
+      - edited
+      - publish_now
+      - cancelled
+      - published
+      - in_inbox
+      - failed
+      type: string
+      description: |-
+        * `created` - Created
+        * `edited` - Edited
+        * `publish_now` - Publish Now
+        * `cancelled` - Cancelled
+        * `published` - Published
+        * `in_inbox` - In Inbox
+        * `failed` - Failed
+    Analytics:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        totals:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+        posts:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - from
+      - posts
+      - to
+      - totals
+    BulkImportInput:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+        timezone:
+          type: string
+          default: UTC
+        commit:
+          type: boolean
+          default: false
+      required:
+      - file
+    BulkImportResult:
+      type: object
+      properties:
+        committed:
+          type: boolean
+        valid:
+          type: integer
+        invalid:
+          type: integer
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - committed
+      - invalid
+      - rows
+      - valid
+    CaptionVariants:
+      type: object
+      properties:
+        variants:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+      required:
+      - variants
+    CaptionsInput:
+      type: object
+      properties:
+        caption:
+          type: string
+          maxLength: 5000
+        platforms:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformsEnum'
+          maxItems: 5
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CaptionsInputFormatEnum'
+          default: feed
+        language:
+          allOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          default: auto
+        tone:
+          type: string
+          default: ''
+          maxLength: 100
+      required:
+      - caption
+      - platforms
+    CaptionsInputFormatEnum:
+      enum:
+      - feed
+      - carousel
+      - reel
+      - story
+      type: string
+      description: |-
+        * `feed` - feed
+        * `carousel` - carousel
+        * `reel` - reel
+        * `story` - story
+    ConnectStart:
+      type: object
+      properties:
+        authorize_url:
+          type: string
+          format: uri
+      required:
+      - authorize_url
+    Input:
+      type: object
+      properties:
+        return_url:
+          type: string
+          format: uri
+      required:
+      - return_url
+    KindEnum:
+      enum:
+      - image
+      - video
+      type: string
+      description: |-
+        * `image` - Image
+        * `video` - Video
+    LanguageEnum:
+      enum:
+      - auto
+      - en
+      - ar
+      - ar+en
+      type: string
+      description: |-
+        * `auto` - auto
+        * `en` - en
+        * `ar` - ar
+        * `ar+en` - ar+en
+    MediaAsset:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindEnum'
+          readOnly: true
+        public_url:
+          type: string
+          format: uri
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        size_bytes:
+          type: integer
+          readOnly: true
+        width:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        height:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        duration_seconds:
+          type: number
+          format: double
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        used_in:
+          type: integer
+          readOnly: true
+          description: Number of posts using this file (list only)
+        original_name:
+          type: string
+          readOnly: true
+        file:
+          type: string
+          format: uri
+          writeOnly: true
+      required:
+      - created_at
+      - file
+      - id
+      - kind
+      - mime_type
+      - original_name
+      - public_url
+      - size_bytes
+      - used_in
+    NextSlot:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - scheduled_at
+    PaginatedMediaAssetList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+    PaginatedPostList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+    PaginatedSocialAccountList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SocialAccount'
+    PatchedPost:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        format:
+          $ref: '#/components/schemas/PostFormatEnum'
+        caption:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+          readOnly: true
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostTarget'
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        account_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+        media_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+        target_options:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+          writeOnly: true
+          description: 'Per-account options keyed by account id, e.g. {"12": {"share_to_feed":
+            true}}'
+        target_captions:
+          type: object
+          additionalProperties:
+            type: string
+          writeOnly: true
+          description: Per-account caption overrides keyed by account id; "" = use
+            the main caption
+    PlatformEnum:
+      enum:
+      - instagram
+      - facebook
+      - linkedin
+      - youtube
+      - tiktok
+      type: string
+      description: |-
+        * `instagram` - Instagram
+        * `facebook` - Facebook Page
+        * `linkedin` - LinkedIn
+        * `youtube` - YouTube
+        * `tiktok` - TikTok
+    PlatformsEnum:
+      enum:
+      - instagram
+      - facebook
+      - linkedin
+      - youtube
+      - tiktok
+      type: string
+      description: |-
+        * `instagram` - instagram
+        * `facebook` - facebook
+        * `linkedin` - linkedin
+        * `youtube` - youtube
+        * `tiktok` - tiktok
+    Post:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        format:
+          $ref: '#/components/schemas/PostFormatEnum'
+        caption:
+          type: string
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+          readOnly: true
+        targets:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostTarget'
+          readOnly: true
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        account_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+        media_ids:
+          type: array
+          items:
+            type: integer
+          writeOnly: true
+        target_options:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+          writeOnly: true
+          description: 'Per-account options keyed by account id, e.g. {"12": {"share_to_feed":
+            true}}'
+        target_captions:
+          type: object
+          additionalProperties:
+            type: string
+          writeOnly: true
+          description: Per-account caption overrides keyed by account id; "" = use
+            the main caption
+      required:
+      - account_ids
+      - created_at
+      - created_by
+      - id
+      - media
+      - targets
+      - updated_at
+    PostActivity:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        at:
+          type: string
+          format: date-time
+          readOnly: true
+        actor:
+          type: string
+          readOnly: true
+        actor_name:
+          type: string
+          readOnly: true
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ActionEnum'
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        platform:
+          type: string
+          readOnly: true
+        detail:
+          readOnly: true
+      required:
+      - account_name
+      - action
+      - actor
+      - actor_name
+      - at
+      - detail
+      - id
+      - platform
+    PostFormatEnum:
+      enum:
+      - feed
+      - carousel
+      - reel
+      - story
+      type: string
+      description: |-
+        * `feed` - Feed
+        * `carousel` - Carousel
+        * `reel` - Reel
+        * `story` - Story
+    PostTarget:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        account:
+          type: integer
+          readOnly: true
+        platform:
+          type: string
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PostTargetStatusEnum'
+          readOnly: true
+        publish_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        caption_override:
+          type: string
+          readOnly: true
+        options:
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        external_post_id:
+          type: string
+          readOnly: true
+        external_url:
+          type: string
+          format: uri
+          readOnly: true
+        last_error:
+          type: string
+          readOnly: true
+        published_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        metrics:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+      required:
+      - account
+      - account_name
+      - attempts
+      - caption_override
+      - external_post_id
+      - external_url
+      - id
+      - last_error
+      - metrics
+      - options
+      - platform
+      - publish_at
+      - published_at
+      - status
+    PostTargetStatusEnum:
+      enum:
+      - draft
+      - scheduled
+      - queued
+      - publishing
+      - processing
+      - published
+      - in_inbox
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `scheduled` - Scheduled
+        * `queued` - Queued
+        * `publishing` - Publishing
+        * `processing` - Processing
+        * `published` - Published
+        * `in_inbox` - In Inbox
+        * `failed` - Failed
+        * `cancelled` - Cancelled
+    Slot:
+      type: object
+      properties:
+        weekday:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        time:
+          type: string
+          format: time
+        timezone:
+          type: string
+          maxLength: 64
+      required:
+      - time
+      - weekday
+    SocialAccount:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        platform:
+          $ref: '#/components/schemas/PlatformEnum'
+        external_id:
+          type: string
+          maxLength: 128
+        display_name:
+          type: string
+          maxLength: 200
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SocialAccountStatusEnum'
+          readOnly: true
+        token_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        scopes: {}
+        extra: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        access_token:
+          type: string
+          writeOnly: true
+        refresh_token:
+          type: string
+          writeOnly: true
+      required:
+      - access_token
+      - created_at
+      - external_id
+      - id
+      - platform
+      - status
+    SocialAccountStatusEnum:
+      enum:
+      - active
+      - needs_reauth
+      - disabled
+      type: string
+      description: |-
+        * `active` - Active
+        * `needs_reauth` - Needs Reauth
+        * `disabled` - Disabled
+    TenantState:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+        active:
+          type: boolean
+        missed:
+          type: integer
+      required:
+      - active
+      - tenant_id
+    Usage:
+      type: object
+      properties:
+        accounts:
+          type: object
+          additionalProperties: {}
+        posts_per_month:
+          type: object
+          additionalProperties: {}
+        ai_captions_per_month:
+          type: object
+          additionalProperties: {}
+      required:
+      - accounts
+      - ai_captions_per_month
+      - posts_per_month
+  securitySchemes:
+    OrqeloJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

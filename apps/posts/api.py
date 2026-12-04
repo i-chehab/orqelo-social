@@ -342,7 +342,7 @@ class PostViewSet(viewsets.ModelViewSet):
 
 
     @extend_schema(request=None, responses=PostActivitySerializer(many=True))
-    @action(detail=True, methods=["get"])
+    @action(detail=True, methods=["get"], pagination_class=None)
     def activity(self, request, pk=None):
         post = self.get_object()
         return Response(PostActivitySerializer(post.activity.all()[:200], many=True).data)
