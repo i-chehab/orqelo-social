@@ -244,3 +244,15 @@ def test_expired_user_token_does_not_flag_page(tenant, page, video, settings):
     with pytest.raises(PermanentError, match="reconnect Meta") as exc:
         FacebookPageAdapter(page).publish(target_for(tenant, page, "feed", [video]))
     assert not isinstance(exc.value, AuthError)
+
+
+def test_reel_minimum_resolution(tenant, page, video):
+    from apps.publishing.adapters import PermanentError
+    from apps.publishing.adapters.facebook import FacebookPageAdapter
+    video.width, video.height, video.duration_seconds = 480, 854, 20
+    video.save()
+    with pytest.raises(PermanentError, match="540×960"):
+        FacebookPageAdapter(page).validate(target_for(tenant, page, "reel", [video]))
+    video.width, video.height = 1080, 1920
+    video.save()
+    FacebookPageAdapter(page).validate(target_for(tenant, page, "reel", [video]))

@@ -136,3 +136,26 @@ describe("csv template", () => {
     expect(t).toContain("instagram:acme");
   });
 });
+
+import { mediaSpecProblem } from "../lib/platforms";
+
+describe("platform media specs", () => {
+  const img = (o = {}) => ({ kind: "image" as const, mime_type: "image/jpeg", ...o });
+  const vid = (o = {}) => ({ kind: "video" as const, mime_type: "video/mp4", ...o });
+  it("Instagram: JPEG only, 4:5 to 1.91:1 for feed", () => {
+    expect(mediaSpecProblem("instagram", "feed", [img({ mime_type: "image/png" })])).toMatch(/JPEG/);
+    expect(mediaSpecProblem("instagram", "feed", [img({ width: 1000, height: 1300 })])).toMatch(/4:5/);
+    expect(mediaSpecProblem("instagram", "feed", [img({ width: 1080, height: 1350 })])).toBeNull();
+    expect(mediaSpecProblem("instagram", "story", [img({ width: 1080, height: 1920 })])).toBeNull();
+  });
+  it("durations and sizes", () => {
+    expect(mediaSpecProblem("instagram", "story", [vid({ duration_seconds: 75 })])).toMatch(/60 seconds/);
+    expect(mediaSpecProblem("instagram", "reel", [vid({ size_bytes: 400 * 1024 * 1024 })])).toMatch(/300 MB/);
+    expect(mediaSpecProblem("facebook", "reel", [vid({ duration_seconds: 120 })])).toMatch(/90 seconds/);
+    expect(mediaSpecProblem("facebook", "reel", [vid({ width: 480, height: 854 })])).toMatch(/540×960/);
+    expect(mediaSpecProblem("facebook", "reel", [vid({ width: 1080, height: 1920, duration_seconds: 30 })])).toBeNull();
+  });
+  it("unknown values never block", () => {
+    expect(mediaSpecProblem("instagram", "reel", [vid()])).toBeNull();
+  });
+});

@@ -375,6 +375,15 @@ const ar: Record<string, string> = {
   "Labelled as AI-generated on {platforms}.": "سيُوسم كمحتوى مُنشأ بالذكاء الاصطناعي على {platforms}.",
   "{platforms} won't show an AI label.": "لن يعرض {platforms} علامة الذكاء الاصطناعي.",
   "Labelled on {labelled}; {unlabelled} won't show the label.": "يُوسم على {labelled}؛ ولن يعرض {unlabelled} العلامة.",
+  "Instagram only accepts JPEG images": "Instagram يقبل صور JPEG فقط",
+  "Instagram images must be between 4:5 and 1.91:1 ({w}×{h})": "يجب أن تكون صور Instagram بين 4:5 و1.91:1 ({w}×{h})",
+  "Instagram stories: 3 to 60 seconds": "قصص Instagram: من 3 إلى 60 ثانية",
+  "Instagram stories: up to {n} MB": "قصص Instagram: حتى {n} ميغابايت",
+  "Instagram reels: 3 seconds to 15 minutes": "ريلز Instagram: من 3 ثوانٍ إلى 15 دقيقة",
+  "Instagram reels: up to {n} MB": "ريلز Instagram: حتى {n} ميغابايت",
+  "Facebook reels: 3 to 90 seconds": "ريلز Facebook: من 3 إلى 90 ثانية",
+  "Facebook reels need at least 540×960 ({w}×{h})": "تحتاج ريلز Facebook إلى 540×960 على الأقل ({w}×{h})",
+  "Facebook video stories: up to 60 seconds": "قصص الفيديو على Facebook: حتى 60 ثانية",
 };
 
 export default ar;

@@ -3,7 +3,7 @@ import responses
 from django.conf import settings
 
 from apps.posts.models import Post, PostMedia, PostTarget
-from apps.publishing.adapters import AuthError, RetryableError
+from apps.publishing.adapters import AuthError, PermanentError, RetryableError
 from apps.publishing.adapters.instagram import InstagramAdapter
 
 pytestmark = pytest.mark.django_db
@@ -154,3 +154,38 @@ def test_no_ai_label_by_default(tenant, ig_account, image):
     responses.get(f"{base()}/M", json={})
     InstagramAdapter(ig_account).publish(t)
     assert "is_ai_generated" not in create.calls[0].request.body
+
+
+# ------------------------------------------------------------ media specs
+from apps.posts.models import MediaAsset  # noqa: E402
+
+
+def asset(tenant, **kw):
+    base = dict(tenant=tenant, kind="image", storage_key="k", public_url="https://cdn/x",
+                mime_type="image/jpeg", size_bytes=1000)
+    return MediaAsset.objects.create(**{**base, **kw})
+
+
+@pytest.mark.parametrize("kw,fmt,msg", [
+    ({"mime_type": "image/png"}, "feed", "only accepts JPEG"),
+    ({"width": 1000, "height": 1300}, "feed", "between 4:5"),           # taller than 4:5
+    ({"width": 2000, "height": 1000}, "feed", "between 4:5"),           # wider than 1.91:1
+    ({"kind": "video", "mime_type": "video/mp4", "duration_seconds": 2}, "reel", "3 seconds to 15 minutes"),
+    ({"kind": "video", "mime_type": "video/mp4", "duration_seconds": 61}, "story", "3 seconds to 60 seconds"),
+    ({"kind": "video", "mime_type": "video/mp4", "size_bytes": 101 * 1024 * 1024}, "story", "up to 100 MB"),
+])
+def test_instagram_media_specs(tenant, ig_account, kw, fmt, msg):
+    t = make_target(tenant, ig_account, fmt, [asset(tenant, **kw)])
+    with pytest.raises(PermanentError, match=msg):
+        InstagramAdapter(ig_account).validate(t)
+
+
+@pytest.mark.parametrize("kw,fmt", [
+    ({"width": 1080, "height": 1350}, "feed"),     # exactly 4:5
+    ({"width": 1910, "height": 1000}, "feed"),     # exactly 1.91:1
+    ({"width": 1080, "height": 1920}, "story"),    # stories aren't ratio-limited
+    ({}, "feed"),                                  # unknown size: not blocked
+    ({"kind": "video", "mime_type": "video/mp4", "duration_seconds": 60, "size_bytes": 90 * 1024 * 1024}, "story"),
+])
+def test_instagram_media_specs_ok(tenant, ig_account, kw, fmt):
+    InstagramAdapter(ig_account).validate(make_target(tenant, ig_account, fmt, [asset(tenant, **kw)]))

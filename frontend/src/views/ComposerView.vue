@@ -28,6 +28,10 @@ interface Item {
   uploading: boolean;
   error?: string;
   duration?: number | null;
+  width?: number | null;
+  height?: number | null;
+  mime?: string;
+  size?: number;
 }
 
 const accounts = ref<SocialAccount[]>([]);
@@ -56,7 +60,15 @@ const FORMATS: PostFormat[] = ["feed", "carousel", "reel", "story"];
 const usable = computed(() => accounts.value.filter((a) => a.status === "active"));
 const chosen = computed(() => accounts.value.filter((a) => selected.value.includes(a.id)));
 const platforms = computed(() => [...new Set(chosen.value.map((a) => a.platform))] as Platform[]);
-const mediaKinds = computed(() => items.value.map((i) => ({ kind: i.kind })));
+// What we know about each file: from the server once uploaded, else from the browser.
+const mediaKinds = computed(() => items.value.map((i) => ({
+  kind: i.kind,
+  mime_type: i.asset?.mime_type ?? i.mime,
+  width: i.asset?.width ?? i.width ?? null,
+  height: i.asset?.height ?? i.height ?? null,
+  duration_seconds: i.asset?.duration_seconds ?? i.duration ?? null,
+  size_bytes: i.asset?.size_bytes ?? i.size,
+})));
 
 // --------------------------------------------------- TikTok direct post
 const config = ref<ServerConfig | null>(null);
@@ -169,7 +181,7 @@ function addFiles(files: FileList | File[]) {
     objectUrls.push(preview);
     const item = reactive<Item>({
       key: nextKey++, kind: file.type.startsWith("video/") ? "video" : "image",
-      preview, name: file.name, uploading: true,
+      preview, name: file.name, uploading: true, mime: file.type, size: file.size,
     });
     items.value.push(item);
     upload(item, file);
@@ -180,6 +192,8 @@ async function upload(item: Item, file: File) {
   try {
     const meta = await readMeta(file, item.preview);
     item.duration = meta.duration_seconds ?? null;
+    item.width = meta.width ?? null;
+    item.height = meta.height ?? null;
     item.asset = await api.media.upload(file, meta);
   } catch (e) {
     item.error = (e as Error).message;

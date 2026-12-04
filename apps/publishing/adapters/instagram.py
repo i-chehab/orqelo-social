@@ -54,6 +54,39 @@ class InstagramAdapter(BaseAdapter):
             raise PermanentError("Reels need a video.")
         if post.format in (Post.Format.FEED, Post.Format.REEL, Post.Format.STORY) and len(media) > 1:
             raise PermanentError("Use the carousel format for more than one item.")
+        for asset in media:
+            self._check_specs(post.format, asset)
+
+    # Meta's IG media reference (Dec 2026). Checked only when the value is known.
+    IMAGE_RATIO = (4 / 5, 1.91)            # feed and carousel images
+    VIDEO_LIMITS = {                       # format: (min s, max s, max bytes)
+        Post.Format.REEL: (3, 15 * 60, 300 * 1024 * 1024),
+        Post.Format.FEED: (3, 15 * 60, 300 * 1024 * 1024),   # single videos post as reels
+        Post.Format.STORY: (3, 60, 100 * 1024 * 1024),
+    }
+
+    def _check_specs(self, fmt, asset: MediaAsset) -> None:
+        if asset.kind == MediaAsset.Kind.IMAGE:
+            if asset.mime_type != "image/jpeg":
+                raise PermanentError("Instagram only accepts JPEG images. Save the image as JPEG and upload it again.")
+            if fmt in (Post.Format.FEED, Post.Format.CAROUSEL) and asset.width and asset.height:
+                lo, hi = self.IMAGE_RATIO
+                if not lo - 0.005 <= asset.width / asset.height <= hi + 0.005:
+                    raise PermanentError(
+                        f"Instagram images must be between 4:5 (portrait) and 1.91:1 (landscape); "
+                        f"this one is {asset.width}×{asset.height}. Crop it or post it as a story.")
+            return
+        limits = self.VIDEO_LIMITS.get(fmt)
+        if not limits:
+            return
+        lo, hi, max_bytes = limits
+        d = asset.duration_seconds
+        if d and not lo <= d <= hi:
+            label = "Instagram stories" if fmt == Post.Format.STORY else "Instagram reels"
+            span = "60 seconds" if hi == 60 else "15 minutes"
+            raise PermanentError(f"{label} must be 3 seconds to {span} long; this video is {round(d)} s.")
+        if asset.size_bytes and asset.size_bytes > max_bytes:
+            raise PermanentError(f"Instagram takes videos up to {max_bytes // (1024 * 1024)} MB for this format.")
 
     # -------------------------------------------------------------- publish
     def publish(self, target) -> PublishResult:

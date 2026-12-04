@@ -86,6 +86,10 @@ class FacebookPageAdapter(BaseAdapter):
             d = media[0].duration_seconds
             if d and not 3 <= d <= 90:
                 raise PermanentError("Facebook reels must be 3 to 90 seconds long.")
+            w, h = media[0].width, media[0].height
+            if w and h and (min(w, h) < 540 or max(w, h) < 960):
+                raise PermanentError(
+                    f"Facebook reels need at least 540×960 pixels; this video is {w}×{h}.")
 
     # -------------------------------------------------------------- publish
     def publish(self, target) -> PublishResult:

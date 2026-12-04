@@ -71,7 +71,47 @@ export const STATUS_TONE: Record<TargetStatus, Tone> = {
  * explain problems before submitting. The server stays the source of truth.
  * Returns null when OK, else a short reason.
  */
-export function checkPlatform(platform: Platform, format: PostFormat, media: Pick<MediaAsset, "kind">[], caption: string): string | null {
+/** What the composer knows about a file; size fields are null until known. */
+export type MediaInfo = Pick<MediaAsset, "kind"> &
+  Partial<Pick<MediaAsset, "mime_type" | "width" | "height" | "duration_seconds" | "size_bytes">>;
+
+const MB = 1024 * 1024;
+
+/** Platform file specs (Meta's IG media reference, Facebook Reels API). Same
+ *  rules as the server; checked only for values we know. */
+export function mediaSpecProblem(platform: Platform, format: PostFormat, media: MediaInfo[]): string | null {
+  for (const m of media) {
+    const d = m.duration_seconds, w = m.width, h = m.height;
+    if (platform === "instagram") {
+      if (m.kind === "image") {
+        if (m.mime_type && m.mime_type !== "image/jpeg") return t("Instagram only accepts JPEG images");
+        if ((format === "feed" || format === "carousel") && w && h && (w / h < 0.795 || w / h > 1.915))
+          return t("Instagram images must be between 4:5 and 1.91:1 ({w}×{h})", { w, h });
+      } else if (format === "story") {
+        if (d && (d < 3 || d > 60)) return t("Instagram stories: 3 to 60 seconds");
+        if (m.size_bytes && m.size_bytes > 100 * MB) return t("Instagram stories: up to {n} MB", { n: 100 });
+      } else if (format === "reel" || format === "feed") {
+        if (d && (d < 3 || d > 900)) return t("Instagram reels: 3 seconds to 15 minutes");
+        if (m.size_bytes && m.size_bytes > 300 * MB) return t("Instagram reels: up to {n} MB", { n: 300 });
+      }
+    }
+    if (platform === "facebook" && m.kind === "video") {
+      if (format === "reel") {
+        if (d && (d < 3 || d > 90)) return t("Facebook reels: 3 to 90 seconds");
+        if (w && h && (Math.min(w, h) < 540 || Math.max(w, h) < 960))
+          return t("Facebook reels need at least 540×960 ({w}×{h})", { w, h });
+      }
+      if (format === "story" && d && d > 60) return t("Facebook video stories: up to 60 seconds");
+    }
+  }
+  return null;
+}
+
+export function checkPlatform(platform: Platform, format: PostFormat, media: MediaInfo[], caption: string): string | null {
+  return checkShape(platform, format, media, caption) ?? mediaSpecProblem(platform, format, media);
+}
+
+function checkShape(platform: Platform, format: PostFormat, media: MediaInfo[], caption: string): string | null {
   const info = PLATFORMS[platform];
   if (!info.formats.includes(format))
     return t("{platform} doesn't support {formats}", { platform: t(info.label), formats: t(FORMAT_PLURAL[format]) });
