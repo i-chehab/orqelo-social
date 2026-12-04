@@ -207,3 +207,29 @@ def test_alt_text_on_images_not_stories(tenant, ig_account, image):
     PostMedia.objects.filter(post=s.post).update(alt_text="A latte")
     assert "alt_text" not in InstagramAdapter(ig_account)._media_params(
         InstagramAdapter(ig_account).media_of(s.post)[0], story=True)
+
+
+@responses.activate
+def test_reel_cover_frame(tenant, ig_account, video):
+    video.duration_seconds = 20
+    video.save()
+    t = make_target(tenant, ig_account, "reel", [video])
+    t.options = {"cover_ms": 4500}
+    t.save()
+    create = responses.post(f"{base()}/{IG}/media", json={"id": "R"})
+    responses.get(f"{base()}/R", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    InstagramAdapter(ig_account).publish(t)
+    assert "thumb_offset=4500" in create.calls[0].request.body
+
+
+@pytest.mark.parametrize("cover,msg", [(-1, "milliseconds"), ("5", "milliseconds"), (True, "milliseconds"),
+                                       (25000, "after the end")])
+def test_reel_cover_validation(tenant, ig_account, video, cover, msg):
+    video.duration_seconds = 20
+    video.save()
+    t = make_target(tenant, ig_account, "reel", [video])
+    t.options = {"cover_ms": cover}
+    with pytest.raises(PermanentError, match=msg):
+        InstagramAdapter(ig_account).validate(t)

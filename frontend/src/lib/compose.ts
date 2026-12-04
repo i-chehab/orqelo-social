@@ -8,7 +8,8 @@ export interface PlatformOptions {
   facebook: { link: string };
   /** LinkedIn doesn't read the page, so the preview's title is ours to send. */
   linkedin: { link: string; link_title: string; link_description: string };
-  instagram: { share_to_feed: boolean };
+  /** cover_ms: cover frame of a reel/video, ms from the start (0 = first frame). */
+  instagram: { share_to_feed: boolean; cover_ms: number };
   youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
   tiktok: TikTokOptions;
 }
@@ -30,7 +31,7 @@ export function defaultOptions(): PlatformOptions {
     common: { ai_generated: false },
     facebook: { link: "" },
     linkedin: { link: "", link_title: "", link_description: "" },
-    instagram: { share_to_feed: true },
+    instagram: { share_to_feed: true, cover_ms: 0 },
     youtube: { title: "", privacy: "public", made_for_kids: false },
     tiktok: {
       privacy_level: "", allow_comment: false, allow_duet: false, allow_stitch: false,
@@ -61,8 +62,12 @@ function platformOptions(platform: Platform, format: PostFormat, opts: PlatformO
       if (l.link_description.trim()) o.link_description = l.link_description.trim();
       return o;
     }
-    case "instagram":
-      return format === "reel" ? { share_to_feed: opts.instagram.share_to_feed } : {};
+    case "instagram": {
+      const o: Record<string, unknown> = format === "reel" ? { share_to_feed: opts.instagram.share_to_feed } : {};
+      if ((format === "reel" || format === "feed") && opts.instagram.cover_ms > 0)
+        o.cover_ms = Math.round(opts.instagram.cover_ms);
+      return o;
+    }
     case "youtube": {
       const o: Record<string, unknown> = { privacy: opts.youtube.privacy, made_for_kids: opts.youtube.made_for_kids };
       if (opts.youtube.title.trim()) o.title = opts.youtube.title.trim();
@@ -130,6 +135,7 @@ export function optionsFromTargets(
       o.linkedin.link_description = typeof v.link_description === "string" ? v.link_description : "";
     }
     if (t.platform === "instagram" && typeof v.share_to_feed === "boolean") o.instagram.share_to_feed = v.share_to_feed;
+    if (t.platform === "instagram" && typeof v.cover_ms === "number") o.instagram.cover_ms = v.cover_ms;
     if (t.platform === "youtube") {
       if (typeof v.title === "string") o.youtube.title = v.title;
       if (v.privacy === "public" || v.privacy === "unlisted" || v.privacy === "private") o.youtube.privacy = v.privacy;

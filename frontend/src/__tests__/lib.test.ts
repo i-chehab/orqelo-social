@@ -203,3 +203,20 @@ describe("link posts", () => {
     expect(car.target_options["3"]).toBeUndefined();
   });
 });
+
+import { optionsFor } from "../lib/compose";
+
+describe("instagram cover frame", () => {
+  it("sends cover_ms only when set, for reels and video feed posts", () => {
+    const o = defaultOptions();
+    expect(optionsFor("instagram", "reel", o)).toEqual({ share_to_feed: true });
+    o.instagram.cover_ms = 2500.4;
+    expect(optionsFor("instagram", "reel", o)).toEqual({ share_to_feed: true, cover_ms: 2500 });
+    expect(optionsFor("instagram", "feed", o)).toEqual({ cover_ms: 2500 });
+    expect(optionsFor("instagram", "story", o)).toEqual({});
+  });
+  it("reads cover_ms back", () => {
+    const o = optionsFromTargets([{ platform: "instagram", options: { share_to_feed: false, cover_ms: 1200 } }]);
+    expect(o.instagram).toEqual({ share_to_feed: false, cover_ms: 1200 });
+  });
+});

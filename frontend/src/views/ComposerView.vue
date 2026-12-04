@@ -92,6 +92,21 @@ const creatorDisabled = (key: "comment_disabled" | "duet_disabled" | "stitch_dis
   tiktokInfos.value.some((i) => i[key]);
 const tiktokLabel = computed(() => commercialLabel(options.tiktok));
 
+// ------------------------------------------------- Instagram cover frame
+const coverEl = ref<HTMLVideoElement | null>(null);
+const coverVideo = computed(() => (items.value.length === 1 && items.value[0].kind === "video" ? items.value[0] : null));
+const coverMaxMs = computed(() => {
+  const d = coverVideo.value?.duration ?? coverVideo.value?.asset?.duration_seconds;
+  return d ? Math.floor(d * 1000) : 0;
+});
+function seekCover() {
+  if (coverEl.value) coverEl.value.currentTime = options.instagram.cover_ms / 1000;
+}
+watch([coverVideo, coverMaxMs], ([v, max]) => {
+  // A cover only makes sense for the one video it was picked on.
+  if (!v || (max && options.instagram.cover_ms > max)) options.instagram.cover_ms = 0;
+});
+
 // ---------------------------------------------------------- saved text
 const captionEl = ref<HTMLTextAreaElement | null>(null);
 const savedOpen = ref(false);
@@ -608,12 +623,20 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               <p class="hint">{{ $t("LinkedIn doesn't read the page, so the preview shows this title and description, with the post's image as the picture.") }}</p>
             </template>
           </div>
-          <div v-if="platforms.includes('instagram') && format === 'reel'" class="opt">
+          <div v-if="platforms.includes('instagram') && (format === 'reel' || (format === 'feed' && coverVideo))" class="opt">
             <h3>Instagram</h3>
-            <label class="check">
+            <label v-if="format === 'reel'" class="check">
               <input v-model="options.instagram.share_to_feed" type="checkbox" :disabled="locked" />
               {{ $t("Also show the reel in the profile grid") }}
             </label>
+            <div v-if="coverVideo" class="cover">
+              <video ref="coverEl" :src="coverVideo.preview" muted preload="auto" playsinline @loadedmetadata="seekCover" />
+              <label class="field">
+                <span>{{ $t("Cover frame at {t} s", { t: (options.instagram.cover_ms / 1000).toFixed(1) }) }}</span>
+                <input v-model.number="options.instagram.cover_ms" type="range" min="0" :max="coverMaxMs" step="100"
+                       :disabled="locked || !coverMaxMs" @input="seekCover" />
+              </label>
+            </div>
           </div>
           <div v-if="platforms.includes('youtube')" class="opt">
             <h3>YouTube</h3>
@@ -850,4 +873,7 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .saved .snip span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .saved .foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
 .alt-in { position: absolute; inset-inline: 4px; bottom: 4px; width: calc(100% - 8px); font-size: 11px; padding: 3px 6px; border: 1px solid var(--line-2); border-radius: 4px; background: rgb(255 255 255 / 92%); color: var(--ink); }
+.cover { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+.cover video { width: 72px; height: 128px; object-fit: cover; border-radius: 6px; background: #111; flex: none; }
+.cover .field { flex: 1; }
 </style>

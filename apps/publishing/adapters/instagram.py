@@ -56,6 +56,13 @@ class InstagramAdapter(BaseAdapter):
             raise PermanentError("Use the carousel format for more than one item.")
         for asset in media:
             self._check_specs(post.format, asset)
+        cover = (target.options or {}).get("cover_ms")
+        if cover is not None:
+            if not isinstance(cover, int) or isinstance(cover, bool) or cover < 0:
+                raise PermanentError("The cover frame must be a time in milliseconds.")
+            d = media[0].duration_seconds if media else None
+            if d and cover > d * 1000:
+                raise PermanentError("The cover frame is after the end of the video.")
 
     # Meta's IG media reference (Dec 2026). Checked only when the value is known.
     IMAGE_RATIO = (4 / 5, 1.91)            # feed and carousel images
@@ -162,6 +169,10 @@ class InstagramAdapter(BaseAdapter):
             params["caption"] = caption
             if asset.kind == MediaAsset.Kind.VIDEO:
                 params["media_type"] = "REELS"
+                # Cover frame, in ms from the start (Meta: thumb_offset, default 0)
+                cover = target.options.get("cover_ms")
+                if isinstance(cover, int) and not isinstance(cover, bool) and cover > 0:
+                    params["thumb_offset"] = str(cover)
                 if target.options.get("share_to_feed") is not None:
                     params["share_to_feed"] = str(bool(target.options["share_to_feed"])).lower()
         return self._call("POST", f"{ig_id}/media", **params)["id"]
