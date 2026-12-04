@@ -1,0 +1,130 @@
+from datetime import timedelta
+from pathlib import Path
+
+import environ
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env()
+environ.Env.read_env(BASE_DIR / ".env", overwrite=False)
+
+SECRET_KEY = env("DJANGO_SECRET_KEY")
+DEBUG = env.bool("DJANGO_DEBUG", default=False)
+ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "apps.tenants",
+    "apps.accounts",
+    "apps.posts",
+    "apps.publishing",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+DATABASES = {"default": env.db("DATABASE_URL")}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# --- API ---------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.tenants.auth.OrqeloJWTAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["apps.tenants.auth.IsTenantMember"],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
+}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Orqelo Social API",
+    "DESCRIPTION": "Multi-platform social post scheduler (Orqelo add-on).",
+    "VERSION": "0.1.0",
+}
+
+# Tokens issued by Orqelo. HS256 with a shared secret for now; switch to RS256
+# + Orqelo's public key once Orqelo exposes a JWKS endpoint.
+ORQELO_JWT = {
+    "ALGORITHM": env("ORQELO_JWT_ALGORITHM", default="HS256"),
+    "KEY": env("ORQELO_JWT_KEY"),
+    "ISSUER": env("ORQELO_JWT_ISSUER", default="orqelo"),
+    "AUDIENCE": env("ORQELO_JWT_AUDIENCE", default="orqelo-social"),
+    "LEEWAY": timedelta(seconds=30),
+}
+
+# Fernet keys, comma-separated. First key encrypts; all keys decrypt (rotation).
+TOKEN_ENCRYPTION_KEYS = env.list("TOKEN_ENCRYPTION_KEYS")
+
+# --- Celery ------------------------------------------------------------
+CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = None
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_TIME_LIMIT = 15 * 60
+CELERY_BEAT_SCHEDULE = {
+    "dispatch-due-posts": {
+        "task": "apps.publishing.tasks.dispatch_due_targets",
+        "schedule": 30.0,
+    },
+}
+
+# --- Media storage (S3-compatible: MinIO locally, R2/S3 in prod) --------
+# Instagram fetches media by URL, so MEDIA_PUBLIC_BASE_URL must be reachable
+# from the internet in production.
+S3 = {
+    "ENDPOINT_URL": env("S3_ENDPOINT_URL", default="http://localhost:9000"),
+    "ACCESS_KEY": env("S3_ACCESS_KEY", default="minioadmin"),
+    "SECRET_KEY": env("S3_SECRET_KEY", default="minioadmin"),
+    "BUCKET": env("S3_BUCKET", default="orqelo-social"),
+    "PUBLIC_BASE_URL": env("MEDIA_PUBLIC_BASE_URL", default="http://localhost:9000/orqelo-social"),
+}
+
+# --- Platforms ---------------------------------------------------------
+# Check the current Graph API version in Meta's changelog before going live.
+META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
+PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+}

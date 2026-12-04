@@ -1,0 +1,131 @@
+"""Publishing pipeline.
+
+dispatch_due_targets (beat, every 30 s)
+    claims SCHEDULED targets whose publish_at has passed -> QUEUED, enqueues them.
+publish_target
+    claims QUEUED/PROCESSING -> PUBLISHING with a conditional UPDATE (no two
+    workers publish the same target), calls the adapter, records the outcome.
+
+Double-posting guard: a target stuck in PUBLISHING (worker died mid-call) is
+marked FAILED, never retried automatically, because the platform may already
+have published it. A human checks and re-schedules.
+"""
+
+import logging
+from datetime import timedelta
+
+from celery import shared_task
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import SocialAccount
+from apps.posts.models import PostTarget, PublishAttempt
+
+from .adapters import AuthError, PermanentError, RetryableError, get_adapter
+
+log = logging.getLogger(__name__)
+S = PostTarget.Status
+
+DISPATCH_BATCH = 200
+STUCK_AFTER = timedelta(minutes=20)
+
+
+@shared_task
+def dispatch_due_targets() -> int:
+    now = timezone.now()
+
+    stuck = PostTarget.objects.filter(status=S.PUBLISHING, updated_at__lt=now - STUCK_AFTER)
+    n_stuck = stuck.update(
+        status=S.FAILED,
+        last_error="Worker stopped mid-publish. Check the platform before re-scheduling.",
+        updated_at=now,
+    )
+    if n_stuck:
+        log.warning("Marked %s stuck targets as failed", n_stuck)
+
+    with transaction.atomic():
+        ids = list(
+            PostTarget.objects.select_for_update(skip_locked=True)
+            .filter(status=S.SCHEDULED, publish_at__lte=now)
+            .order_by("publish_at")
+            .values_list("id", flat=True)[:DISPATCH_BATCH]
+        )
+        PostTarget.objects.filter(id__in=ids).update(status=S.QUEUED, updated_at=now)
+        for target_id in ids:
+            transaction.on_commit(lambda tid=target_id: publish_target.delay(tid))
+    return len(ids)
+
+
+def _backoff(attempt: int) -> int:
+    return min(30 * 2 ** (attempt - 1), 30 * 60)  # 30 s, 1 m, 2 m ... max 30 m
+
+
+@shared_task(bind=True)
+def publish_target(self, target_id: int) -> str:
+    now = timezone.now()
+    claimed = PostTarget.objects.filter(
+        id=target_id, status__in=[S.QUEUED, S.PROCESSING]
+    ).update(status=S.PUBLISHING, updated_at=now)
+    if not claimed:
+        return "skipped"
+
+    target = PostTarget.objects.select_related("post", "account").get(id=target_id)
+    account = target.account
+    if account.status != SocialAccount.Status.ACTIVE:
+        return _finish_failed(target, f"Account is {account.status}; reconnect it.")
+
+    adapter = get_adapter(account)
+    try:
+        result = adapter.publish(target)
+    except AuthError as exc:
+        SocialAccount.objects.filter(id=account.id).update(
+            status=SocialAccount.Status.NEEDS_REAUTH
+        )
+        return _finish_failed(target, f"Auth error: {exc}")
+    except PermanentError as exc:
+        return _finish_failed(target, str(exc))
+    except RetryableError as exc:
+        target.attempts += 1
+        if target.attempts >= settings.PUBLISH_MAX_ATTEMPTS:
+            return _finish_failed(target, f"Gave up after {target.attempts} attempts: {exc}")
+        delay = _backoff(target.attempts)
+        _save(target, S.QUEUED, last_error=str(exc))
+        _log(target, "retry", f"in {delay}s: {exc}")
+        publish_target.apply_async((target.id,), countdown=delay)
+        return "retry"
+    except Exception as exc:  # bug in adapter: fail loudly, don't loop
+        log.exception("Adapter crashed on target %s", target.id)
+        return _finish_failed(target, f"Internal error: {exc!r}")
+
+    target.state = result.state
+    if result.status == "processing":
+        _save(target, S.PROCESSING)
+        _log(target, "processing", f"poll in {result.retry_in}s")
+        publish_target.apply_async((target.id,), countdown=result.retry_in)
+        return "processing"
+
+    target.external_post_id = result.external_post_id
+    target.external_url = result.external_url
+    target.published_at = timezone.now()
+    _save(target, S.PUBLISHED, last_error="")
+    _log(target, "published", result.external_post_id)
+    return "published"
+
+
+# ---------------------------------------------------------------- helpers
+def _save(target: PostTarget, status: str, **fields) -> None:
+    target.status = status
+    for k, v in fields.items():
+        setattr(target, k, v)
+    target.save()
+
+
+def _log(target: PostTarget, outcome: str, detail: str) -> None:
+    PublishAttempt.objects.create(target=target, outcome=outcome, detail=detail[:5000])
+
+
+def _finish_failed(target: PostTarget, error: str) -> str:
+    _save(target, S.FAILED, last_error=error)
+    _log(target, "failed", error)
+    return "failed"

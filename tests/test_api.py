@@ -1,0 +1,147 @@
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.utils import timezone
+
+from apps.accounts.models import SocialAccount
+from apps.posts.models import Post, PostTarget
+from apps.tenants.models import Tenant
+
+from .conftest import make_token
+
+pytestmark = pytest.mark.django_db
+S = PostTarget.Status
+LATER = lambda: (timezone.now() + timedelta(hours=2)).isoformat()  # noqa: E731
+
+
+def test_requires_token(client):
+    assert client.get("/api/v1/posts/").status_code in (401, 403)
+
+
+def test_rejects_bad_token(client):
+    bad = make_token(aud="someone-else")
+    r = client.get("/api/v1/posts/", HTTP_AUTHORIZATION=f"Bearer {bad}")
+    assert r.status_code == 401
+
+
+def test_first_request_creates_tenant(api):
+    assert api("new-tenant").get("/api/v1/posts/").status_code == 200
+    assert Tenant.objects.filter(external_id="new-tenant").exists()
+
+
+def test_tokens_encrypted_at_rest(ig_account):
+    with connection.cursor() as cur:
+        cur.execute("select access_token from accounts_socialaccount where id=%s", [ig_account.id])
+        raw = cur.fetchone()[0]
+    assert raw != "IG-TOKEN" and raw.startswith("gAAAAA")
+    assert SocialAccount.objects.get(id=ig_account.id).access_token == "IG-TOKEN"
+
+
+def test_account_list_hides_tokens(api, ig_account):
+    body = api().get("/api/v1/accounts/").json()["results"][0]
+    assert "access_token" not in body and body["platform"] == "instagram"
+
+
+def test_create_scheduled_post(api, ig_account, image):
+    r = api().post(
+        "/api/v1/posts/",
+        {"caption": "hi", "format": "feed", "account_ids": [ig_account.id],
+         "media_ids": [image.id], "scheduled_at": LATER()},
+        format="json",
+    )
+    assert r.status_code == 201, r.json()
+    t = PostTarget.objects.get()
+    assert t.status == S.SCHEDULED and t.publish_at is not None
+
+
+def test_draft_when_no_schedule(api, ig_account, image):
+    r = api().post(
+        "/api/v1/posts/",
+        {"caption": "hi", "account_ids": [ig_account.id], "media_ids": [image.id]},
+        format="json",
+    )
+    assert r.status_code == 201
+    assert PostTarget.objects.get().status == S.DRAFT
+
+
+def test_adapter_validation_blocks_scheduling(api, ig_account, li_account, image):
+    r = api().post(
+        "/api/v1/posts/",
+        {"caption": "x", "account_ids": [ig_account.id, li_account.id],
+         "media_ids": [image.id], "scheduled_at": LATER()},
+        format="json",
+    )
+    assert r.status_code == 400
+    assert str(li_account.id) in r.json()["targets"]
+    assert not Post.objects.exists()  # rolled back
+
+
+def test_reel_requires_video(api, ig_account, image):
+    r = api().post(
+        "/api/v1/posts/",
+        {"format": "reel", "account_ids": [ig_account.id], "media_ids": [image.id],
+         "scheduled_at": LATER()},
+        format="json",
+    )
+    assert r.status_code == 400
+
+
+def test_tenant_isolation(api, ig_account, image):
+    # Tenant t2 can't target t1's account or see t1's posts.
+    r = api("t2").post(
+        "/api/v1/posts/", {"account_ids": [ig_account.id]}, format="json"
+    )
+    assert r.status_code == 400
+    api().post("/api/v1/posts/", {"account_ids": [ig_account.id], "media_ids": [image.id]},
+               format="json")
+    assert api("t2").get("/api/v1/posts/").json()["count"] == 0
+    post_id = Post.objects.get().id
+    assert api("t2").get(f"/api/v1/posts/{post_id}/").status_code == 404
+
+
+def test_cancel(api, ig_account, image):
+    pid = api().post(
+        "/api/v1/posts/",
+        {"account_ids": [ig_account.id], "media_ids": [image.id], "scheduled_at": LATER()},
+        format="json",
+    ).json()["id"]
+    assert api().post(f"/api/v1/posts/{pid}/cancel/").status_code == 200
+    assert PostTarget.objects.get().status == S.CANCELLED
+
+
+def test_cannot_edit_published(api, ig_account, image):
+    pid = api().post(
+        "/api/v1/posts/", {"account_ids": [ig_account.id], "media_ids": [image.id]}, format="json"
+    ).json()["id"]
+    PostTarget.objects.update(status=S.PUBLISHED)
+    r = api().patch(f"/api/v1/posts/{pid}/", {"caption": "new"}, format="json")
+    assert r.status_code == 400
+
+
+def test_publish_now_validation_failure_rolls_back(api, li_account, image):
+    pid = api().post(
+        "/api/v1/posts/", {"account_ids": [li_account.id], "media_ids": [image.id]}, format="json"
+    ).json()["id"]
+    r = api().post(f"/api/v1/posts/{pid}/publish-now/")
+    assert r.status_code == 400
+    assert Post.objects.get(id=pid).scheduled_at is None
+
+
+def test_media_upload(api, tenant):
+    f = SimpleUploadedFile("a.jpg", b"\xff\xd8\xff fake", content_type="image/jpeg")
+    with mock.patch("apps.posts.storage.upload", return_value=("t1/x.jpg", "https://cdn/t1/x.jpg")):
+        r = api().post("/api/v1/media/", {"file": f}, format="multipart")
+    assert r.status_code == 201, r.json()
+    assert r.json()["kind"] == "image"
+
+
+def test_media_upload_rejects_type(api, tenant):
+    f = SimpleUploadedFile("a.gif", b"GIF89a", content_type="image/gif")
+    assert api().post("/api/v1/media/", {"file": f}, format="multipart").status_code == 400
+
+
+def test_openapi_schema_public(client):
+    assert client.get("/api/schema/").status_code == 200

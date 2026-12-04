@@ -1,0 +1,61 @@
+from dataclasses import dataclass, field
+from typing import Literal
+
+from apps.accounts.models import SocialAccount
+from apps.posts.models import Post, PostTarget
+
+
+class PublishError(Exception):
+    """Base class. Message is stored on the target and shown to the user."""
+
+
+class RetryableError(PublishError):
+    """Transient: network, 5xx, rate limit. The task retries with backoff."""
+
+
+class PermanentError(PublishError):
+    """Bad input or unsupported format. Retrying won't help."""
+
+
+class AuthError(PermanentError):
+    """Token revoked or expired. The account is flagged for reconnect."""
+
+
+@dataclass
+class PublishResult:
+    status: Literal["published", "processing"]
+    external_post_id: str = ""
+    external_url: str = ""
+    state: dict = field(default_factory=dict)  # saved to PostTarget.state
+    retry_in: int = 30  # seconds until next poll when status == "processing"
+
+
+class BaseAdapter:
+    """One adapter per platform.
+
+    publish() may be called several times for the same target: the first call
+    starts the upload, and later calls resume from target.state (for example
+    to poll a video container until the platform finishes processing it).
+    Adapters must be safe to call again after a "processing" result.
+    """
+
+    platform: str
+    supported_formats: set[str] = set()
+
+    def __init__(self, account: SocialAccount):
+        self.account = account
+
+    def validate(self, target: PostTarget) -> None:
+        post = target.post
+        if post.format not in self.supported_formats:
+            raise PermanentError(
+                f"{self.platform} does not support format '{post.format}' in this adapter."
+            )
+
+    def publish(self, target: PostTarget) -> PublishResult:
+        raise NotImplementedError
+
+    # helpers -------------------------------------------------------------
+    @staticmethod
+    def media_of(post: Post):
+        return list(post.media.order_by("postmedia__position"))

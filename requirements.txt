@@ -1,0 +1,13 @@
+boto3==1.44.18
+celery==5.7.0
+cryptography==51.0.1
+Django==6.1.4
+django-environ==0.14.0
+djangorestframework==3.18.3
+drf-spectacular==0.30.0
+gunicorn==27.0.1
+psycopg==3.3.9
+psycopg-binary==3.3.9
+PyJWT==2.15.1
+redis==8.2.0
+requests==2.34.2

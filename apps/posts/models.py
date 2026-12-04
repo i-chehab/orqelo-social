@@ -1,0 +1,107 @@
+from django.db import models
+
+from apps.accounts.models import SocialAccount
+from apps.tenants.models import Tenant, TenantScopedQuerySet
+
+
+class MediaAsset(models.Model):
+    class Kind(models.TextChoices):
+        IMAGE = "image"
+        VIDEO = "video"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="media")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    storage_key = models.CharField(max_length=500)
+    public_url = models.URLField(max_length=1000)
+    mime_type = models.CharField(max_length=100)
+    size_bytes = models.BigIntegerField(default=0)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    duration_seconds = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantScopedQuerySet.as_manager()
+
+
+class Post(models.Model):
+    """What the user wrote once. Each target account gets a PostTarget."""
+
+    class Format(models.TextChoices):
+        FEED = "feed"          # image/text/video post
+        CAROUSEL = "carousel"
+        REEL = "reel"          # IG reel / YouTube Short / TikTok video
+        STORY = "story"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="posts")
+    created_by = models.CharField(max_length=64)  # Orqelo user ID
+    format = models.CharField(max_length=20, choices=Format.choices, default=Format.FEED)
+    caption = models.TextField(blank=True)
+    media = models.ManyToManyField(MediaAsset, through="PostMedia", blank=True)
+    scheduled_at = models.DateTimeField(null=True, blank=True)  # null = draft
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantScopedQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PostMedia(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE)
+    asset = models.ForeignKey(MediaAsset, on_delete=models.PROTECT)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position"]
+        unique_together = [("post", "position")]
+
+
+class PostTarget(models.Model):
+    """One post going to one account. This is the unit that gets published."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft"
+        SCHEDULED = "scheduled"
+        QUEUED = "queued"          # picked up by dispatcher
+        PUBLISHING = "publishing"  # a worker is calling the platform right now
+        PROCESSING = "processing"  # platform is processing (e.g. IG video container)
+        PUBLISHED = "published"
+        FAILED = "failed"
+        CANCELLED = "cancelled"
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="targets")
+    account = models.ForeignKey(SocialAccount, on_delete=models.CASCADE, related_name="targets")
+    caption_override = models.TextField(blank=True)
+    options = models.JSONField(default=dict, blank=True)  # e.g. {"privacy": "public"}
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    publish_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    state = models.JSONField(default=dict, blank=True)  # adapter resume data (container IDs)
+    external_post_id = models.CharField(max_length=200, blank=True)
+    external_url = models.URLField(max_length=1000, blank=True)
+    last_error = models.TextField(blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["post", "account"], name="uniq_target_per_account")
+        ]
+        indexes = [models.Index(fields=["status", "publish_at"])]
+
+    @property
+    def caption(self):
+        return self.caption_override or self.post.caption
+
+
+class PublishAttempt(models.Model):
+    """Audit log of every call to a platform."""
+
+    target = models.ForeignKey(PostTarget, on_delete=models.CASCADE, related_name="log")
+    started_at = models.DateTimeField(auto_now_add=True)
+    outcome = models.CharField(max_length=20)  # published / processing / retry / failed
+    detail = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]

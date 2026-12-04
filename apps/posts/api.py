@@ -1,0 +1,231 @@
+from django.db import transaction
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, parsers, serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.accounts.models import SocialAccount
+from apps.publishing.adapters import PermanentError, get_adapter
+
+from . import storage
+from .models import MediaAsset, Post, PostMedia, PostTarget
+
+S = PostTarget.Status
+EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
+
+
+# ------------------------------------------------------------------ media
+class MediaAssetSerializer(serializers.ModelSerializer):
+    file = serializers.FileField(write_only=True)
+
+    class Meta:
+        model = MediaAsset
+        fields = [
+            "id", "kind", "public_url", "mime_type", "size_bytes",
+            "width", "height", "duration_seconds", "created_at", "file",
+        ]
+        read_only_fields = [
+            "id", "kind", "public_url", "mime_type", "size_bytes", "created_at",
+        ]
+
+    def validate_file(self, f):
+        kind = storage.ALLOWED_TYPES.get(f.content_type)
+        if not kind:
+            raise serializers.ValidationError(f"Unsupported type {f.content_type}.")
+        if f.size > storage.MAX_BYTES[kind]:
+            raise serializers.ValidationError(f"{kind} too large.")
+        return f
+
+    def create(self, data):
+        f = data.pop("file")
+        tenant = self.context["request"].user.tenant
+        key, url = storage.upload(tenant.external_id, f, f.content_type)
+        return MediaAsset.objects.create(
+            tenant=tenant,
+            kind=storage.ALLOWED_TYPES[f.content_type],
+            storage_key=key,
+            public_url=url,
+            mime_type=f.content_type,
+            size_bytes=f.size,
+            **data,
+        )
+
+
+class MediaAssetViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = MediaAssetSerializer
+    queryset = MediaAsset.objects.none()
+    parser_classes = [parsers.MultiPartParser]
+
+    def get_queryset(self):
+        return MediaAsset.objects.for_tenant(self.request.user.tenant).order_by("-created_at")
+
+
+# ------------------------------------------------------------------ posts
+class PostTargetSerializer(serializers.ModelSerializer):
+    platform = serializers.CharField(source="account.platform", read_only=True)
+    account_name = serializers.CharField(source="account.display_name", read_only=True)
+
+    class Meta:
+        model = PostTarget
+        fields = [
+            "id", "account", "platform", "account_name", "status", "publish_at",
+            "caption_override", "options", "attempts", "external_post_id",
+            "external_url", "last_error", "published_at",
+        ]
+        read_only_fields = fields
+
+
+class PostSerializer(serializers.ModelSerializer):
+    account_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, allow_empty=False
+    )
+    media_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False, default=list
+    )
+    target_options = serializers.DictField(
+        child=serializers.DictField(), write_only=True, required=False, default=dict,
+        help_text='Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}}',
+    )
+    media = MediaAssetSerializer(many=True, read_only=True)
+    targets = PostTargetSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Post
+        fields = [
+            "id", "format", "caption", "scheduled_at", "media", "targets",
+            "created_by", "created_at", "updated_at",
+            "account_ids", "media_ids", "target_options",
+        ]
+        read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+
+    def validate_scheduled_at(self, value):
+        if value and value < timezone.now() - timezone.timedelta(minutes=1):
+            raise serializers.ValidationError("scheduled_at is in the past.")
+        return value
+
+    def validate(self, attrs):
+        tenant = self.context["request"].user.tenant
+        if "account_ids" in attrs:
+            ids = attrs["account_ids"]
+            accounts = list(SocialAccount.objects.for_tenant(tenant).filter(id__in=ids))
+            if len(accounts) != len(set(ids)):
+                raise serializers.ValidationError({"account_ids": "Unknown account."})
+            attrs["_accounts"] = accounts
+        if "media_ids" in attrs:
+            ids = attrs["media_ids"]
+            found = {m.id: m for m in MediaAsset.objects.for_tenant(tenant).filter(id__in=ids)}
+            if len(found) != len(set(ids)):
+                raise serializers.ValidationError({"media_ids": "Unknown media."})
+            attrs["_media"] = [found[i] for i in ids]
+        return attrs
+
+    @transaction.atomic
+    def create(self, data):
+        accounts = data.pop("_accounts")
+        media = data.pop("_media", [])
+        options = data.pop("target_options", {})
+        data.pop("account_ids"), data.pop("media_ids", None)
+        user = self.context["request"].user
+        post = Post.objects.create(tenant=user.tenant, created_by=user.user_id, **data)
+        _set_media(post, media)
+        for acc in accounts:
+            PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}))
+        _apply_schedule(post)
+        return post
+
+    @transaction.atomic
+    def update(self, post, data):
+        if post.targets.exclude(status__in=EDITABLE).exists():
+            raise serializers.ValidationError("Post is publishing or published; it can't be edited.")
+        accounts = data.pop("_accounts", None)
+        media = data.pop("_media", None)
+        options = data.pop("target_options", None)
+        data.pop("account_ids", None), data.pop("media_ids", None)
+        for k, v in data.items():
+            setattr(post, k, v)
+        post.save()
+        if media is not None:
+            _set_media(post, media)
+        if accounts is not None:
+            keep = {a.id for a in accounts}
+            post.targets.exclude(account_id__in=keep).delete()
+            for acc in accounts:
+                PostTarget.objects.get_or_create(post=post, account=acc)
+        if options is not None:
+            for t in post.targets.all():
+                t.options = options.get(str(t.account_id), t.options)
+                t.save(update_fields=["options"])
+        _apply_schedule(post)
+        return post
+
+
+def _set_media(post: Post, media: list[MediaAsset]) -> None:
+    PostMedia.objects.filter(post=post).delete()
+    PostMedia.objects.bulk_create(
+        [PostMedia(post=post, asset=m, position=i) for i, m in enumerate(media)]
+    )
+
+
+def _apply_schedule(post: Post) -> None:
+    """Validate every target with its adapter, then set status from scheduled_at."""
+    errors = {}
+    for t in post.targets.select_related("account"):
+        if post.scheduled_at:
+            try:
+                get_adapter(t.account).validate(t)
+            except PermanentError as exc:
+                errors[str(t.account_id)] = str(exc)
+                continue
+        t.status = S.SCHEDULED if post.scheduled_at else S.DRAFT
+        t.publish_at = post.scheduled_at
+        t.attempts, t.state, t.last_error = 0, {}, ""
+        t.save()
+    if errors:
+        raise serializers.ValidationError({"targets": errors})
+
+
+class PostViewSet(viewsets.ModelViewSet):
+    serializer_class = PostSerializer
+    queryset = Post.objects.none()
+
+    def get_queryset(self):
+        return (
+            Post.objects.for_tenant(self.request.user.tenant)
+            .prefetch_related("media", "targets__account")
+        )
+
+    def perform_destroy(self, post):
+        if post.targets.exclude(status__in=EDITABLE).exists():
+            raise serializers.ValidationError("Can't delete a post that is publishing or published.")
+        post.delete()
+
+    @extend_schema(request=None, responses=PostSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        post = self.get_object()
+        post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(
+            status=S.CANCELLED, updated_at=timezone.now()
+        )
+        return Response(self.get_serializer(post).data)
+
+    @extend_schema(request=None, responses=PostSerializer)
+    @action(detail=True, methods=["post"], url_path="publish-now")
+    def publish_now(self, request, pk=None):
+        post = self.get_object()
+        if post.targets.exclude(status__in=EDITABLE).exists():
+            return Response({"detail": "Already publishing."}, status=status.HTTP_409_CONFLICT)
+        with transaction.atomic():
+            post.scheduled_at = timezone.now()
+            post.save(update_fields=["scheduled_at", "updated_at"])
+            try:
+                _apply_schedule(post)
+            except serializers.ValidationError as exc:
+                transaction.set_rollback(True)
+                return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(post).data)
