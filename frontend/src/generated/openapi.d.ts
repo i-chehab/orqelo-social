@@ -403,6 +403,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/snippets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Saved captions and hashtag groups for the composer. */
+        get: operations["v1_snippets_list"];
+        put?: never;
+        /** @description Saved captions and hashtag groups for the composer. */
+        post: operations["v1_snippets_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/snippets/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Saved captions and hashtag groups for the composer. */
+        get: operations["v1_snippets_retrieve"];
+        /** @description Saved captions and hashtag groups for the composer. */
+        put: operations["v1_snippets_update"];
+        post?: never;
+        /** @description Saved captions and hashtag groups for the composer. */
+        delete: operations["v1_snippets_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Saved captions and hashtag groups for the composer. */
+        patch: operations["v1_snippets_partial_update"];
+        trace?: never;
+    };
     "/api/v1/usage/": {
         parameters: {
             query?: never;
@@ -500,12 +538,6 @@ export interface components {
             return_url: string;
         };
         /**
-         * @description * `image` - Image
-         *     * `video` - Video
-         * @enum {string}
-         */
-        KindEnum: "image" | "video";
-        /**
          * @description * `auto` - auto
          *     * `en` - en
          *     * `ar` - ar
@@ -515,7 +547,7 @@ export interface components {
         LanguageEnum: "auto" | "en" | "ar" | "ar+en";
         MediaAsset: {
             readonly id: number;
-            readonly kind: components["schemas"]["KindEnum"];
+            readonly kind: components["schemas"]["MediaAssetKindEnum"];
             /** Format: uri */
             readonly public_url: string;
             readonly mime_type: string;
@@ -532,6 +564,12 @@ export interface components {
             /** Format: uri */
             file: string;
         };
+        /**
+         * @description * `image` - Image
+         *     * `video` - Video
+         * @enum {string}
+         */
+        MediaAssetKindEnum: "image" | "video";
         NextSlot: {
             /** Format: date-time */
             scheduled_at: string | null;
@@ -606,6 +644,17 @@ export interface components {
             target_captions?: {
                 [key: string]: string;
             };
+        };
+        PatchedSnippet: {
+            readonly id?: number;
+            kind?: components["schemas"]["SnippetKindEnum"];
+            name?: string;
+            text?: string;
+            readonly created_by?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
         };
         /**
          * @description * `instagram` - Instagram
@@ -723,6 +772,23 @@ export interface components {
             time: string;
             timezone?: string;
         };
+        Snippet: {
+            readonly id: number;
+            kind: components["schemas"]["SnippetKindEnum"];
+            name: string;
+            text: string;
+            readonly created_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `caption` - Caption
+         *     * `hashtags` - Hashtags
+         * @enum {string}
+         */
+        SnippetKindEnum: "caption" | "hashtags";
         SocialAccount: {
             readonly id: number;
             platform: components["schemas"]["PlatformEnum"];
@@ -1514,6 +1580,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Slot"][];
+                };
+            };
+        };
+    };
+    v1_snippets_list: {
+        parameters: {
+            query?: {
+                /** @description caption or hashtags */
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snippet"][];
+                };
+            };
+        };
+    };
+    v1_snippets_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Snippet"];
+                "application/x-www-form-urlencoded": components["schemas"]["Snippet"];
+                "multipart/form-data": components["schemas"]["Snippet"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snippet"];
+                };
+            };
+        };
+    };
+    v1_snippets_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this snippet. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snippet"];
+                };
+            };
+        };
+    };
+    v1_snippets_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this snippet. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Snippet"];
+                "application/x-www-form-urlencoded": components["schemas"]["Snippet"];
+                "multipart/form-data": components["schemas"]["Snippet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snippet"];
+                };
+            };
+        };
+    };
+    v1_snippets_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this snippet. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_snippets_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this snippet. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSnippet"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSnippet"];
+                "multipart/form-data": components["schemas"]["PatchedSnippet"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snippet"];
                 };
             };
         };

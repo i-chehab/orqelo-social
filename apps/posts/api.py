@@ -16,7 +16,7 @@ from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import activity, bulk, storage
-from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget
+from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
@@ -424,3 +424,55 @@ class BulkImportView(APIView):
         valid = sum(r["ok"] for r in results)
         return Response({"committed": commit, "valid": valid,
                          "invalid": len(results) - valid, "rows": results})
+
+
+MAX_SNIPPETS = 200
+
+
+class SnippetSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Snippet
+        fields = ["id", "kind", "name", "text", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+
+    def validate_name(self, v):
+        v = v.strip()
+        if not v:
+            raise serializers.ValidationError("Give it a name.")
+        return v
+
+    def validate_text(self, v):
+        if not v.strip():
+            raise serializers.ValidationError("The text is empty.")
+        return v
+
+    def validate(self, attrs):
+        kind = attrs.get("kind", getattr(self.instance, "kind", None))
+        text = attrs.get("text", getattr(self.instance, "text", ""))
+        if kind == Snippet.Kind.HASHTAGS:
+            words = text.split()
+            if any(not w.startswith("#") or len(w) < 2 for w in words):
+                raise serializers.ValidationError({"text": "Hashtags only, each starting with #, separated by spaces."})
+        return attrs
+
+
+@extend_schema_view(list=extend_schema(parameters=[
+    OpenApiParameter("kind", str, description="caption or hashtags"),
+]))
+class SnippetViewSet(viewsets.ModelViewSet):
+    """Saved captions and hashtag groups for the composer."""
+
+    serializer_class = SnippetSerializer
+    queryset = Snippet.objects.none()
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = Snippet.objects.for_tenant(self.request.user.tenant)
+        kind = self.request.query_params.get("kind")
+        return qs.filter(kind=kind) if kind else qs
+
+    def perform_create(self, serializer):
+        tenant = self.request.user.tenant
+        if Snippet.objects.for_tenant(tenant).count() >= MAX_SNIPPETS:
+            raise serializers.ValidationError({"detail": f"You can keep up to {MAX_SNIPPETS} saved texts."})
+        serializer.save(tenant=tenant, created_by=self.request.user.user_id)

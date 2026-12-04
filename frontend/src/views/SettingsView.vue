@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { api } from "../api";
+import { api, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
@@ -17,6 +17,62 @@ const saving = ref(false);
 const dirty = ref(false);
 
 const total = computed(() => WEEKDAYS.reduce((n, d) => n + grid.value[d].length, 0));
+
+// ----------------------------------------------------------- saved text
+const snips = ref<Snippet[] | null>(null);
+const editing = ref<number | null>(null);
+const draft = ref({ name: "", text: "" });
+const fresh = ref<{ kind: Snippet["kind"]; name: string; text: string }>({ kind: "hashtags", name: "", text: "" });
+const snipError = ref("");
+
+onMounted(async () => {
+  try {
+    snips.value = await api.snippets.list();
+  } catch (e) {
+    snips.value = [];
+    toast((e as Error).message, "bad");
+  }
+});
+
+function errorText(e: unknown): string {
+  return e instanceof ApiError ? ApiError.summarize(e.status, e.fields) : (e as Error).message;
+}
+
+async function addSnip() {
+  snipError.value = "";
+  try {
+    const s = await api.snippets.create({ ...fresh.value, name: fresh.value.name.trim() });
+    snips.value = [...(snips.value ?? []), s].sort((a, b) => a.name.localeCompare(b.name));
+    fresh.value = { kind: fresh.value.kind, name: "", text: "" };
+  } catch (e) {
+    snipError.value = errorText(e);
+  }
+}
+
+function startEdit(s: Snippet) {
+  editing.value = s.id;
+  draft.value = { name: s.name, text: s.text };
+}
+
+async function saveEdit(s: Snippet) {
+  try {
+    const updated = await api.snippets.update(s.id, draft.value);
+    snips.value = snips.value!.map((x) => (x.id === s.id ? updated : x));
+    editing.value = null;
+  } catch (e) {
+    toast(errorText(e), "bad", 7000);
+  }
+}
+
+async function removeSnip(s: Snippet) {
+  if (!window.confirm(t("Delete \"{name}\"?", { name: s.name }))) return;
+  try {
+    await api.snippets.remove(s.id);
+    snips.value = snips.value!.filter((x) => x.id !== s.id);
+  } catch (e) {
+    toast(errorText(e), "bad");
+  }
+}
 
 onMounted(async () => {
   try {
@@ -116,6 +172,54 @@ async function save() {
         <label class="check"><input type="radio" :checked="locale === 'ar'" @change="setLocale('ar')" /> العربية</label>
       </div>
     </section>
+
+    <section id="saved" class="card block stack">
+      <div>
+        <h2>{{ $t("Saved text") }}</h2>
+        <p class="muted small">{{ $t("Captions and hashtag groups you can drop into any post from the composer.") }}</p>
+      </div>
+      <p v-if="snips === null" class="muted">{{ $t("Loading…") }}</p>
+      <template v-else>
+        <div v-for="group in (['hashtags', 'caption'] as const)" :key="group" class="snip-group">
+          <h3>{{ group === "caption" ? $t("Captions") : $t("Hashtag groups") }}</h3>
+          <p v-if="!snips.some((s) => s.kind === group)" class="muted small">{{ $t("None yet.") }}</p>
+          <ul class="snips">
+            <li v-for="s in snips.filter((x) => x.kind === group)" :key="s.id">
+              <template v-if="editing === s.id">
+                <input v-model="draft.name" class="input" maxlength="80" :aria-label="$t('Name')" />
+                <textarea v-model="draft.text" class="input" dir="auto" rows="3" :aria-label="$t('Text')" />
+                <div class="row">
+                  <button class="btn primary sm" @click="saveEdit(s)">{{ $t("Save") }}</button>
+                  <button class="btn ghost sm" @click="editing = null">{{ $t("Cancel") }}</button>
+                </div>
+              </template>
+              <template v-else>
+                <div class="row">
+                  <b>{{ s.name }}</b><span class="spacer" />
+                  <button class="btn ghost sm" @click="startEdit(s)">{{ $t("Edit") }}</button>
+                  <button class="btn ghost sm danger" @click="removeSnip(s)">{{ $t("Delete") }}</button>
+                </div>
+                <p class="snip-text" dir="auto">{{ s.text }}</p>
+              </template>
+            </li>
+          </ul>
+        </div>
+        <form class="stack add-snip" @submit.prevent="addSnip">
+          <h3>{{ $t("Add") }}</h3>
+          <div class="row">
+            <select v-model="fresh.kind" class="input narrow" :aria-label="$t('Type')">
+              <option value="hashtags">{{ $t("Hashtag group") }}</option>
+              <option value="caption">{{ $t("Caption") }}</option>
+            </select>
+            <input v-model="fresh.name" class="input" maxlength="80" :placeholder="$t('Name')" />
+          </div>
+          <textarea v-model="fresh.text" class="input" dir="auto" rows="3"
+                    :placeholder="fresh.kind === 'hashtags' ? '#coffee #beirut #specialtycoffee' : $t('Text')" />
+          <p v-if="snipError" class="error-text">{{ snipError }}</p>
+          <div><button class="btn" :disabled="!fresh.name.trim() || !fresh.text.trim()">{{ $t("Add") }}</button></div>
+        </form>
+      </template>
+    </section>
   </main>
 </template>
 
@@ -136,4 +240,9 @@ async function save() {
 @media (max-width: 700px) {
   .day { grid-template-columns: 1fr; gap: 6px; }
 }
+.snip-group h3, .add-snip h3 { font-size: 14px; margin: 4px 0; }
+.snips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.snips li { border-top: 1px solid var(--line); padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.snip-text { white-space: pre-wrap; font-size: 13px; color: var(--ink-2); margin: 0; }
+.narrow { max-width: 180px; }
 </style>

@@ -126,6 +126,16 @@ export interface PostActivity {
   };
 }
 
+export interface Snippet {
+  id: number;
+  kind: "caption" | "hashtags";
+  name: string;
+  text: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface TikTokCreatorInfo {
   creator_nickname: string;
   creator_username: string;
@@ -324,6 +334,12 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
+  snippets: {
+    list: () => request<Snippet[]>("GET", "/api/v1/snippets/"),
+    create: (s: Pick<Snippet, "kind" | "name" | "text">) => request<Snippet>("POST", "/api/v1/snippets/", s),
+    update: (id: number, s: Partial<Pick<Snippet, "name" | "text">>) => request<Snippet>("PATCH", `/api/v1/snippets/${id}/`, s),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/snippets/${id}/`),
+  },
   bulkImport: (file: File, timezone: string, commit: boolean) => {
     const form = new FormData();
     form.append("file", file);

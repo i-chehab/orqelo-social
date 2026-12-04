@@ -11,7 +11,7 @@ from apps.accounts.oauth.views import ConnectStart, oauth_callback
 from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
-from apps.posts.api import BulkImportView, MediaAssetViewSet, PostViewSet
+from apps.posts.api import BulkImportView, MediaAssetViewSet, PostViewSet, SnippetViewSet
 from apps.tenants.config_api import ConfigView
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant
 from config.metrics import metrics_view
@@ -30,6 +30,7 @@ router = DefaultRouter()
 router.register("accounts", SocialAccountViewSet, basename="account")
 router.register("media", MediaAssetViewSet, basename="media")
 router.register("posts", PostViewSet, basename="post")
+router.register("snippets", SnippetViewSet, basename="snippet")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

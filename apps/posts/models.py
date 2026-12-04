@@ -134,3 +134,24 @@ class PublishAttempt(models.Model):
 
     class Meta:
         ordering = ["-started_at"]
+
+
+class Snippet(models.Model):
+    """Reusable text: a saved caption or a group of hashtags."""
+
+    class Kind(models.TextChoices):
+        CAPTION = "caption"
+        HASHTAGS = "hashtags"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="snippets")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    name = models.CharField(max_length=80)
+    text = models.TextField(max_length=5000)
+    created_by = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantScopedQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["kind", "name"]

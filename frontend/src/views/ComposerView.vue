@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount, type TikTokCreatorInfo } from "../api";
+import { api, ApiError, type Snippet, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount, type TikTokCreatorInfo } from "../api";
 import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } from "../lib/tiktok";
 import { hasBusinessTimeZone, serverConfig } from "../lib/config";
 import { timeZone } from "../lib/tz";
+import { insertSnippet } from "../lib/snippets";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
@@ -88,6 +89,53 @@ const videoSeconds = computed(() => {
 const creatorDisabled = (key: "comment_disabled" | "duet_disabled" | "stitch_disabled") =>
   tiktokInfos.value.some((i) => i[key]);
 const tiktokLabel = computed(() => commercialLabel(options.tiktok));
+
+// ---------------------------------------------------------- saved text
+const captionEl = ref<HTMLTextAreaElement | null>(null);
+const savedOpen = ref(false);
+const snippets = ref<Snippet[] | null>(null);
+
+async function toggleSaved() {
+  savedOpen.value = !savedOpen.value;
+  if (savedOpen.value && snippets.value === null) {
+    try {
+      snippets.value = await api.snippets.list();
+    } catch (e) {
+      snippets.value = [];
+      toast((e as Error).message, "bad");
+    }
+  }
+}
+
+function useSnippet(s: Snippet) {
+  const el = captionEl.value;
+  const r = insertSnippet(caption.value, s.kind, s.text, el ? el.selectionStart : null);
+  caption.value = r.caption;
+  savedOpen.value = false;
+  requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(r.cursor, r.cursor); });
+}
+
+// Close the menu on Escape or a click elsewhere.
+function closeSaved(e: Event) {
+  if (!savedOpen.value) return;
+  if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as Element).closest?.(".saved-wrap"))
+    savedOpen.value = false;
+}
+onMounted(() => { document.addEventListener("click", closeSaved); document.addEventListener("keydown", closeSaved); });
+onBeforeUnmount(() => { document.removeEventListener("click", closeSaved); document.removeEventListener("keydown", closeSaved); });
+
+async function saveCaption() {
+  const name = window.prompt(t("Name for this caption"), caption.value.split("\n")[0].slice(0, 60));
+  if (!name?.trim()) return;
+  try {
+    const s = await api.snippets.create({ kind: "caption", name: name.trim(), text: caption.value });
+    snippets.value = [...(snippets.value ?? []), s];
+    savedOpen.value = false;
+    toast(t("Caption saved."), "good");
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
+}
 
 // Where the "Made with AI" label actually lands, for the chosen accounts.
 const aiLabelHint = computed(() => {
@@ -418,7 +466,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
 
           <label class="field">
             <span>{{ $t("Caption") }}</span>
-            <textarea v-model="caption" dir="auto" class="input" :disabled="locked" :placeholder="$t('What do you want to say?')" />
+            <textarea ref="captionEl" v-model="caption" dir="auto" class="input" :disabled="locked" :placeholder="$t('What do you want to say?')" />
             <span class="hint row">
               <span v-if="format === 'story'">{{ $t("Stories don't show a caption on Instagram.") }}</span>
               <span class="spacer" />
@@ -441,6 +489,28 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               <option value="en">{{ $t("English") }}</option>
               <option value="ar+en">{{ $t("Arabic + English") }}</option>
             </select>
+            <div class="saved-wrap">
+              <button type="button" class="btn sm" :disabled="locked" :aria-expanded="savedOpen" @click="toggleSaved">
+                {{ $t("Saved text") }} ▾
+              </button>
+              <div v-if="savedOpen" class="saved card" role="menu">
+                <p v-if="snippets === null" class="muted small">{{ $t("Loading…") }}</p>
+                <template v-else>
+                  <p v-if="!snippets.length" class="muted small">{{ $t("Nothing saved yet. Save a caption here, or add hashtag groups in Settings.") }}</p>
+                  <template v-for="group in (['caption', 'hashtags'] as const)" :key="group">
+                    <h4 v-if="snippets.some((s) => s.kind === group)">{{ group === "caption" ? $t("Captions") : $t("Hashtag groups") }}</h4>
+                    <button v-for="s in snippets.filter((x) => x.kind === group)" :key="s.id" type="button" role="menuitem"
+                            class="snip" @click="useSnippet(s)">
+                      <b>{{ s.name }}</b><span dir="auto">{{ s.text.slice(0, 80) }}</span>
+                    </button>
+                  </template>
+                </template>
+                <div class="row foot">
+                  <button type="button" class="btn ghost sm" :disabled="!caption.trim()" @click="saveCaption">{{ $t("Save this caption…") }}</button>
+                  <RouterLink to="/settings#saved" class="small">{{ $t("Manage") }}</RouterLink>
+                </div>
+              </div>
+            </div>
             <span class="spacer" />
             <button v-if="chosen.length > 1 || showPerAccount" type="button" class="btn ghost sm" @click="showPerAccount = !showPerAccount">
               {{ showPerAccount ? $t("Hide per-account captions") : $t("Edit per-account captions") }}
@@ -743,4 +813,11 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .consent { font-size: 12px; color: var(--muted); }
 .ai-label { margin-top: 4px; }
 .ai-label .hint { display: block; }
+.saved-wrap { position: relative; }
+.saved { position: absolute; z-index: 20; inset-inline-start: 0; top: calc(100% + 4px); width: min(360px, 80vw); max-height: 360px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow-lg); }
+.saved h4 { font-size: 12px; color: var(--muted); margin: 6px 0 2px; font-weight: 600; }
+.saved .snip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; background: none; border: 0; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--ink); }
+.saved .snip:hover, .saved .snip:focus-visible { background: var(--primary-soft); }
+.saved .snip span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.saved .foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
 </style>

@@ -159,3 +159,17 @@ describe("platform media specs", () => {
     expect(mediaSpecProblem("instagram", "reel", [vid()])).toBeNull();
   });
 });
+
+import { insertSnippet } from "../lib/snippets";
+
+describe("saved text", () => {
+  it("puts a caption at the cursor with a space if needed", () => {
+    expect(insertSnippet("Hello world", "caption", "brave new", 5)).toEqual({ caption: "Hello brave new world", cursor: 15 });
+    expect(insertSnippet("", "caption", "Hi", null)).toEqual({ caption: "Hi", cursor: 2 });
+  });
+  it("adds hashtags on a new line, skipping ones already there", () => {
+    expect(insertSnippet("Open late #Coffee", "hashtags", "#coffee #beirut", 3).caption).toBe("Open late #Coffee\n#beirut");
+    expect(insertSnippet("x #a", "hashtags", "#A", null).caption).toBe("x #a");
+    expect(insertSnippet("", "hashtags", "#a #b", null).caption).toBe("#a #b");
+  });
+});

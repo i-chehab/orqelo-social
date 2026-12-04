@@ -386,6 +386,21 @@ const ar: Record<string, string> = {
   "Facebook video stories: up to 60 seconds": "قصص الفيديو على Facebook: حتى 60 ثانية",
   "Business time ({tz})": "وقت النشاط التجاري ({tz})",
   "Use the business time zone ({tz})": "استخدم المنطقة الزمنية للنشاط ({tz})",
+  "Name for this caption": "اسم لهذا النص",
+  "Caption saved.": "تم حفظ النص.",
+  "Saved text": "نصوص محفوظة",
+  "Nothing saved yet. Save a caption here, or add hashtag groups in Settings.": "لا شيء محفوظ بعد. احفظ نصاً من هنا، أو أضف مجموعات وسوم من الإعدادات.",
+  "Captions": "نصوص",
+  "Hashtag groups": "مجموعات الوسوم",
+  "Save this caption…": "احفظ هذا النص…",
+  "Manage": "إدارة",
+  "Delete \"{name}\"?": "حذف \"{name}\"؟",
+  "Captions and hashtag groups you can drop into any post from the composer.": "نصوص ومجموعات وسوم يمكنك إضافتها إلى أي منشور من شاشة الإنشاء.",
+  "None yet.": "لا يوجد بعد.",
+  "Name": "الاسم",
+  "Text": "النص",
+  "Type": "النوع",
+  "Hashtag group": "مجموعة وسوم",
 };
 
 export default ar;

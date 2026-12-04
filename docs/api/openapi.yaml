@@ -914,6 +914,159 @@ paths:
                 items:
                   $ref: '#/components/schemas/Slot'
           description: ''
+  /api/v1/snippets/:
+    get:
+      operationId: v1_snippets_list
+      description: Saved captions and hashtag groups for the composer.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+        description: caption or hashtags
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Snippet'
+          description: ''
+    post:
+      operationId: v1_snippets_create
+      description: Saved captions and hashtag groups for the composer.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+          description: ''
+  /api/v1/snippets/{id}/:
+    get:
+      operationId: v1_snippets_retrieve
+      description: Saved captions and hashtag groups for the composer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this snippet.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+          description: ''
+    put:
+      operationId: v1_snippets_update
+      description: Saved captions and hashtag groups for the composer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this snippet.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Snippet'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+          description: ''
+    patch:
+      operationId: v1_snippets_partial_update
+      description: Saved captions and hashtag groups for the composer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this snippet.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSnippet'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSnippet'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSnippet'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+          description: ''
+    delete:
+      operationId: v1_snippets_destroy
+      description: Saved captions and hashtag groups for the composer.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this snippet.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/usage/:
     get:
       operationId: v1_usage_retrieve
@@ -1073,14 +1226,6 @@ components:
           format: uri
       required:
       - return_url
-    KindEnum:
-      enum:
-      - image
-      - video
-      type: string
-      description: |-
-        * `image` - Image
-        * `video` - Video
     LanguageEnum:
       enum:
       - auto
@@ -1101,7 +1246,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/MediaAssetKindEnum'
           readOnly: true
         public_url:
           type: string
@@ -1152,6 +1297,14 @@ components:
       - public_url
       - size_bytes
       - used_in
+    MediaAssetKindEnum:
+      enum:
+      - image
+      - video
+      type: string
+      description: |-
+        * `image` - Image
+        * `video` - Video
     NextSlot:
       type: object
       properties:
@@ -1290,6 +1443,31 @@ components:
           writeOnly: true
           description: Per-account caption overrides keyed by account id; "" = use
             the main caption
+    PatchedSnippet:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/SnippetKindEnum'
+        name:
+          type: string
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 5000
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PlatformEnum:
       enum:
       - instagram
@@ -1571,6 +1749,47 @@ components:
       required:
       - time
       - weekday
+    Snippet:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/SnippetKindEnum'
+        name:
+          type: string
+          maxLength: 80
+        text:
+          type: string
+          maxLength: 5000
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - kind
+      - name
+      - text
+      - updated_at
+    SnippetKindEnum:
+      enum:
+      - caption
+      - hashtags
+      type: string
+      description: |-
+        * `caption` - Caption
+        * `hashtags` - Hashtags
     SocialAccount:
       type: object
       properties:
