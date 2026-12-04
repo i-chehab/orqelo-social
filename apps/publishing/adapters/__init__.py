@@ -8,12 +8,13 @@ from .base import (
     PublishResult,
     RetryableError,
 )
+from .facebook import FacebookPageAdapter
 from .instagram import InstagramAdapter
-from .stubs import FacebookAdapter, LinkedInAdapter, TikTokAdapter, YouTubeAdapter
+from .stubs import LinkedInAdapter, TikTokAdapter, YouTubeAdapter
 
 REGISTRY: dict[str, type[BaseAdapter]] = {
     Platform.INSTAGRAM: InstagramAdapter,
-    Platform.FACEBOOK: FacebookAdapter,
+    Platform.FACEBOOK: FacebookPageAdapter,
     Platform.LINKEDIN: LinkedInAdapter,
     Platform.YOUTUBE: YouTubeAdapter,
     Platform.TIKTOK: TikTokAdapter,

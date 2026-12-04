@@ -119,7 +119,26 @@ S3 = {
 
 # --- Platforms ---------------------------------------------------------
 # Check the current Graph API version in Meta's changelog before going live.
-META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
+META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v26.0")
+META_APP_ID = env("META_APP_ID", default="")
+META_APP_SECRET = env("META_APP_SECRET", default="")
+# Public URL of /oauth/meta/callback; must match the app's Valid OAuth Redirect URIs.
+META_OAUTH_REDIRECT_URI = env("META_OAUTH_REDIRECT_URI", default="http://localhost:8000/oauth/meta/callback")
+# Facebook Login for Business: if set, the dialog uses this configuration ID
+# instead of the scope list below.
+META_LOGIN_CONFIG_ID = env("META_LOGIN_CONFIG_ID", default="")
+META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
+    "pages_show_list",
+    "pages_read_engagement",
+    "pages_manage_posts",
+    "pages_manage_engagement",
+    "pages_read_user_engagement",
+    "business_management",
+    "instagram_basic",
+    "instagram_content_publish",
+])
+# Hosts allowed in return_url (where the user lands after connecting).
+ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhost"])
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
 
 LOGGING = {

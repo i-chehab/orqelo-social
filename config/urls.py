@@ -5,6 +5,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.api import SocialAccountViewSet
+from apps.accounts.connect_views import MetaConnectStart, meta_callback
 from apps.posts.api import MediaAssetViewSet, PostViewSet
 
 router = DefaultRouter()
@@ -15,7 +16,9 @@ router.register("posts", PostViewSet, basename="post")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("healthz", lambda r: JsonResponse({"ok": True})),
+    path("api/v1/connect/meta/", MetaConnectStart.as_view(), name="connect-meta"),
     path("api/v1/", include(router.urls)),
+    path("oauth/meta/callback", meta_callback, name="meta-callback"),
     path("api/schema/", SpectacularAPIView.as_view(permission_classes=[]), name="schema"),
     path(
         "api/docs/",

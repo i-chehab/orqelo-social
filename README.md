@@ -3,9 +3,10 @@
 Multi-platform post scheduler, built as a separate service for Orqelo.
 Orqelo calls it over a REST API with a JWT, and shows it as a "Social" tab.
 
-**Status:** scaffold. Instagram publishing is implemented and covered by tests
-against mocked Graph API responses. Facebook, LinkedIn, YouTube and TikTok are
-stubs that reject scheduling with a clear error.
+**Status:** Instagram and Facebook Page publishing and the Meta connect flow
+are implemented and covered by tests against mocked Graph API responses (not
+yet run against the live API). LinkedIn, YouTube and TikTok are stubs that
+reject scheduling with a clear error.
 
 ## Stack
 Django 6.1 + DRF, Celery 5 + Redis, PostgreSQL, S3-compatible storage (MinIO locally).
@@ -59,27 +60,52 @@ Post (caption, media, format, scheduled_at)
 `publish(target) -> PublishResult`. `publish` must be safe to call again: it
 resumes from `target.state` (e.g. a container ID being processed).
 
-Instagram: feed image, carousel (2–10), reel, story. Media must be at a public
-URL, since Meta downloads it. Stories need a business account.
+Instagram: feed image, carousel (2–10), reel, story. Stories need a business account.
+
+Facebook Page: text/link post, single photo, multi-photo (images only),
+photo story, video story (≤60 s), reel (3–90 s). A plain feed video is not
+supported yet (Meta's video-post endpoint needs the Resumable Upload API);
+use the reel format. Meta caps API-published reels at 30 per Page per 24 h.
+
+Meta downloads all media itself: `MEDIA_PUBLIC_BASE_URL` must be public, and
+for videos the host's robots.txt must allow `facebookexternalhit/1.1`.
+
+## Connecting Meta accounts (Facebook Pages + Instagram)
+1. Orqelo calls `POST /api/v1/connect/meta/` with `{"return_url": "https://app.orqelo.com/social"}`
+   and redirects the browser to the returned `authorize_url`.
+2. Meta redirects to `/oauth/meta/callback`. We exchange the code, upgrade to a
+   long-lived user token, and store every Page the user manages plus the
+   Instagram business account linked to each Page (Page tokens from a
+   long-lived user token have no expiry date).
+3. The browser lands on `return_url?meta=connected&count=N`, or
+   `?meta=error&reason=user_denied|no_pages|token_exchange_failed|...`.
+
+`return_url` must be on a host in `ORQELO_RETURN_URL_HOSTS` (https only, except
+localhost). The `state` is signed and expires after 15 minutes.
+
+Meta app setup: create a Business app, add Facebook Login (or Facebook Login for
+Business and set `META_LOGIN_CONFIG_ID`), add `META_OAUTH_REDIRECT_URI` to Valid
+OAuth Redirect URIs, and request the permissions in `META_OAUTH_SCOPES`
+through App Review before going live.
 
 ## API (v1)
 | Method | Path | |
 |---|---|---|
-| GET/POST/DELETE | `/api/v1/accounts/` | POST is a temporary manual token register |
+| POST | `/api/v1/connect/meta/` | returns the Facebook dialog URL |
+| GET | `/oauth/meta/callback` | public; Meta redirects here |
+| GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
 | GET/POST | `/api/v1/media/` | multipart upload (jpeg, png, mp4, mov) |
 | CRUD | `/api/v1/posts/` | `account_ids`, `media_ids`, `format`, `caption`, `scheduled_at` |
 | POST | `/api/v1/posts/{id}/cancel/` | |
 | POST | `/api/v1/posts/{id}/publish-now/` | |
 
 ## Next steps
-1. Meta OAuth connect/callback (Facebook Login for Business): store page +
-   IG business account, long-lived token, refresh job.
-2. Facebook Page adapter (same Meta app and App Review as Instagram).
-3. LinkedIn adapter (personal first; company pages need w_organization_social).
-4. YouTube Shorts adapter. Check whether unverified projects still get forced private.
-5. TikTok: inbox/draft upload until the Content Posting API audit passes.
-6. Token refresh task, media cleanup task, per-tenant rate limits, Sentry.
+1. Test the Meta flow end to end with a real app in development mode.
+2. LinkedIn adapter + OAuth (personal first; company pages need w_organization_social).
+3. YouTube Shorts adapter. Check whether unverified projects still get forced private.
+4. TikTok: inbox/draft upload until the Content Posting API audit passes.
+5. Facebook feed video via the Resumable Upload API.
+6. Per-Page reel quota, media cleanup task, token health check, Sentry.
 
-Check each platform's current docs and the Graph API version
-(`META_GRAPH_VERSION`) before going live; the defaults here are not verified
-against the latest release.
+`META_GRAPH_VERSION` defaults to v26.0, the version used in Meta's docs when
+this was written. Check Meta's changelog before going live.

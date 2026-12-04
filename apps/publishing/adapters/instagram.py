@@ -10,24 +10,13 @@ reachable from the internet. Stories require a business account.
 
 import logging
 
-import requests
-from django.conf import settings
-
 from apps.posts.models import MediaAsset, Post
 
-from .base import (
-    AuthError,
-    BaseAdapter,
-    PermanentError,
-    PublishResult,
-    RetryableError,
-)
+from .base import BaseAdapter, PermanentError, PublishResult, RetryableError
+from .meta import MetaGraph, graph_url
 
 log = logging.getLogger(__name__)
 
-TIMEOUT = 30
-RATE_LIMIT_CODES = {4, 9, 17, 32, 613}
-TOKEN_ERROR_CODE = 190
 MAX_POLLS = 40  # ~20 min at 30 s
 
 
@@ -36,47 +25,21 @@ class InstagramAdapter(BaseAdapter):
     supported_formats = {Post.Format.FEED, Post.Format.CAROUSEL, Post.Format.REEL, Post.Format.STORY}
 
     @property
-    def base_url(self) -> str:
+    def host(self) -> str:
         # Facebook Login for Business -> graph.facebook.com
         # Business Login for Instagram -> graph.instagram.com
-        host = (
-            "graph.instagram.com"
-            if self.account.extra.get("login_type") == "instagram"
-            else "graph.facebook.com"
-        )
-        return f"https://{host}/{settings.META_GRAPH_VERSION}"
+        if self.account.extra.get("login_type") == "instagram":
+            return "graph.instagram.com"
+        return "graph.facebook.com"
 
-    # ------------------------------------------------------------------ API
+    @property
+    def base_url(self) -> str:
+        return graph_url(self.host)
+
     def _call(self, method: str, path: str, **params) -> dict:
-        params["access_token"] = self.account.access_token
-        url = f"{self.base_url}/{path}"
-        try:
-            if method == "GET":
-                resp = requests.get(url, params=params, timeout=TIMEOUT)
-            else:
-                resp = requests.post(url, data=params, timeout=TIMEOUT)
-        except requests.RequestException as exc:
-            raise RetryableError(f"Network error: {exc}") from exc
-
-        try:
-            body = resp.json()
-        except ValueError:
-            body = {}
-
-        if resp.status_code >= 500:
-            raise RetryableError(f"Instagram {resp.status_code}: {resp.text[:300]}")
-        if "error" in body:
-            err = body["error"]
-            code = err.get("code")
-            msg = f"[{code}/{err.get('error_subcode')}] {err.get('message')}"
-            if code == TOKEN_ERROR_CODE:
-                raise AuthError(msg)
-            if code in RATE_LIMIT_CODES or err.get("is_transient"):
-                raise RetryableError(msg)
-            raise PermanentError(msg)
-        if resp.status_code >= 400:
-            raise PermanentError(f"Instagram {resp.status_code}: {resp.text[:300]}")
-        return body
+        return MetaGraph(self.account.access_token, self.host, "Instagram").call(
+            method, path, **params
+        )
 
     # ----------------------------------------------------------- validation
     def validate(self, target):

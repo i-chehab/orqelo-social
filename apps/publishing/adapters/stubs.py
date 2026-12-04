@@ -1,7 +1,6 @@
 """Placeholders. Each gets a real adapter in its own milestone.
 
 Known constraints to design for (check current docs when implementing):
-- Facebook Pages: Graph API, same Meta app and review as Instagram.
 - LinkedIn: w_member_social for personal profiles; company pages need
   w_organization_social and an admin role. No stories.
 - YouTube: videos.insert (Shorts = short vertical video). Confirm whether
@@ -21,10 +20,6 @@ class _NotYet(BaseAdapter):
 
     def publish(self, target):
         self.validate(target)
-
-
-class FacebookAdapter(_NotYet):
-    platform = "facebook"
 
 
 class LinkedInAdapter(_NotYet):
