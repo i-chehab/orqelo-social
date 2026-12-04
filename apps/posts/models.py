@@ -67,6 +67,7 @@ class PostTarget(models.Model):
         PUBLISHING = "publishing"  # a worker is calling the platform right now
         PROCESSING = "processing"  # platform is processing (e.g. IG video container)
         PUBLISHED = "published"
+        IN_INBOX = "in_inbox"      # sent as a draft; the user finishes posting in the app (TikTok)
         FAILED = "failed"
         CANCELLED = "cancelled"
 

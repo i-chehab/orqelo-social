@@ -150,6 +150,27 @@ LINKEDIN_OAUTH_SCOPES = env.list("LINKEDIN_OAUTH_SCOPES", default=["openid", "pr
 # versioning page and bump this before it expires.
 LINKEDIN_API_VERSION = env("LINKEDIN_API_VERSION", default="202611")
 
+# Google Cloud OAuth client (web application) with the YouTube Data API enabled.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")
+YOUTUBE_OAUTH_REDIRECT_URI = env(
+    "YOUTUBE_OAUTH_REDIRECT_URI", default="http://localhost:8000/oauth/youtube/callback"
+)
+YOUTUBE_OAUTH_SCOPES = env.list("YOUTUBE_OAUTH_SCOPES", default=[
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",  # to read the channel name/ID
+])
+
+# TikTok app (developers.tiktok.com): Login Kit + Content Posting API.
+# Redirect URIs must be https. Leave TIKTOK_DIRECT_POST off until the app
+# passes TikTok's audit: until then videos go to the creator's inbox as drafts.
+TIKTOK_CLIENT_KEY = env("TIKTOK_CLIENT_KEY", default="")
+TIKTOK_CLIENT_SECRET = env("TIKTOK_CLIENT_SECRET", default="")
+TIKTOK_OAUTH_REDIRECT_URI = env(
+    "TIKTOK_OAUTH_REDIRECT_URI", default="https://localhost/oauth/tiktok/callback"
+)
+TIKTOK_DIRECT_POST = env.bool("TIKTOK_DIRECT_POST", default=False)
+
 # Hosts allowed in return_url (where the user lands after connecting).
 ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhost"])
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)

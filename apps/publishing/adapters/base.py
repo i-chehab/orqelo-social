@@ -23,7 +23,8 @@ class AuthError(PermanentError):
 
 @dataclass
 class PublishResult:
-    status: Literal["published", "processing"]
+    # "inbox": delivered as a draft the user must finish in the platform's app
+    status: Literal["published", "processing", "inbox"]
     external_post_id: str = ""
     external_url: str = ""
     state: dict = field(default_factory=dict)  # saved to PostTarget.state

@@ -74,7 +74,8 @@ def publish_target(self, target_id: int) -> str:
     account = target.account
     if account.status != SocialAccount.Status.ACTIVE:
         return _finish_failed(target, f"Account is {account.status}; reconnect it.")
-    if account.token_expires_at and account.token_expires_at <= now:
+    # Adapters with refresh tokens (e.g. YouTube) refresh inside publish().
+    if account.token_expires_at and account.token_expires_at <= now and not account.refresh_token:
         SocialAccount.objects.filter(id=account.id).update(
             status=SocialAccount.Status.NEEDS_REAUTH
         )
@@ -113,6 +114,10 @@ def publish_target(self, target_id: int) -> str:
     target.external_post_id = result.external_post_id
     target.external_url = result.external_url
     target.published_at = timezone.now()
+    if result.status == "inbox":
+        _save(target, S.IN_INBOX, last_error="")
+        _log(target, "inbox", result.external_post_id)
+        return "inbox"
     _save(target, S.PUBLISHED, last_error="")
     _log(target, "published", result.external_post_id)
     return "published"

@@ -3,10 +3,10 @@
 Multi-platform post scheduler, built as a separate service for Orqelo.
 Orqelo calls it over a REST API with a JWT, and shows it as a "Social" tab.
 
-**Status:** Instagram, Facebook Page and LinkedIn (personal profile)
-publishing, plus the Meta and LinkedIn connect flows, are implemented and
-covered by tests against mocked API responses (not yet run against the live
-APIs). YouTube and TikTok are stubs that reject scheduling with a clear error.
+**Status:** all five platforms (Instagram, Facebook Page, LinkedIn personal
+profile, YouTube, TikTok) have a connect flow and a publishing adapter. They
+are covered by tests against mocked API responses and have not been run
+against the live APIs yet.
 
 ## Stack
 Django 6.1 + DRF, Celery 5 + Redis, PostgreSQL, S3-compatible storage (MinIO locally).
@@ -41,7 +41,8 @@ key once Orqelo exposes one.
 ```
 Post (caption, media, format, scheduled_at)
  └─ PostTarget per account: draft → scheduled → queued → publishing → published
-                                                     ↘ processing (poll) ↗   ↘ failed
+                                                     ↘ processing (poll) ↗   ↘ in_inbox (TikTok draft)
+                                                                              ↘ failed
 ```
 
 - `dispatch_due_targets` (beat, every 30 s) moves due targets to `queued`
@@ -72,11 +73,27 @@ LinkedIn (personal profile): text, single image, single video (3 s–30 min,
 Company pages need `w_organization_social` (separate LinkedIn review) and
 aren't supported yet.
 
+YouTube: one video, uploaded with the resumable protocol in 8 MB chunks; after
+an interruption it asks YouTube how many bytes arrived and resumes from there.
+`feed` and `reel` both upload a video (YouTube decides what's a Short).
+Options: `title` (else the caption's first line, max 100 chars), `privacy`
+(public/unlisted/private, default public), `made_for_kids`, `tags`,
+`category_id`. Each upload costs quota from a project's daily upload bucket.
+Whether uploads from an unverified Google project are forced to private is
+not stated on the current videos.insert page; check this in testing.
+
+TikTok: one video (mp4/mov/webm), uploaded with FILE_UPLOAD in 10 MB chunks
+(no domain verification needed). By default it goes to the creator's TikTok
+inbox as a draft (target status `in_inbox`); they finish posting in the app.
+Set `TIKTOK_DIRECT_POST=true` only after TikTok approves the audit; direct
+posts check the allowed `privacy_level` first (unaudited apps: `SELF_ONLY`).
+Photo posts aren't supported yet.
+
 Meta downloads all media itself: `MEDIA_PUBLIC_BASE_URL` must be public, and
 for videos the host's robots.txt must allow `facebookexternalhit/1.1`.
 
 ## Connecting accounts
-Same flow for every provider (`meta`, `linkedin`):
+Same flow for every provider (`meta`, `linkedin`, `youtube`, `tiktok`):
 `POST /api/v1/connect/{provider}/` with `{"return_url": ...}` returns
 `authorize_url`; the provider redirects to `/oauth/{provider}/callback`; the
 browser lands on `return_url?{provider}=connected&count=N` or
@@ -91,6 +108,17 @@ Tokens last 60 days; LinkedIn gives refresh tokens only to approved partners,
 so an expired account is flagged `needs_reauth` and the user reconnects.
 `LINKEDIN_API_VERSION` (YYYYMM) must be a version LinkedIn still supports;
 they sunset about a year after release.
+
+### YouTube
+Google Cloud project with the YouTube Data API v3 enabled and an OAuth client
+of type "Web application"; add `YOUTUBE_OAUTH_REDIRECT_URI`. We request
+offline access, store the refresh token, and refresh the access token (about
+1 hour) before each upload.
+
+### TikTok
+TikTok app with Login Kit and the Content Posting API. Redirect URIs must be
+https, so use a tunnel locally. Access tokens last about 2 hours and refresh
+tokens about 180 days; each refresh returns a new refresh token, which we store.
 
 ### Meta (Facebook Pages + Instagram)
 1. Orqelo calls `POST /api/v1/connect/meta/` with `{"return_url": "https://app.orqelo.com/social"}`
@@ -113,7 +141,7 @@ through App Review before going live.
 ## API (v1)
 | Method | Path | |
 |---|---|---|
-| POST | `/api/v1/connect/{provider}/` | `meta` or `linkedin`; returns the consent URL |
+| POST | `/api/v1/connect/{provider}/` | `meta`, `linkedin`, `youtube`, `tiktok`; returns the consent URL |
 | GET | `/oauth/{provider}/callback` | public; the provider redirects here |
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
 | GET/POST | `/api/v1/media/` | multipart upload (jpeg, png, mp4, mov) |
@@ -122,12 +150,11 @@ through App Review before going live.
 | POST | `/api/v1/posts/{id}/publish-now/` | |
 
 ## Next steps
-1. Test the Meta and LinkedIn flows end to end with real apps.
-2. LinkedIn company pages (w_organization_social).
-3. YouTube Shorts adapter. Check whether unverified projects still get forced private.
-4. TikTok: inbox/draft upload until the Content Posting API audit passes.
-5. Facebook feed video via the Resumable Upload API.
-6. Per-Page reel quota, media cleanup task, token health check, Sentry.
+1. Frontend (Vue): connect accounts, composer, calendar, status.
+2. Test every platform end to end with real apps.
+3. LinkedIn company pages (w_organization_social); TikTok photo posts;
+   Facebook feed video via the Resumable Upload API.
+4. Per-Page reel quota, media cleanup task, token health check, Sentry.
 
 `META_GRAPH_VERSION` defaults to v26.0, the version used in Meta's docs when
 this was written. Check Meta's changelog before going live.
