@@ -707,6 +707,10 @@ export interface components {
             target_captions?: {
                 [key: string]: string;
             };
+            /** @description Alt text per image, keyed by media id. Read: the stored values. */
+            media_alt?: {
+                [key: string]: string;
+            };
         };
         PatchedSnippet: {
             readonly id?: number;
@@ -760,6 +764,10 @@ export interface components {
             };
             /** @description Per-account caption overrides keyed by account id; "" = use the main caption */
             target_captions?: {
+                [key: string]: string;
+            };
+            /** @description Alt text per image, keyed by media id. Read: the stored values. */
+            media_alt?: {
                 [key: string]: string;
             };
         };

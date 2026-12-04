@@ -325,3 +325,15 @@ def test_link_with_video_refused(tenant, li_account, video):
     t = with_opts(target_for(tenant, li_account, "feed", [video]), link="https://a.b", link_title="x")
     with pytest.raises(PermanentError, match="not a video"):
         LinkedInAdapter(li_account).validate(t)
+
+
+@responses.activate
+def test_image_alt_text(tenant, li_account, image, fake_storage):
+    responses.post(f"{API}/images?action=initializeUpload", json={"value": {
+        "uploadUrl": "https://www.linkedin.com/dms-uploads/a", "image": "urn:li:image:A"}})
+    responses.put("https://www.linkedin.com/dms-uploads/a", status=201)
+    posts = responses.post(f"{API}/posts", status=201, headers={"x-restli-id": "urn:li:share:11"})
+    t = target_for(tenant, li_account, "feed", [image])
+    PostMedia.objects.filter(post=t.post).update(alt_text="A latte")
+    LinkedInAdapter(li_account).publish(t)
+    assert body(posts.calls[0])["content"]["media"] == {"id": "urn:li:image:A", "altText": "A latte"}

@@ -232,3 +232,12 @@ def test_retry_selected_and_validates(api, tenant, ig_account, li_account, image
 def test_retry_other_tenant_404(api, tenant, ig_account, li_account, image):
     post, ok, bad = partial(tenant, ig_account, li_account, image)
     assert api("t2").post(f"/api/v1/posts/{post.id}/retry/", {}, format="json").status_code == 404
+
+
+def test_alt_text_saved_returned_and_logged(api, ig_account, image):
+    pid = create(api, ig_account, image, media_alt={str(image.id): " A latte with a leaf "})
+    body = api().get(f"/api/v1/posts/{pid}/").json()
+    assert body["media_alt"] == {str(image.id): "A latte with a leaf"}
+    api().patch(f"/api/v1/posts/{pid}/", {"media_alt": {str(image.id): "Latte art"}}, format="json")
+    assert api().get(f"/api/v1/posts/{pid}/").json()["media_alt"] == {str(image.id): "Latte art"}
+    assert PostActivity.objects.get(post_id=pid, action=A.EDITED).detail["changes"] == ["alt_text"]

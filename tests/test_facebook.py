@@ -265,3 +265,15 @@ def test_link_with_media_refused_and_bad_link(tenant, page, image):
         FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [image], options={"link": "https://a.b"}))
     with pytest.raises(PermanentError, match="full web address"):
         FacebookPageAdapter(page).validate(target_for(tenant, page, "feed", [], options={"link": "a.b"}))
+
+
+@responses.activate
+def test_photo_alt_text(tenant, page, image):
+    from apps.posts.models import PostMedia
+    from apps.publishing.adapters.facebook import FacebookPageAdapter
+    t = target_for(tenant, page, "feed", [image])
+    PostMedia.objects.filter(post=t.post).update(alt_text="Our new cafe")
+    call = responses.post(g(f"{page.external_id}/photos"), json={"id": "PH", "post_id": "P_1"})
+    permalink("P_1")
+    FacebookPageAdapter(page).publish(t)
+    assert form(call.calls[0])["alt_text_custom"] == "Our new cafe"

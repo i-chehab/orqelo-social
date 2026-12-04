@@ -37,6 +37,12 @@ from .meta import MetaGraph, raise_for_graph_error
 
 log = logging.getLogger(__name__)
 
+
+def _alt(asset) -> dict:
+    """Page photos take user-written alt text as alt_text_custom (Graph API Photo)."""
+    text = getattr(asset, "alt_text", "")
+    return {"alt_text_custom": text} if text else {}
+
 MAX_POLLS = 40  # ~20 min at 30 s
 
 
@@ -123,7 +129,7 @@ class FacebookPageAdapter(BaseAdapter):
         if media:
             res = self.graph.call(
                 "POST", f"{self.page_id}/photos",
-                url=media[0].public_url, message=target.caption,
+                url=media[0].public_url, message=target.caption, **_alt(media[0]),
             )
             post_id = res.get("post_id") or res["id"]
         else:
@@ -138,7 +144,7 @@ class FacebookPageAdapter(BaseAdapter):
         photo_ids = state.setdefault("photo_ids", [])
         for asset in media[len(photo_ids):]:
             res = self.graph.call(
-                "POST", f"{self.page_id}/photos", url=asset.public_url, published="false"
+                "POST", f"{self.page_id}/photos", url=asset.public_url, published="false", **_alt(asset)
             )
             photo_ids.append(res["id"])
         params = {"message": target.caption}

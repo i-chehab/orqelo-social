@@ -189,3 +189,21 @@ def test_instagram_media_specs(tenant, ig_account, kw, fmt, msg):
 ])
 def test_instagram_media_specs_ok(tenant, ig_account, kw, fmt):
     InstagramAdapter(ig_account).validate(make_target(tenant, ig_account, fmt, [asset(tenant, **kw)]))
+
+
+@responses.activate
+def test_alt_text_on_images_not_stories(tenant, ig_account, image):
+    t = make_target(tenant, ig_account, "carousel", [image, asset(tenant)])
+    PostMedia.objects.filter(post=t.post, position=0).update(alt_text="A latte")
+    create = responses.post(f"{base()}/{IG}/media", json={"id": "X"})
+    responses.get(f"{base()}/X", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    InstagramAdapter(ig_account).publish(t)
+    bodies = [c.request.body for c in create.calls]
+    assert "alt_text=A+latte" in bodies[0] and "alt_text" not in bodies[1] and "alt_text" not in bodies[2]
+
+    s = make_target(tenant, ig_account, "story", [image])
+    PostMedia.objects.filter(post=s.post).update(alt_text="A latte")
+    assert "alt_text" not in InstagramAdapter(ig_account)._media_params(
+        InstagramAdapter(ig_account).media_of(s.post)[0], story=True)

@@ -52,6 +52,8 @@ class PostMedia(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE)
     asset = models.ForeignKey(MediaAsset, on_delete=models.PROTECT)
     position = models.PositiveSmallIntegerField(default=0)
+    # Describes the image for screen readers; sent where the platform takes it.
+    alt_text = models.CharField(max_length=1000, blank=True)
 
     class Meta:
         ordering = ["position"]

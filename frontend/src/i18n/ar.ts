@@ -437,6 +437,10 @@ const ar: Record<string, string> = {
   "Select all": "تحديد الكل",
   "No posts match.": "لا توجد منشورات مطابقة.",
   "Select": "تحديد",
+  "Alt text": "نص بديل",
+  "Describe this image for people using screen readers": "صِف هذه الصورة لمستخدمي قارئات الشاشة",
+  "Alt text describes an image for people using screen readers. Sent to Instagram (feed and carousel images), Facebook and LinkedIn.": "النص البديل يصف الصورة لمستخدمي قارئات الشاشة. يُرسل إلى Instagram (صور المنشور والكاروسيل) وFacebook وLinkedIn.",
+  "alt text": "النص البديل",
 };
 
 export default ar;

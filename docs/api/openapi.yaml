@@ -1551,6 +1551,12 @@ components:
           writeOnly: true
           description: Per-account caption overrides keyed by account id; "" = use
             the main caption
+        media_alt:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1000
+          description: 'Alt text per image, keyed by media id. Read: the stored values.'
     PatchedSnippet:
       type: object
       properties:
@@ -1664,6 +1670,12 @@ components:
           writeOnly: true
           description: Per-account caption overrides keyed by account id; "" = use
             the main caption
+        media_alt:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1000
+          description: 'Alt text per image, keyed by media id. Read: the stored values.'
       required:
       - account_ids
       - created_at

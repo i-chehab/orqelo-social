@@ -41,6 +41,7 @@ def snapshot(post: Post) -> dict:
         "format": post.format,
         "scheduled_at": post.scheduled_at,
         "media": list(post.postmedia_set.values_list("asset_id", flat=True)),
+        "alt": dict(post.postmedia_set.values_list("asset_id", "alt_text")),
         "accounts": {t.account_id: t.account.display_name for t in targets},
         "captions": {t.account_id: t.caption_override for t in targets},
         "options": {t.account_id: t.options for t in targets},
@@ -50,6 +51,8 @@ def snapshot(post: Post) -> dict:
 def diff(before: dict, after: dict) -> dict:
     """Describe an edit. Returns {} when nothing changed."""
     changes = [k for k in ("caption", "format", "media") if before[k] != after[k]]
+    if before["alt"] != after["alt"] and before["media"] == after["media"]:
+        changes.append("alt_text")
     shared = before["accounts"].keys() & after["accounts"].keys()
     if any(before["captions"][i] != after["captions"][i] for i in shared):
         changes.append("account_captions")

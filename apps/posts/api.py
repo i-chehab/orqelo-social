@@ -159,6 +159,10 @@ class PostSerializer(serializers.ModelSerializer):
         child=serializers.CharField(allow_blank=True), write_only=True, required=False,
         help_text='Per-account caption overrides keyed by account id; "" = use the main caption',
     )
+    media_alt = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, max_length=1000), required=False,
+        help_text='Alt text per image, keyed by media id. Read: the stored values.',
+    )
     media = MediaAssetSerializer(many=True, read_only=True)
     targets = PostTargetSerializer(many=True, read_only=True)
 
@@ -167,9 +171,14 @@ class PostSerializer(serializers.ModelSerializer):
         fields = [
             "id", "format", "caption", "scheduled_at", "media", "targets",
             "created_by", "created_at", "updated_at",
-            "account_ids", "media_ids", "target_options", "target_captions",
+            "account_ids", "media_ids", "target_options", "target_captions", "media_alt",
         ]
         read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+
+    def to_representation(self, post):
+        data = super().to_representation(post)
+        data["media_alt"] = {str(pm.asset_id): pm.alt_text for pm in post.postmedia_set.all() if pm.alt_text}
+        return data
 
     def validate_scheduled_at(self, value):
         if value and value < timezone.now() - timezone.timedelta(minutes=1):
@@ -198,10 +207,11 @@ class PostSerializer(serializers.ModelSerializer):
         media = data.pop("_media", [])
         options = data.pop("target_options", {})
         captions = data.pop("target_captions", {})
+        alts = data.pop("media_alt", {})
         data.pop("account_ids"), data.pop("media_ids", None)
         user = self.context["request"].user
         post = Post.objects.create(tenant=user.tenant, created_by=user.user_id, **data)
-        _set_media(post, media)
+        _set_media(post, media, alts)
         for acc in accounts:
             PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}),
                                       caption_override=captions.get(str(acc.id), ""))
@@ -219,13 +229,18 @@ class PostSerializer(serializers.ModelSerializer):
         media = data.pop("_media", None)
         options = data.pop("target_options", None)
         captions = data.pop("target_captions", None)
+        alts = data.pop("media_alt", None)
         data.pop("account_ids", None), data.pop("media_ids", None)
         before = activity.snapshot(post)
         for k, v in data.items():
             setattr(post, k, v)
         post.save()
         if media is not None:
-            _set_media(post, media)
+            _set_media(post, media, alts or {})
+        elif alts is not None:
+            for pm in post.postmedia_set.all():
+                pm.alt_text = alts.get(str(pm.asset_id), "").strip()
+                pm.save(update_fields=["alt_text"])
         if accounts is not None:
             keep = {a.id for a in accounts}
             post.targets.exclude(account_id__in=keep).delete()
@@ -246,11 +261,13 @@ class PostSerializer(serializers.ModelSerializer):
         return post
 
 
-def _set_media(post: Post, media: list[MediaAsset]) -> None:
+def _set_media(post: Post, media: list[MediaAsset], alts: dict | None = None) -> None:
+    alts = alts or {}
     PostMedia.objects.filter(post=post).delete()
-    PostMedia.objects.bulk_create(
-        [PostMedia(post=post, asset=m, position=i) for i, m in enumerate(media)]
-    )
+    PostMedia.objects.bulk_create([
+        PostMedia(post=post, asset=m, position=i, alt_text=(alts.get(str(m.id)) or "").strip())
+        for i, m in enumerate(media)
+    ])
 
 
 def _apply_schedule(post: Post) -> None:

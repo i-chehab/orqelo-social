@@ -16,6 +16,7 @@ function changeLabel(c: string): string {
     case "media": return t("media");
     case "account_captions": return t("per-account captions");
     case "options": return t("platform options");
+    case "alt_text": return t("alt text");
     default: return c;
   }
 }

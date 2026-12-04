@@ -89,6 +89,8 @@ export function buildPostInput(args: {
   options: PlatformOptions;
   /** Per-account caption overrides keyed by account id. */
   captions?: Record<number, string>;
+  /** Alt text per image, keyed by media id. */
+  alts?: Record<number, string>;
 }): PostInput {
   const target_options: PostInput["target_options"] = {};
   for (const a of args.accounts) {
@@ -108,6 +110,8 @@ export function buildPostInput(args: {
     media_ids: args.mediaIds,
     target_options,
     target_captions,
+    media_alt: Object.fromEntries(
+      args.mediaIds.map((id) => [String(id), (args.alts?.[id] ?? "").trim()]).filter(([, v]) => v)),
   };
 }
 

@@ -68,7 +68,13 @@ class BaseAdapter:
     # helpers -------------------------------------------------------------
     @staticmethod
     def media_of(post: Post):
-        return list(post.media.order_by("postmedia__position"))
+        """The post's media in order; each asset carries .alt_text for this post."""
+        rows = post.postmedia_set.select_related("asset").order_by("position")
+        out = []
+        for row in rows:
+            row.asset.alt_text = row.alt_text
+            out.append(row.asset)
+        return out
 
 
 def check_link(url: str) -> None:

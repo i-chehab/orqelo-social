@@ -155,7 +155,7 @@ class InstagramAdapter(BaseAdapter):
             )["id"]
 
         asset = media[0]
-        params = {**self._media_params(asset), **ai}
+        params = {**self._media_params(asset, story=post.format == Post.Format.STORY), **ai}
         if post.format == Post.Format.STORY:
             params["media_type"] = "STORIES"
         else:
@@ -167,9 +167,14 @@ class InstagramAdapter(BaseAdapter):
         return self._call("POST", f"{ig_id}/media", **params)["id"]
 
     @staticmethod
-    def _media_params(asset: MediaAsset) -> dict:
-        key = "video_url" if asset.kind == MediaAsset.Kind.VIDEO else "image_url"
-        return {key: asset.public_url}
+    def _media_params(asset: MediaAsset, story: bool = False) -> dict:
+        if asset.kind == MediaAsset.Kind.VIDEO:
+            return {"video_url": asset.public_url}
+        params = {"image_url": asset.public_url}
+        # alt_text: feed and carousel images only (Meta: not reels or stories)
+        if not story and getattr(asset, "alt_text", ""):
+            params["alt_text"] = asset.alt_text
+        return params
 
     def _container_status(self, container_id: str) -> str:
         return self._call("GET", container_id, fields="status_code").get("status_code", "")

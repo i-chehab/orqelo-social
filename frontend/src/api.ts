@@ -94,6 +94,8 @@ export interface Post {
   scheduled_at: string | null;
   media: MediaAsset[];
   targets: PostTarget[];
+  /** Alt text per image, keyed by media id (only ones that have it). */
+  media_alt: Record<string, string>;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -115,7 +117,7 @@ export interface PostActivity {
   detail: {
     scheduled_at?: string | null;
     source?: "csv";
-    changes?: ("caption" | "format" | "media" | "account_captions" | "options")[];
+    changes?: ("caption" | "format" | "media" | "alt_text" | "account_captions" | "options")[];
     added?: string[];
     removed?: string[];
     schedule?: "scheduled" | "rescheduled" | "draft";
@@ -173,6 +175,8 @@ export interface PostInput {
   target_options: Record<string, Record<string, unknown>>;
   /** Per-account caption overrides; "" or missing = main caption. */
   target_captions: Record<string, string>;
+  /** Alt text per image, keyed by media id. */
+  media_alt: Record<string, string>;
 }
 
 export type CaptionLanguage = "auto" | "en" | "ar" | "ar+en";

@@ -143,9 +143,12 @@ class LinkedInAdapter(BaseAdapter):
             content = {"article": article}
         elif target.post.format == Post.Format.CAROUSEL:
             urns = self._upload_images(media, state)
-            content = {"multiImage": {"images": [{"id": u, "altText": ""} for u in urns]}}
+            content = {"multiImage": {"images": [
+                {"id": u, "altText": getattr(m, "alt_text", "")} for u, m in zip(urns, media)]}}
         elif media and media[0].kind == MediaAsset.Kind.IMAGE:
             content = {"media": {"id": self._upload_images(media, state)[0]}}
+            if getattr(media[0], "alt_text", ""):
+                content["media"]["altText"] = media[0].alt_text
         elif media:
             content = {"media": {"id": self._upload_video(media[0], state)}}
 

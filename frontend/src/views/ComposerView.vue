@@ -35,6 +35,8 @@ interface Item {
   height?: number | null;
   mime?: string;
   size?: number;
+  /** Describes the image for screen readers. */
+  alt?: string;
 }
 
 const accounts = ref<SocialAccount[]>([]);
@@ -340,6 +342,7 @@ function input(scheduledAt: string | null) {
     mediaIds: items.value.filter((i) => i.asset).map((i) => i.asset!.id),
     options,
     captions,
+    alts: Object.fromEntries(items.value.filter((i) => i.asset && i.alt).map((i) => [i.asset!.id, i.alt!])),
   });
 }
 
@@ -397,7 +400,7 @@ onMounted(async () => {
       showPerAccount.value = post.targets.some((t) => t.caption_override);
       items.value = post.media.map((m) => ({
         key: nextKey++, kind: m.kind, preview: m.public_url, name: "", asset: m,
-        uploading: false, duration: m.duration_seconds,
+        uploading: false, duration: m.duration_seconds, alt: post.media_alt?.[String(m.id)] ?? "",
       }));
       const editable = ["draft", "scheduled", "failed", "cancelled"];
       locked.value = !!editingId.value && post.targets.some((t) => !editable.includes(t.status));
@@ -554,6 +557,8 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
                   <span v-if="it.kind === 'video' && it.duration" class="dur">{{ fmtDuration(it.duration) }}</span>
                   <span v-if="it.uploading" class="state">{{ $t("Uploading…") }}</span>
                   <span v-else-if="it.error" class="state err" :title="it.error">{{ $t("Upload failed") }}</span>
+                  <input v-if="it.kind === 'image'" v-model="it.alt" class="alt-in" dir="auto" maxlength="1000"
+                         :disabled="locked" :placeholder="$t('Alt text')" :aria-label="$t('Describe this image for people using screen readers')" />
                   <div v-if="!locked" class="thumb-actions">
                     <button type="button" :title="$t('Move earlier')" :disabled="i === 0" @click="move(i, -1)"><span class="flip">‹</span></button>
                     <button type="button" :title="$t('Remove')" @click="removeItem(i)">✕</button>
@@ -567,6 +572,9 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
                 <button type="button" class="btn sm" @click.prevent="libraryOpen = true">{{ $t("From library") }}</button>
                 <span class="hint">{{ $t("or drop files here") }} · JPEG, PNG, MP4, MOV</span>
               </label>
+              <p v-if="items.some((i) => i.kind === 'image')" class="hint">
+                {{ $t("Alt text describes an image for people using screen readers. Sent to Instagram (feed and carousel images), Facebook and LinkedIn.") }}
+              </p>
             </div>
           </div>
         </section>
@@ -841,4 +849,5 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .saved .snip:hover, .saved .snip:focus-visible { background: var(--primary-soft); }
 .saved .snip span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .saved .foot { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.alt-in { position: absolute; inset-inline: 4px; bottom: 4px; width: calc(100% - 8px); font-size: 11px; padding: 3px 6px; border: 1px solid var(--line-2); border-radius: 4px; background: rgb(255 255 255 / 92%); color: var(--ink); }
 </style>
