@@ -8,6 +8,7 @@ export const router = createRouter({
     { path: "/compose", name: "compose", component: () => import("./views/ComposerView.vue") },
     { path: "/compose/:id(\\d+)", name: "edit", component: () => import("./views/ComposerView.vue"), props: true },
     { path: "/accounts", name: "accounts", component: () => import("./views/AccountsView.vue") },
+    { path: "/analytics", name: "analytics", component: () => import("./views/AnalyticsView.vue") },
     { path: "/media", name: "media", component: () => import("./views/MediaView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],

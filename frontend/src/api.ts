@@ -49,6 +49,41 @@ export interface PostTarget {
   external_url: string;
   last_error: string;
   published_at: string | null;
+  /** Latest snapshot (7-day if available, else 1-day), or null. */
+  metrics: (Metrics & { kind: "d1" | "d7"; captured_at: string }) | null;
+}
+
+export interface Metrics {
+  views?: number;
+  reach?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+  saved?: number;
+}
+
+export interface AnalyticsRow {
+  target_id: number;
+  post_id: number;
+  platform: Platform;
+  account_name: string;
+  format: PostFormat;
+  caption_preview: string;
+  published_at: string;
+  external_url: string;
+  snapshot: "d1" | "d7" | null;
+  metrics: Metrics;
+  engagement: number;
+  /** false when this platform's numbers aren't collected (not supported or not enabled) */
+  collected: boolean;
+}
+
+export interface Analytics {
+  from: string;
+  to: string;
+  /** Metric keys are absent when no post on that platform reported them. */
+  totals: Partial<Record<Platform, Metrics & { posts: number; measured: number; collected: boolean }>>;
+  posts: AnalyticsRow[];
 }
 
 export interface Post {
@@ -207,6 +242,7 @@ export const api = {
       request<{ variants: CaptionVariants }>("POST", "/api/v1/ai/captions/", input),
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
+  analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
   queue: {
     slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),
     saveSlots: (slots: QueueSlot[]) => request<QueueSlot[]>("PUT", "/api/v1/queue/slots/", slots),

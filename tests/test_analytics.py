@@ -1,0 +1,143 @@
+from datetime import timedelta
+
+import pytest
+import responses
+from django.utils import timezone
+
+from apps.accounts.models import Platform, SocialAccount
+from apps.analytics import tasks
+from apps.analytics.models import PostMetric
+from apps.posts.models import Post, PostMedia, PostTarget
+
+pytestmark = pytest.mark.django_db
+YT_URL = "https://www.googleapis.com/youtube/v3/videos"
+
+
+@pytest.fixture
+def yt(tenant):
+    return SocialAccount.objects.create(
+        tenant=tenant, platform=Platform.YOUTUBE, external_id="UC1", display_name="TV",
+        access_token="YT", refresh_token="R", token_expires_at=timezone.now() + timedelta(hours=1),
+    )
+
+
+def published(tenant, account, ext_id, days_ago, fmt="reel", media=None, caption="clip"):
+    post = Post.objects.create(tenant=tenant, created_by="u", format=fmt, caption=caption)
+    for i, m in enumerate(media or []):
+        PostMedia.objects.create(post=post, asset=m, position=i)
+    return PostTarget.objects.create(
+        post=post, account=account, status="published", external_post_id=ext_id,
+        published_at=timezone.now() - timedelta(days=days_ago),
+    )
+
+
+@responses.activate
+def test_youtube_day1_and_day7_snapshots(tenant, yt):
+    t1 = published(tenant, yt, "VID1", 1.5)
+    t7 = published(tenant, yt, "VID7", 8)
+    published(tenant, yt, "TOO_NEW", 0.5)
+    published(tenant, yt, "TOO_OLD", 20)
+    call = responses.get(YT_URL, json={"items": [{"statistics": {
+        "viewCount": "1500", "likeCount": "40", "commentCount": "7"}}]})
+
+    assert tasks.collect_metrics() == 2
+    ids = sorted(c.request.url.split("id=")[1].split("&")[0] for c in call.calls)
+    assert ids == ["VID1", "VID7"]
+    assert call.calls[0].request.headers["Authorization"] == "Bearer YT"
+    assert PostMetric.objects.get(target=t1).kind == "d1"
+    m7 = PostMetric.objects.get(target=t7)
+    assert m7.kind == "d7" and m7.metrics == {"views": 1500, "likes": 40, "comments": 7}
+    assert tasks.collect_metrics() == 0  # not taken twice
+
+
+@responses.activate
+def test_meta_skipped_unless_enabled(tenant, ig_account, image, settings):
+    settings.ANALYTICS_META = False
+    published(tenant, ig_account, "M1", 2, fmt="feed", media=[image])
+    assert tasks.collect_metrics() == 0
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_instagram_insights(tenant, ig_account, image, settings):
+    settings.ANALYTICS_META = True
+    t = published(tenant, ig_account, "M1", 2, fmt="feed", media=[image])
+    g = f"https://graph.facebook.com/{settings.META_GRAPH_VERSION}"
+    call = responses.get(f"{g}/M1/insights", json={"data": [
+        {"name": "views", "total_value": {"value": 900}},
+        {"name": "reach", "values": [{"value": 700}]},
+        {"name": "likes", "total_value": {"value": 55}},
+        {"name": "saved", "total_value": {"value": 4}},
+        {"name": "unknown_metric", "total_value": {"value": 1}},
+    ]})
+    assert tasks.collect_metrics() == 1
+    assert "metric=views%2Creach%2Clikes" in call.calls[0].request.url
+    assert PostMetric.objects.get(target=t).metrics == {"views": 900, "reach": 700, "likes": 55, "saved": 4}
+
+
+@responses.activate
+def test_instagram_carousel_and_story_skipped(tenant, ig_account, image, settings):
+    settings.ANALYTICS_META = True
+    published(tenant, ig_account, "C1", 2, fmt="carousel", media=[image, image])
+    published(tenant, ig_account, "S1", 2, fmt="story", media=[image])
+    assert tasks.collect_metrics() == 0 and len(responses.calls) == 0
+
+
+@responses.activate
+def test_facebook_engagement(tenant, image, settings):
+    settings.ANALYTICS_META = True
+    page = SocialAccount.objects.create(tenant=tenant, platform=Platform.FACEBOOK, external_id="P",
+                                        access_token="PT")
+    t = published(tenant, page, "P_1", 2, fmt="feed", media=[image])
+    g = f"https://graph.facebook.com/{settings.META_GRAPH_VERSION}"
+    responses.get(f"{g}/P_1", json={"reactions": {"data": [], "summary": {"total_count": 31}},
+                                     "comments": {"data": [], "summary": {"total_count": 5}},
+                                     "shares": {"count": 2}})
+    tasks.collect_metrics()
+    assert PostMetric.objects.get(target=t).metrics == {"likes": 31, "comments": 5, "shares": 2}
+
+
+@responses.activate
+def test_errors_dont_stop_the_batch(tenant, yt):
+    published(tenant, yt, "BAD", 2)
+    good = published(tenant, yt, "GOOD", 2)
+    responses.get(f"{YT_URL}?part=statistics&id=BAD", status=503)
+    responses.get(f"{YT_URL}?part=statistics&id=GOOD",
+                  json={"items": [{"statistics": {"viewCount": "3"}}]})
+    assert tasks.collect_metrics() == 1
+    assert PostMetric.objects.get().target == good
+
+
+def test_disabled(tenant, yt, settings):
+    settings.ANALYTICS_ENABLED = False
+    published(tenant, yt, "V", 2)
+    assert tasks.collect_metrics() == 0
+
+
+def test_analytics_api_totals_and_ranking(api, tenant, yt, ig_account):
+    a = published(tenant, yt, "V1", 3, caption="first")
+    b = published(tenant, yt, "V2", 9, caption="second")
+    c = published(tenant, ig_account, "M1", 2, fmt="feed", caption="ig")
+    PostMetric.objects.create(target=a, kind="d1", metrics={"views": 100, "likes": 5})
+    PostMetric.objects.create(target=b, kind="d1", metrics={"views": 50, "likes": 1})
+    PostMetric.objects.create(target=b, kind="d7", metrics={"views": 400, "likes": 30, "comments": 2})
+    body = api().get("/api/v1/analytics/").json()
+    yt_tot = body["totals"]["youtube"]
+    assert yt_tot["posts"] == 2 and yt_tot["views"] == 500 and yt_tot["likes"] == 35
+    assert "shares" not in yt_tot  # YouTube didn't report shares: absent, not 0
+    assert body["totals"]["instagram"] == {"posts": 1, "measured": 0, "collected": False}
+    assert [r["caption_preview"] for r in body["posts"]][:2] == ["second", "first"]
+    assert body["posts"][0]["snapshot"] == "d7"
+    assert c.id in [r["target_id"] for r in body["posts"]]
+    # other tenants see nothing
+    assert api("t2").get("/api/v1/analytics/").json()["posts"] == []
+
+
+def test_post_detail_includes_latest_metrics(api, tenant, yt):
+    t = published(tenant, yt, "V1", 3)
+    PostMetric.objects.create(target=t, kind="d1", metrics={"views": 10})
+    body = api().get(f"/api/v1/posts/{t.post_id}/").json()
+    assert body["targets"][0]["metrics"]["views"] == 10
+    assert body["targets"][0]["metrics"]["kind"] == "d1"
+
+

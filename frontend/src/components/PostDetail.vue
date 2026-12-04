@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, type Post } from "../api";
 import { fmtDateTime } from "../lib/dates";
+import { fmtNum } from "../lib/numbers";
 import { FORMAT_LABELS } from "../lib/platforms";
 import { toast } from "../lib/toast";
 import PlatformLabel from "./PlatformLabel.vue";
@@ -80,6 +81,13 @@ function remove() {
               <a v-if="t.external_url" :href="t.external_url" target="_blank" rel="noopener">View post ↗</a>
             </p>
             <p v-if="t.attempts > 1" class="meta">{{ t.attempts }} attempts</p>
+            <p v-if="t.metrics" class="stats">
+              <span v-if="t.metrics.views !== undefined">{{ fmtNum(t.metrics.views) }} views</span>
+              <span v-if="t.metrics.likes !== undefined">{{ fmtNum(t.metrics.likes) }} likes</span>
+              <span v-if="t.metrics.comments !== undefined">{{ fmtNum(t.metrics.comments) }} comments</span>
+              <span v-if="t.metrics.shares !== undefined">{{ fmtNum(t.metrics.shares) }} shares</span>
+              <span class="muted">· {{ t.metrics.kind === "d7" ? "after 7 days" : "after 1 day" }}</span>
+            </p>
           </li>
         </ul>
       </div>
@@ -111,5 +119,6 @@ function remove() {
 .err { font-size: 13px; color: var(--bad); background: var(--bad-soft); padding: 6px 10px; border-radius: 6px; word-break: break-word; }
 .note { font-size: 13px; color: var(--warn); }
 .meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }
+.stats { font-size: 13px; display: flex; gap: 10px; flex-wrap: wrap; font-weight: 550; }
 .foot { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 </style>

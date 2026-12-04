@@ -118,13 +118,19 @@ class MediaAssetViewSet(
 class PostTargetSerializer(serializers.ModelSerializer):
     platform = serializers.CharField(source="account.platform", read_only=True)
     account_name = serializers.CharField(source="account.display_name", read_only=True)
+    metrics = serializers.SerializerMethodField()
+
+    def get_metrics(self, target) -> dict | None:
+        snaps = {m.kind: m for m in target.metrics.all()}
+        snap = snaps.get("d7") or snaps.get("d1")
+        return {"kind": snap.kind, "captured_at": snap.captured_at, **snap.metrics} if snap else None
 
     class Meta:
         model = PostTarget
         fields = [
             "id", "account", "platform", "account_name", "status", "publish_at",
             "caption_override", "options", "attempts", "external_post_id",
-            "external_url", "last_error", "published_at",
+            "external_url", "last_error", "published_at", "metrics",
         ]
         read_only_fields = fields
 
@@ -268,7 +274,7 @@ class PostViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = (
             Post.objects.for_tenant(self.request.user.tenant)
-            .prefetch_related("media", "targets__account")
+            .prefetch_related("media", "targets__account", "targets__metrics")
         )
         if self.action != "list":
             return qs

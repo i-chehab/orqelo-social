@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { api, type Analytics, type Platform } from "../api";
+import PlatformLabel from "../components/PlatformLabel.vue";
+import { fmtDateTime } from "../lib/dates";
+import { fmtNum } from "../lib/numbers";
+import { FORMAT_LABELS } from "../lib/platforms";
+
+const RANGES = [7, 30, 90];
+const days = ref(30);
+const data = ref<Analytics | null>(null);
+const loading = ref(false);
+const error = ref("");
+
+const platforms = computed(() => Object.keys(data.value?.totals ?? {}) as Platform[]);
+const grand = computed(() => {
+  const t = { posts: 0, measured: 0, views: 0, likes: 0, comments: 0, shares: 0 };
+  for (const p of platforms.value) {
+    const x = data.value!.totals[p]!;
+    t.posts += x.posts; t.measured += x.measured; t.views += x.views ?? 0;
+    t.likes += x.likes ?? 0; t.comments += x.comments ?? 0; t.shares += x.shares ?? 0;
+  }
+  return t;
+});
+
+async function load() {
+  loading.value = true;
+  error.value = "";
+  try {
+    data.value = await api.analytics(new Date(Date.now() - days.value * 86_400_000).toISOString());
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(days, load);
+onMounted(load);
+</script>
+
+<template>
+  <main class="page">
+    <div class="page-head">
+      <div>
+        <h1>Analytics</h1>
+        <p>Posts published in the last {{ days }} days. Numbers are taken 1 day and 7 days after publishing.</p>
+      </div>
+      <span class="spacer" />
+      <div class="seg" role="tablist" aria-label="Range">
+        <button v-for="r in RANGES" :key="r" :class="{ on: days === r }" @click="days = r">{{ r }} days</button>
+      </div>
+    </div>
+
+    <p v-if="error" class="error-text">{{ error }}</p>
+
+    <template v-if="data">
+      <section class="kpis">
+        <div class="card kpi"><span>Published</span><b>{{ grand.posts }}</b><small>{{ grand.measured }} with numbers</small></div>
+        <div class="card kpi"><span>Views</span><b>{{ fmtNum(grand.views) }}</b></div>
+        <div class="card kpi"><span>Likes</span><b>{{ fmtNum(grand.likes) }}</b></div>
+        <div class="card kpi"><span>Comments</span><b>{{ fmtNum(grand.comments) }}</b></div>
+        <div class="card kpi"><span>Shares</span><b>{{ fmtNum(grand.shares) }}</b></div>
+      </section>
+
+      <section v-if="platforms.length" class="card block">
+        <h2>By platform</h2>
+        <table class="tbl">
+          <thead><tr><th>Platform</th><th>Posts</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead>
+          <tbody>
+            <tr v-for="p in platforms" :key="p">
+              <td><PlatformLabel :platform="p" /></td>
+              <td>
+                {{ data.totals[p]!.posts }}
+                <span class="muted">{{ data.totals[p]!.collected || data.totals[p]!.measured ? `(${data.totals[p]!.measured} measured)` : "(not collected)" }}</span>
+              </td>
+              <td>{{ fmtNum(data.totals[p]!.views) }}</td>
+              <td>{{ fmtNum(data.totals[p]!.likes) }}</td>
+              <td>{{ fmtNum(data.totals[p]!.comments) }}</td>
+              <td>{{ fmtNum(data.totals[p]!.shares) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint">
+          YouTube numbers are collected automatically. Instagram and Facebook need extra Meta permissions and are
+          off until enabled on the server; LinkedIn and TikTok aren't collected yet.
+        </p>
+      </section>
+
+      <section class="card block">
+        <h2>Top posts</h2>
+        <p v-if="!data.posts.length" class="empty">Nothing published in this period yet.</p>
+        <table v-else class="tbl">
+          <thead><tr><th>Post</th><th>Account</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="r in data.posts" :key="r.target_id">
+              <td class="cap">
+                <RouterLink :to="{ name: 'posts', query: { open: String(r.post_id) } }" dir="auto">{{ r.caption_preview || FORMAT_LABELS[r.format] }}</RouterLink>
+                <small class="muted">{{ fmtDateTime(r.published_at) }} · {{ FORMAT_LABELS[r.format] }}</small>
+              </td>
+              <td><PlatformLabel :platform="r.platform" :name="r.account_name" /></td>
+              <td>{{ fmtNum(r.metrics.views) }}</td>
+              <td>{{ fmtNum(r.metrics.likes) }}</td>
+              <td>{{ fmtNum(r.metrics.comments) }}</td>
+              <td>{{ fmtNum(r.metrics.shares) }}</td>
+              <td>
+                <span v-if="!r.collected && !r.snapshot" class="muted small">not collected</span>
+                <span v-else-if="!r.snapshot" class="muted small">waiting</span>
+                <span v-else class="muted small">{{ r.snapshot === "d7" ? "7-day" : "1-day" }}</span>
+                <a v-if="r.external_url" :href="r.external_url" target="_blank" rel="noopener" class="small">open ↗</a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
+    <p v-else-if="loading" class="muted">Loading…</p>
+  </main>
+</template>
+
+<style scoped>
+.seg { display: inline-flex; padding: 3px; background: #eceef1; border-radius: 8px; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 6px; font: inherit; font-weight: 550; color: var(--ink-2); cursor: pointer; }
+.seg button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.kpi span { color: var(--muted); font-size: 13px; }
+.kpi b { font-size: 24px; font-weight: 650; }
+.kpi small { color: var(--muted); font-size: 12px; }
+.block { padding: 18px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: start; font-weight: 600; color: var(--muted); padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.cap { max-width: 360px; display: flex; flex-direction: column; gap: 2px; }
+.cap a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.cap a:hover { text-decoration: underline; }
+.small { font-size: 12px; }
+td a.small { margin-inline-start: 8px; }
+@media (max-width: 760px) {
+  .tbl th:nth-child(n+5), .tbl td:nth-child(n+5) { display: none; }
+}
+</style>

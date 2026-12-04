@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "apps.events",
     "apps.ai",
     "apps.slots",
+    "apps.analytics",
 ]
 
 MIDDLEWARE = [
@@ -149,6 +150,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.events.webhooks.resend_pending_webhooks",
         "schedule": 5 * 60.0,
     },
+    "collect-metrics": {
+        "task": "apps.analytics.tasks.collect_metrics",
+        "schedule": 60 * 60.0,
+    },
     "media-cleanup": {
         "task": "apps.publishing.tasks.cleanup_orphan_media",
         "schedule": 24 * 60 * 60.0,
@@ -177,6 +182,7 @@ META_OAUTH_REDIRECT_URI = env("META_OAUTH_REDIRECT_URI", default="http://localho
 # instead of the scope list below.
 META_LOGIN_CONFIG_ID = env("META_LOGIN_CONFIG_ID", default="")
 META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
+    *(["instagram_manage_insights"] if env.bool("ANALYTICS_META", default=False) else []),
     "pages_show_list",
     "pages_read_engagement",
     "pages_manage_posts",
@@ -240,6 +246,11 @@ AI_CAPTIONS_MODEL = env("AI_CAPTIONS_MODEL", default="")
 ORQELO_WEBHOOK_URL = env("ORQELO_WEBHOOK_URL", default="")
 ORQELO_WEBHOOK_SECRET = env("ORQELO_WEBHOOK_SECRET", default="")
 WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)
+# Analytics: 1-day and 7-day snapshots of published posts. YouTube works with
+# the scopes we already request. Instagram/Facebook need extra Meta
+# permissions (instagram_manage_insights) and App Review, so they're opt-in.
+ANALYTICS_ENABLED = env.bool("ANALYTICS_ENABLED", default=True)
+ANALYTICS_META = env.bool("ANALYTICS_META", default=False)
 # Uploaded media not attached to any post is deleted after this many days.
 MEDIA_ORPHAN_DAYS = env.int("MEDIA_ORPHAN_DAYS", default=7)
 

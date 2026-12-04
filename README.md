@@ -39,6 +39,7 @@ Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
 accounts, format, caption, media upload, per-platform options, live checks per
 account, AI captions per platform, an approximate preview per account,
 schedule / add to queue / publish now / draft, duplicate an existing post),
+**Analytics** (views, likes, comments, shares per platform and top posts),
 **Media** (library of uploads, reuse in the composer, delete unused),
 **Settings** (weekly posting times for the queue), **Accounts** (connect, reconnect,
 disconnect, expiry warnings).
@@ -220,6 +221,7 @@ through App Review before going live.
 | POST | `/api/v1/connect/{provider}/` | `meta`, `linkedin`, `youtube`, `tiktok`; returns the consent URL |
 | GET | `/oauth/{provider}/callback` | public; the provider redirects here |
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
+| GET | `/api/v1/analytics/?from=&to=` | totals per platform + top posts (published in range) |
 | GET/PUT | `/api/v1/queue/slots/` | weekly posting times (PUT replaces all) |
 | GET | `/api/v1/queue/next/?account_ids=1,2` | next free posting time for those accounts |
 | GET/POST/DELETE | `/api/v1/media/` | library (`?kind=`, `?unused=true`, `used_in` count); multipart upload (jpeg, png, mp4, mov); delete only if unused |
@@ -230,7 +232,20 @@ through App Review before going live.
 ## Next steps
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
-3. Analytics (post insights per platform).
+3. LinkedIn and TikTok analytics (each needs another permission).
+
+## Analytics
+Hourly job takes a snapshot of each published post about 1 day and 7 days
+after publishing (`PostMetric`, kinds `d1`/`d7`). Collected today:
+- **YouTube**: views, likes, comments (`videos.list` statistics, existing scope).
+- **Instagram** (`ANALYTICS_META=true`, adds `instagram_manage_insights` to the
+  Meta scopes; needs App Review): views, reach, likes, comments, shares, saved
+  for posts and reels. Carousels have no insights; story insights only live
+  24 h, so both are skipped.
+- **Facebook** (`ANALYTICS_META=true`): reactions, comments, shares for photo
+  and text posts.
+- LinkedIn and TikTok: not yet (each needs another permission).
+Metrics a platform doesn't report are left out (shown as "—"), not counted as 0.
 
 ## Error tracking
 Set `SENTRY_DSN` to send errors to Sentry (Django + Celery). User info,
