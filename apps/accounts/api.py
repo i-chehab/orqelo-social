@@ -50,3 +50,16 @@ class SocialAccountViewSet(
                 {"detail": f"Your plan allows {limit} connected accounts.", "code": "account_limit"}
             )
         serializer.save(tenant=tenant)
+
+    def perform_destroy(self, account):
+        from apps.posts.models import PostTarget
+
+        from .lifecycle import disconnect
+
+        busy = account.targets.filter(
+            status__in=[PostTarget.Status.PUBLISHING, PostTarget.Status.PROCESSING]).exists()
+        if busy:
+            raise serializers.ValidationError(
+                {"detail": "A post is being published to this account right now. Try again in a few minutes.",
+                 "code": "account_busy"})
+        disconnect(account)

@@ -254,6 +254,9 @@ AI_CAPTIONS_MODEL = env("AI_CAPTIONS_MODEL", default="")
 # Signed event webhooks to Orqelo (empty URL = off). See apps/events/webhooks.py.
 ORQELO_WEBHOOK_URL = env("ORQELO_WEBHOOK_URL", default="")
 ORQELO_WEBHOOK_SECRET = env("ORQELO_WEBHOOK_SECRET", default="")
+# Orqelo backend -> this service, tenant-wide calls (suspend/resume/delete).
+# Empty = those routes answer 503.
+ORQELO_INTERNAL_KEY = env("ORQELO_INTERNAL_KEY", default="")
 # Set only while rotating: deliveries are signed with both (X-Webhook-Signature-V2-Previous).
 ORQELO_WEBHOOK_SECRET_PREVIOUS = env("ORQELO_WEBHOOK_SECRET_PREVIOUS", default="")
 WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)

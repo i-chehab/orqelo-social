@@ -55,7 +55,7 @@ def dispatch_due_targets() -> int:
     with transaction.atomic():
         ids = list(
             PostTarget.objects.select_for_update(skip_locked=True)
-            .filter(status=S.SCHEDULED, publish_at__lte=now)
+            .filter(status=S.SCHEDULED, publish_at__lte=now, post__tenant__is_active=True)
             .order_by("publish_at")
             .values_list("id", flat=True)[:DISPATCH_BATCH]
         )

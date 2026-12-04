@@ -44,6 +44,8 @@ You need: a Facebook Page you manage, and an Instagram professional
    `instagram_content_publish`.
    In development mode, app admins/testers can use them without App Review.
 4. `.env`: `META_APP_ID`, `META_APP_SECRET`, `META_OAUTH_REDIRECT_URI`.
+   App settings → Basic → **Data Deletion Request URL**:
+   `https://TUNNEL/oauth/meta/data-deletion` (Meta needs it for App Review).
 5. UI → Accounts → Meta → Connect. Expect your Page and its Instagram account.
 6. Test in this order, scheduling each 2 minutes ahead:
    - Facebook text post, then single photo

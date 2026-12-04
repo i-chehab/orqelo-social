@@ -12,6 +12,7 @@
    or ?meta=error&reason=...
 """
 
+import logging
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -24,6 +25,8 @@ from apps.tenants.models import Tenant
 
 from ..models import Platform, SocialAccount
 from .common import ConnectError, make_state, save_account, tenant_from_state
+
+log = logging.getLogger(__name__)
 
 NAME = "meta"
 MAX_PAGE_LISTS = 10  # pagination guard for /me/accounts
@@ -77,8 +80,19 @@ def complete_connect(state: dict, code: str) -> int:
 
     if not pages:
         raise ConnectError("no_pages")
-    user_token = {"token": long_lived, "expires_in": exchanged.get("expires_in")}
+    user_token = {"token": long_lived, "expires_in": exchanged.get("expires_in"),
+                  "fb_user_id": _fb_user_id(long_lived)}
     return _save_accounts(state, tenant, pages, user_token)
+
+
+def _fb_user_id(user_token: str) -> str:
+    """App-scoped ID of the person who connected. Meta's data-deletion callback
+    and permission revoke both name the user by it. Best effort."""
+    try:
+        return str(MetaGraph(user_token, label="Meta OAuth").call("GET", "me", fields="id")["id"])
+    except Exception:
+        log.warning("Could not read the Meta user ID; data-deletion requests won't match these accounts")
+        return ""
 
 
 def _list_pages(user_token: str) -> list[dict]:
@@ -100,6 +114,8 @@ def _save_accounts(state: dict, tenant: Tenant, pages: list[dict], user_token: d
     user_id = state["uid"]
     saved = 0
     fb_extra = {"connected_by": user_id}
+    if user_token.get("fb_user_id"):
+        fb_extra["fb_user_id"] = user_token["fb_user_id"]
     if user_token.get("expires_in"):
         fb_extra["secondary_expires_at"] = (
             timezone.now() + timedelta(seconds=int(user_token["expires_in"]))
@@ -126,7 +142,9 @@ def _save_accounts(state: dict, tenant: Tenant, pages: list[dict], user_token: d
                     "access_token": token,
                     "token_expires_at": None,
                     "extra": {"connected_by": user_id, "page_id": page["id"],
-                              "login_type": "facebook"},
+                              "login_type": "facebook",
+                              **({"fb_user_id": user_token["fb_user_id"]}
+                                 if user_token.get("fb_user_id") else {})},
                     "status": SocialAccount.Status.ACTIVE,
                 },
             )

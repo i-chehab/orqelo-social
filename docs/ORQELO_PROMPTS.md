@@ -93,7 +93,8 @@ Goal: receive signed events from Social Studio and alert the tenant's admins.
    Empty secret = reject everything (fail closed). Bad signature = 401.
 3. Body: {"id": uuid, "type": str, "created_at": iso, "tenant_id": int, "data": {...}}
    Types: post_target.published, post_target.failed, post_target.in_inbox,
-   account.needs_reauth. data has post_id, target_id, platform, account_name,
+   account.needs_reauth, account.removed (data.reason "platform_data_deletion":
+   the person asked Meta to delete their data). data has post_id, target_id, platform, account_name,
    caption_preview, error, external_url (targets) or account_id, platform,
    account_name, status (accounts). Unknown types: 200 and ignore.
 4. Dedupe on X-Webhook-Event-Id with a unique row in webhook_events
@@ -104,6 +105,7 @@ Goal: receive signed events from Social Studio and alert the tenant's admins.
    (tenant_admin/admin/owner), DedupKey = event id.
      post_target.failed     -> email + in-app ("Post failed on <platform> <account>: <error>")
      account.needs_reauth   -> email + in-app ("Reconnect <platform> <account>")
+     account.removed        -> in-app ("<platform> <account> was removed at the owner's request")
      post_target.in_inbox   -> in-app only ("Finish posting in the TikTok app")
      post_target.published  -> in-app only
    Add en + ar text for these notifications wherever notification copy lives.
@@ -166,6 +168,8 @@ When done, list files changed, gates run and results.
 - **Prompt 4 — Dashboard views** (tenant-dashboard): views, routes, nav, i18n
   and an API service for `/api/social-studio/*`. I'll write it from this repo's
   screens once prompt 1 is merged, so it matches the real proxy.
-- **Prompt 5 — Plan limits and billing**: map plans to the `limits` claim and,
-  if it's a paid add-on, the Stripe item + the missing webhook sync + purchase UI.
+- **Prompt 5 — Plan limits, billing and tenant lifecycle**: map plans to the
+  `limits` claim; if it's a paid add-on, the Stripe item + the missing webhook
+  sync + purchase UI; and the suspend / resume / delete calls (integration plan
+  §5), which hang off the same billing and tenant events.
 - **Prompt 6 — Replace the old scheduler** (only if you choose replace).

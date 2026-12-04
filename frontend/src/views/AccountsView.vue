@@ -83,7 +83,7 @@ async function connect(provider: Provider) {
 }
 
 async function disconnect(a: SocialAccount) {
-  if (!window.confirm(t("Disconnect {name}? Scheduled posts to it will fail.", { name: a.display_name || t(PLATFORMS[a.platform].label) }))) return;
+  if (!window.confirm(t("Disconnect {name}? Its scheduled posts and posting history here are removed, and our access is revoked on the platform where it allows that.", { name: a.display_name || t(PLATFORMS[a.platform].label) }))) return;
   try {
     await api.accounts.remove(a.id);
     accounts.value = accounts.value.filter((x) => x.id !== a.id);

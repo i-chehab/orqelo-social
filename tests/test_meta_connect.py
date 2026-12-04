@@ -36,6 +36,7 @@ def state_from(url):
 def mock_meta(pages):
     responses.get(g("oauth/access_token"), json={"access_token": "SHORT"})
     responses.get(g("oauth/access_token"), json={"access_token": "LONG", "expires_in": 5183944})
+    responses.get(g("me"), json={"id": "FBU1"})
     return responses.get(g("me/accounts"), json={"data": pages})
 
 

@@ -43,6 +43,7 @@ TARGET_PUBLISHED = "post_target.published"
 TARGET_FAILED = "post_target.failed"
 TARGET_IN_INBOX = "post_target.in_inbox"
 ACCOUNT_NEEDS_REAUTH = "account.needs_reauth"
+ACCOUNT_REMOVED = "account.removed"  # data["reason"]: platform_data_deletion
 
 
 def enabled() -> bool:

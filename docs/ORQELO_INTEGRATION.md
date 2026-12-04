@@ -95,7 +95,8 @@ Two things must still be public on the Social Studio side:
   (tenant, provider `social_studio`, event_id). Answer 2xx for duplicates.
 - Body: `{"id", "type", "created_at", "tenant_id": <int>, "data": {...}}`. Types:
   `post_target.published`, `post_target.failed`, `post_target.in_inbox`,
-  `account.needs_reauth`.
+  `account.needs_reauth`, `account.removed` (`data.reason`:
+  `platform_data_deletion`, when the person asked Meta to delete their data).
 - Notify the tenant admins by copying `AIBudgetAlertService.sendAlert`
   (`SB/internal/services/ai_budget_alert_service.go:171-240`): email + in-app,
   `DedupKey` = event ID. Suggested rules: always for `failed` and
@@ -133,10 +134,21 @@ has the client (`AI_PROVIDER=orqelo`, `ORQELO_AI_URL`, `ORQELO_AI_KEY`).
   branding also lacks: the caller of the toggle, the Stripe webhook leg that
   revokes the override when the subscription item goes away, and a purchase UI.
 
-### 5. Repo gates
+### 5. Tenant lifecycle calls
+Orqelo calls this service with `Authorization: Bearer <SOCIAL_STUDIO_INTERNAL_KEY>`
+(this service's `ORQELO_INTERNAL_KEY`):
+- add-on cancelled, tenant suspended or delinquent → `POST /api/internal/tenants/{tid}/suspend/`
+- add-on back on → `POST /api/internal/tenants/{tid}/resume/`
+- tenant deleted → `DELETE /api/internal/tenants/{tid}/` (202, runs in the background)
+
+Call them from the same places that change the `social_studio` override or delete
+a tenant, through an outbox or retry, since they must not be lost.
+
+### 6. Repo gates
 - Declare every new env var in `SB/internal/secretsinventory/inventory.go`
   (SEC-001): `SOCIAL_STUDIO_URL`, `SOCIAL_STUDIO_JWT_SECRET`,
-  `SOCIAL_STUDIO_WEBHOOK_SECRET`, `SOCIAL_STUDIO_AI_KEY`, and the Stripe price ID
+  `SOCIAL_STUDIO_WEBHOOK_SECRET`, `SOCIAL_STUDIO_AI_KEY`,
+  `SOCIAL_STUDIO_INTERNAL_KEY`, and the Stripe price ID
   if used. None of them goes in a `VITE_*` variable.
 - Any new Orqelo table: RLS policy in the same migration plus a WF-001 line.
 - Audit log (COMP-003) for connect/disconnect account actions in the proxy.
@@ -177,3 +189,6 @@ has the client (`AI_PROVIDER=orqelo`, `ORQELO_AI_URL`, `ORQELO_AI_KEY`).
 - `X-Request-ID` is kept or generated, returned, and logged on every line.
 - `AI_PROVIDER=orqelo` client for the endpoint in §3.
 - Compose Redis runs with `noeviction` + AOF.
+- Suspend / resume / delete endpoints for §5, and Meta's data-deletion callback
+  (`/oauth/meta/data-deletion`, sends `account.removed`).
+- Disconnect revokes access at YouTube, TikTok and Meta where safe.

@@ -103,7 +103,8 @@ added to every log line.
 ### Events (this service → Orqelo)
 Set `ORQELO_WEBHOOK_URL` + `ORQELO_WEBHOOK_SECRET`. Events:
 `post_target.published`, `post_target.failed`, `post_target.in_inbox`,
-`account.needs_reauth` (sent once per transition). JSON body:
+`account.needs_reauth` (sent once per transition), `account.removed`
+(`data.reason`: `platform_data_deletion`). JSON body:
 `{"id", "type", "created_at", "tenant_id", "data": {...}}`.
 `tenant_id` is a number when Orqelo's ID is numeric. Headers follow Orqelo's
 INT-004 v2 contract, so its `VerifyV2` can check them:
@@ -113,6 +114,17 @@ it), `X-Webhook-Delivery-Id` (new per attempt) and `X-Webhook-Event-Type`.
 While rotating, set `ORQELO_WEBHOOK_SECRET_PREVIOUS` to also send
 `X-Webhook-Signature-V2-Previous`. Delivery is at-least-once with
 retries (`WEBHOOK_MAX_ATTEMPTS`) plus a resend sweep every 5 minutes.
+
+### Tenant lifecycle (Orqelo → this service)
+With `Authorization: Bearer <ORQELO_INTERNAL_KEY>` (routes answer 503 while it's
+unset):
+- `POST /api/internal/tenants/{tid}/suspend/`: users are refused and nothing
+  publishes. Works before the tenant's first visit too.
+- `POST /api/internal/tenants/{tid}/resume/`: back on; posts whose time passed
+  meanwhile are marked failed ("Missed"), never sent late.
+- `DELETE /api/internal/tenants/{tid}/`: 202; in the background, revoke every
+  connection, delete the media files, then all of the tenant's rows. Skipped if
+  the tenant was resumed before the job ran.
 
 ### AI captions
 `POST /api/v1/ai/captions/` with `{caption, platforms, format, language}`
@@ -194,6 +206,18 @@ Same flow for every provider (`meta`, `linkedin`, `youtube`, `tiktok`):
 browser lands on `return_url?{provider}=connected&count=N` or
 `?{provider}=error&reason=...`. The signed `state` is bound to the provider
 and expires after 15 minutes.
+
+**Disconnecting** (`DELETE /api/v1/accounts/{id}/`) revokes our access at the
+platform where it can (YouTube, TikTok, Meta), then deletes the tokens and the
+account's post records. The revoke is skipped while another connected account
+uses the same identity (same Meta user, or the same TikTok/YouTube account in
+another tenant), and its failure never blocks the disconnect. LinkedIn tokens are
+only deleted. A disconnect is refused while a post to that account is publishing.
+
+**Meta data deletion:** set the app's Data Deletion Request URL to
+`/oauth/meta/data-deletion`. A valid `signed_request` deletes every account that
+person connected (any tenant), sends `account.removed` to Orqelo, and answers
+with a status URL and confirmation code. The person is stored only as a hash.
 
 ### LinkedIn
 Products on the LinkedIn app: "Sign In with LinkedIn using OpenID Connect"

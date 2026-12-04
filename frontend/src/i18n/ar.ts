@@ -214,7 +214,7 @@ const ar: Record<string, string> = {
   "Connected": "مربوط",
   "Account disconnected.": "تم فصل الحساب.",
   "This platform's app keys aren't set on the server yet.": "مفاتيح تطبيق هذه المنصة غير مضبوطة على الخادم بعد.",
-  "Disconnect {name}? Scheduled posts to it will fail.": "فصل {name}؟ ستفشل المنشورات المجدولة عليه.",
+  "Disconnect {name}? Its scheduled posts and posting history here are removed, and our access is revoked on the platform where it allows that.": "فصل {name}؟ ستُحذف منشوراته المجدولة وسجل النشر هنا، ويُلغى وصولنا على المنصة حيث تسمح بذلك.",
   "{p}: connected {n} account.": "{p}: تم ربط حساب واحد.",
   "{p}: connected {n} accounts.": "{p}: تم ربط {n} حسابات.",
   "{n} more couldn't be added: your plan's account limit is reached.":

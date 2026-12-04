@@ -50,3 +50,15 @@ class SocialAccount(models.Model):
 
     def __str__(self):
         return f"{self.get_platform_display()}: {self.display_name or self.external_id}"
+
+
+class DataDeletionRequest(models.Model):
+    """A platform's request to delete one person's data (Meta's data-deletion
+    callback). The person is stored only as a hash."""
+
+    code = models.CharField(max_length=32, unique=True)  # confirmation code shown to the person
+    platform = models.CharField(max_length=20)
+    user_hash = models.CharField(max_length=64)  # sha256 of the platform's user ID
+    accounts_deleted = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)

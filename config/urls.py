@@ -6,11 +6,13 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
 from apps.accounts.api import SocialAccountViewSet
+from apps.accounts.deletion import meta_data_deletion, meta_data_deletion_status
 from apps.accounts.oauth.views import ConnectStart, oauth_callback
 from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
 from apps.posts.api import BulkImportView, MediaAssetViewSet, PostViewSet
+from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant
 
 def healthz(request):
     """Liveness + DB check for load balancers. No auth, no details."""
@@ -38,6 +40,11 @@ urlpatterns = [
     path("api/v1/queue/slots/", SlotsView.as_view(), name="queue-slots"),
     path("api/v1/queue/next/", NextSlotView.as_view(), name="queue-next"),
     path("api/v1/", include(router.urls)),
+    path("api/internal/tenants/<str:tid>/suspend/", SuspendTenant.as_view(), name="tenant-suspend"),
+    path("api/internal/tenants/<str:tid>/resume/", ResumeTenant.as_view(), name="tenant-resume"),
+    path("api/internal/tenants/<str:tid>/", DeleteTenant.as_view(), name="tenant-delete"),
+    path("oauth/meta/data-deletion", meta_data_deletion, name="meta-data-deletion"),
+    path("oauth/meta/data-deletion/<str:code>", meta_data_deletion_status, name="meta-data-deletion-status"),
     path("oauth/<str:provider>/callback", oauth_callback, name="oauth-callback"),
     path("api/schema/", SpectacularAPIView.as_view(permission_classes=[]), name="schema"),
     path(
