@@ -209,9 +209,67 @@ def test_refresh_rotates_refresh_token(tenant, tt, clip, fake_storage):
     assert tt.refresh_token == "R2" and tt.access_token == "NEW"
 
 
-def test_rejects_images(tenant, tt, image):
-    with pytest.raises(PermanentError, match="one video"):
+def test_images_need_photos_enabled(tenant, tt, image, settings):
+    settings.TIKTOK_PHOTOS = False
+    post = Post.objects.create(tenant=tenant, created_by="u1", format="feed", caption="x")
+    PostMedia.objects.create(post=post, asset=image, position=0)
+    t = PostTarget.objects.create(post=post, account=tt)
+    with pytest.raises(PermanentError, match="verified"):
+        TikTokAdapter(tt).validate(t)
+
+
+def test_reel_with_image_rejected(tenant, tt, image, settings):
+    settings.TIKTOK_PHOTOS = True
+    with pytest.raises(PermanentError, match="reel needs a video"):
         TikTokAdapter(tt).validate(target_for(tenant, tt, image))
+
+
+def photo_target(tenant, tt, images, caption="Winter menu\nAll week"):
+    post = Post.objects.create(tenant=tenant, created_by="u1", format="carousel", caption=caption)
+    for i, a in enumerate(images):
+        PostMedia.objects.create(post=post, asset=a, position=i)
+    return PostTarget.objects.create(post=post, account=tt)
+
+
+@responses.activate
+def test_photo_post_inbox(tenant, tt, image, settings):
+    settings.TIKTOK_PHOTOS = True
+    settings.TIKTOK_DIRECT_POST = False
+    init = responses.post(f"{API}/content/init/", json=ok({"publish_id": "ph1"}))
+    responses.post(f"{API}/status/fetch/", json=ok({"status": "SEND_TO_USER_INBOX"}))
+    r = TikTokAdapter(tt).publish(photo_target(tenant, tt, [image, image]))
+    assert r.status == "inbox" and r.external_post_id == "ph1"
+    b = json.loads(init.calls[0].request.body)
+    assert b["media_type"] == "PHOTO" and b["post_mode"] == "MEDIA_UPLOAD"
+    assert b["source_info"] == {"source": "PULL_FROM_URL", "photo_cover_index": 0,
+                                "photo_images": [image.public_url, image.public_url]}
+    assert b["post_info"] == {"title": "Winter menu", "description": "Winter menu\nAll week"}
+
+
+@responses.activate
+def test_photo_post_direct(tenant, tt, image, settings):
+    settings.TIKTOK_PHOTOS = True
+    settings.TIKTOK_DIRECT_POST = True
+    responses.post(f"{API}/creator_info/query/",
+                   json=ok({"privacy_level_options": ["SELF_ONLY", "PUBLIC_TO_EVERYONE"]}))
+    init = responses.post(f"{API}/content/init/", json=ok({"publish_id": "ph2"}))
+    responses.post(f"{API}/status/fetch/", json=ok({"status": "PUBLISH_COMPLETE"}))
+    t = photo_target(tenant, tt, [image])
+    t.options = {"privacy_level": "PUBLIC_TO_EVERYONE"}
+    r = TikTokAdapter(tt).publish(t)
+    assert r.status == "published"
+    b = json.loads(init.calls[0].request.body)
+    assert b["post_mode"] == "DIRECT_POST" and b["post_info"]["privacy_level"] == "PUBLIC_TO_EVERYONE"
+
+
+@responses.activate
+def test_unverified_domain_is_permanent(tenant, tt, image, settings):
+    settings.TIKTOK_PHOTOS = True
+    settings.TIKTOK_DIRECT_POST = False
+    responses.post(f"{API}/content/init/", status=403, json={
+        "data": {}, "error": {"code": "url_ownership_unverified", "message": "verify"}})
+    with pytest.raises(PermanentError, match="url_ownership_unverified"):
+        TikTokAdapter(tt).publish(photo_target(tenant, tt, [image]))
 
 
 def test_task_marks_inbox_status(tenant, tt, clip):

@@ -98,6 +98,9 @@ before uploads can be public. Also note the daily upload quota.
 5. Connect, post a short video. Expected result: target status **Sent to app
    inbox**, and a notification in the TikTok app to finish the post.
 6. Later: submit the app for audit; after approval set `TIKTOK_DIRECT_POST=true`.
+7. Photo posts: in the TikTok portal, verify the domain (DNS) or URL prefix of
+   `MEDIA_PUBLIC_BASE_URL`, then set `TIKTOK_PHOTOS=true`. A tunnel URL changes
+   on restart, so use a stable storage domain for this.
 
 ## When something fails
 

@@ -158,7 +158,9 @@ TikTok: one video (mp4/mov/webm), uploaded with FILE_UPLOAD in 10 MB chunks
 inbox as a draft (target status `in_inbox`); they finish posting in the app.
 Set `TIKTOK_DIRECT_POST=true` only after TikTok approves the audit; direct
 posts check the allowed `privacy_level` first (unaudited apps: `SELF_ONLY`).
-Photo posts aren't supported yet.
+Photo posts (1–35 images, feed or carousel) work once `TIKTOK_PHOTOS=true`:
+TikTok only pulls images from a URL whose domain or prefix you verified in its
+developer portal, so `MEDIA_PUBLIC_BASE_URL` must be on that domain.
 
 Meta downloads all media itself: `MEDIA_PUBLIC_BASE_URL` must be public, and
 for videos the host's robots.txt must allow `facebookexternalhit/1.1`.
@@ -223,7 +225,7 @@ through App Review before going live.
 ## Next steps
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
-3. TikTok photo posts;
+3. Analytics (post insights per platform).
 4. Per-tenant API rate limits.
 
 ## Error tracking

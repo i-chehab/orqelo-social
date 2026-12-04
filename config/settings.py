@@ -221,6 +221,9 @@ TIKTOK_OAUTH_REDIRECT_URI = env(
     "TIKTOK_OAUTH_REDIRECT_URI", default="https://localhost/oauth/tiktok/callback"
 )
 TIKTOK_DIRECT_POST = env.bool("TIKTOK_DIRECT_POST", default=False)
+# Photo posts: TikTok pulls images from MEDIA_PUBLIC_BASE_URL, whose domain or
+# URL prefix must be verified in the TikTok developer portal first.
+TIKTOK_PHOTOS = env.bool("TIKTOK_PHOTOS", default=False)
 
 # Hosts allowed in return_url (where the user lands after connecting).
 ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhost"])

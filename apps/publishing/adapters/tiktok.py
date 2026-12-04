@@ -38,6 +38,7 @@ MAX_POLLS = 60
 RETRY_CODES = {"rate_limit_exceeded", "internal_error", "spam_risk_too_many_pending_share"}
 AUTH_CODES = {"access_token_invalid", "scope_not_authorized"}
 VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
+MAX_PHOTOS = 35
 
 
 def chunk_plan(size: int) -> tuple[int, int]:
@@ -56,13 +57,30 @@ def chunk_range(i: int, chunk: int, count: int, size: int) -> tuple[int, int]:
 
 class TikTokAdapter(BaseAdapter):
     platform = "tiktok"
-    supported_formats = {Post.Format.REEL, Post.Format.FEED}
+    supported_formats = {Post.Format.REEL, Post.Format.FEED, Post.Format.CAROUSEL}
+
+    @staticmethod
+    def is_photo_post(media) -> bool:
+        return bool(media) and all(m.kind == MediaAsset.Kind.IMAGE for m in media)
 
     def validate(self, target):
         super().validate(target)
         media = self.media_of(target.post)
+        if self.is_photo_post(media):
+            if target.post.format == Post.Format.REEL:
+                raise PermanentError("A TikTok reel needs a video.")
+            if not settings.TIKTOK_PHOTOS:
+                raise PermanentError(
+                    "TikTok photo posts need the media domain verified with TikTok "
+                    "(then set TIKTOK_PHOTOS=true)."
+                )
+            if len(media) > MAX_PHOTOS:
+                raise PermanentError(f"TikTok photo posts take up to {MAX_PHOTOS} images.")
+            return
+        if target.post.format == Post.Format.CAROUSEL:
+            raise PermanentError("TikTok carousels take images only.")
         if len(media) != 1 or media[0].kind != MediaAsset.Kind.VIDEO:
-            raise PermanentError("TikTok needs exactly one video (photo posts aren't supported yet).")
+            raise PermanentError("TikTok needs one video, or images for a photo post.")
         if media[0].mime_type not in VIDEO_TYPES:
             raise PermanentError("TikTok accepts mp4, mov or webm.")
         if not media[0].size_bytes:
@@ -105,7 +123,13 @@ class TikTokAdapter(BaseAdapter):
         if not isinstance(target.state, dict):
             target.state = {}
         state = target.state
-        asset = self.media_of(target.post)[0]
+        media = self.media_of(target.post)
+        if self.is_photo_post(media):
+            if not state.get("publish_id"):
+                self._init_photos(target, media, state)
+                state["polls"] = 0
+            return self._poll(state)
+        asset = media[0]
 
         if not state.get("uploaded"):
             if not state.get("publish_id"):
@@ -137,6 +161,32 @@ class TikTokAdapter(BaseAdapter):
             data = self._call("inbox/video/init/", {"source_info": source})
         state.update(publish_id=data["publish_id"], upload_url=data["upload_url"],
                      chunk=chunk, count=count, next_chunk=0)
+
+    def _init_photos(self, target, media, state):
+        """Photos can only be pulled by TikTok from a URL on a verified domain."""
+        caption = target.caption or ""
+        post_info = {
+            "title": (target.options.get("title") or caption.split("\n", 1)[0])[:90],
+            "description": caption[:4000],
+        }
+        if settings.TIKTOK_DIRECT_POST:
+            post_info.update(
+                privacy_level=self._privacy(target),
+                disable_comment=bool(target.options.get("disable_comment", False)),
+                auto_add_music=bool(target.options.get("auto_add_music", True)),
+            )
+        data = self._call("content/init/", {
+            "media_type": "PHOTO",
+            "post_mode": "DIRECT_POST" if settings.TIKTOK_DIRECT_POST else "MEDIA_UPLOAD",
+            "post_info": post_info,
+            "source_info": {
+                "source": "PULL_FROM_URL",
+                "photo_images": [m.public_url for m in media],
+                "photo_cover_index": 0,
+            },
+        })
+        state["publish_id"] = data["publish_id"]
+        state["uploaded"] = True
 
     def _privacy(self, target) -> str:
         info = self._call("creator_info/query/", {})

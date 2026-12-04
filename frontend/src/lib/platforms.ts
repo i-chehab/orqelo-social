@@ -15,7 +15,7 @@ export const PLATFORMS: Record<Platform, PlatformInfo> = {
   facebook: { label: "Facebook Page", provider: "meta", color: "#3B5FC0", formats: ["feed", "carousel", "reel", "story"], captionLimit: 63206 },
   linkedin: { label: "LinkedIn", provider: "linkedin", color: "#1F6FA8", formats: ["feed", "carousel"], captionLimit: 3000 },
   youtube: { label: "YouTube", provider: "youtube", color: "#C23B32", formats: ["feed", "reel"], captionLimit: 5000 },
-  tiktok: { label: "TikTok", provider: "tiktok", color: "#2B2B33", formats: ["feed", "reel"], captionLimit: 2200 },
+  tiktok: { label: "TikTok", provider: "tiktok", color: "#2B2B33", formats: ["feed", "carousel", "reel"], captionLimit: 2200 },
 };
 
 export const PROVIDERS: { id: Provider; label: string; covers: string }[] = [
@@ -97,8 +97,12 @@ export function checkPlatform(platform: Platform, format: PostFormat, media: Pic
       if (n > 1) return "Use carousel for several images";
       return n === 0 && !caption.trim() ? "Write something" : null;
     case "youtube":
-    case "tiktok":
       return n === 1 && videos === 1 ? null : "Needs exactly one video";
+    case "tiktok":
+      // Photo posts (1–35 images) need TikTok domain verification on the server.
+      if (format !== "reel" && n >= 1 && n <= 35 && videos === 0) return null;
+      if (format === "carousel") return "Needs 1–35 images";
+      return n === 1 && videos === 1 ? null : "Needs one video, or images for a photo post";
   }
 }
 

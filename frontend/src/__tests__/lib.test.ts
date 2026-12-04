@@ -22,7 +22,9 @@ describe("checkPlatform mirrors the backend adapters", () => {
     ["linkedin", "carousel", [img, img], "", null],
     ["youtube", "reel", [vid], "", null],
     ["youtube", "feed", [img], "", "Needs exactly one video"],
-    ["tiktok", "reel", [vid, vid], "", "Needs exactly one video"],
+    ["tiktok", "reel", [vid, vid], "", "Needs one video, or images for a photo post"],
+    ["tiktok", "carousel", [img, img], "", null],
+    ["tiktok", "reel", [img], "", "Needs one video, or images for a photo post"],
   ] as const)("%s %s", (platform, format, media, caption, expected) => {
     expect(checkPlatform(platform, format, [...media], caption)).toBe(expected);
   });
