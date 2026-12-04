@@ -120,6 +120,12 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Orqelo Social API",
     "DESCRIPTION": "Multi-platform social post scheduler (Orqelo add-on).",
     "VERSION": "0.1.0",
+    # Stable enum names in the schema (and the generated TS types), so adding
+    # another model with a same-named field doesn't rename existing ones.
+    "ENUM_NAME_OVERRIDES": {
+        "MediaAssetKindEnum": "apps.posts.models.MediaAsset.Kind",
+        "SnippetKindEnum": "apps.posts.models.Snippet.Kind",
+    },
 }
 
 # Tokens issued by Orqelo. HS256 with a shared secret for now; switch to RS256
