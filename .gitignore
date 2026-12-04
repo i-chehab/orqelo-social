@@ -7,3 +7,7 @@ staticfiles/
 node_modules/
 frontend/dist/
 dump.rdb
+
+# deployment
+deploy/.env.orqelo
+backups/

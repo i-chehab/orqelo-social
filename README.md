@@ -320,6 +320,12 @@ after publishing (`PostMetric`, kinds `d1`/`d7`). Collected today:
 - LinkedIn and TikTok: not yet (each needs another permission).
 Metrics a platform doesn't report are left out (shown as "—"), not counted as 0.
 
+## Deploying next to Orqelo
+[deploy/RUNBOOK.md](deploy/RUNBOOK.md): compose file for the Orqelo host (own
+Postgres and Redis, private network, nothing published), nginx block exposing
+only the OAuth callbacks, env template, backups and restore, secret rotation,
+and what to check when something is wrong.
+
 ## Monitoring (Prometheus)
 Set `METRICS_TOKEN` and scrape `GET /metrics` with `Authorization: Bearer <token>`
 (unset: 404). Values are read from the database on each scrape, so they are

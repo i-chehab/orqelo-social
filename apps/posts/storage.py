@@ -20,6 +20,7 @@ def _client():
         endpoint_url=cfg["ENDPOINT_URL"],
         aws_access_key_id=cfg["ACCESS_KEY"],
         aws_secret_access_key=cfg["SECRET_KEY"],
+        region_name=cfg.get("REGION") or None,
     )
 
 

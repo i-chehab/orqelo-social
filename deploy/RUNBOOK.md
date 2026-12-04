@@ -1,0 +1,117 @@
+# Runbook: Social Studio on the Orqelo host
+
+For the Docker Compose host that runs Orqelo staging (DigitalOcean, behind
+Cloudflare). Files: `deploy/docker-compose.orqelo.yml`, `deploy/env.orqelo.example`,
+`deploy/nginx/social-studio.conf`, `deploy/backup.sh`.
+
+**Not yet tried on a real host.** In development the compose file renders, the
+nginx block passes `nginx -t` and routes correctly, gunicorn starts with its
+config, and a backup restores with identical row counts. The Docker images
+themselves have not been built here (the sandbox can't reach Docker Hub): the
+first build on the host is the first build.
+
+## What runs
+
+| Service | Role | Reachable from |
+|---|---|---|
+| `social-api` | Django + gunicorn (gthread, 300 s timeout for big uploads) | Docker network only, as `http://social-api:8000` |
+| `social-worker` | Celery: publishing, analytics, webhooks, cleanup | — |
+| `social-beat` | Celery beat: the schedule. **Exactly one.** | — |
+| `social-migrate` | runs migrations, then exits; the others wait for it | — |
+| `social-db` | Postgres 17, own volume | — |
+| `social-redis` | broker, `noeviction` + AOF, password | — |
+
+Public, through Orqelo's nginx: only `/oauth/*` (platform callbacks, Meta data
+deletion) and `/healthz` on `studio.orqelo.com`. The API, `/metrics` and
+`/admin` are not public.
+
+## First deploy
+
+1. DNS: `studio.orqelo.com` → the host (through Cloudflare, like the others).
+   Certificate in Orqelo's nginx `ssl/` folder.
+2. R2: a new bucket (e.g. `orqelo-social-studio`) with a **public custom
+   domain** (e.g. `media-studio.orqelo.com`): Instagram and TikTok fetch media
+   by URL. An R2 API token scoped to that bucket only.
+3. On the host:
+   ```bash
+   git clone git@github.com:i-chehab/orqelo-social.git /opt/orqelo-social
+   cd /opt/orqelo-social
+   cp deploy/env.orqelo.example deploy/.env.orqelo && chmod 600 deploy/.env.orqelo
+   # fill it in; ORQELO_NETWORK from `docker network ls` (Orqelo's compose network)
+   docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d --build
+   docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo ps
+   ```
+4. Orqelo's nginx: add `deploy/nginx/social-studio.conf`, make sure the nginx
+   container is on the same network, then `nginx -t` and reload.
+5. Orqelo's backend env: `SOCIAL_STUDIO_URL=http://social-api:8000` and the
+   shared secrets (same values as in `.env.orqelo`).
+6. Platform consoles: the four redirect URIs on `https://studio.orqelo.com/oauth/<provider>/callback`,
+   and Meta's Data Deletion Request URL `https://studio.orqelo.com/oauth/meta/data-deletion`.
+7. Check:
+   ```bash
+   curl -fsS https://studio.orqelo.com/healthz                  # {"ok": true}
+   docker compose ... exec social-api python manage.py check --deploy
+   # expected: only W005/W021 (HSTS subdomains/preload: Orqelo's call for orqelo.com)
+   docker compose ... logs -f social-worker social-beat         # beat ticks every 30 s
+   ```
+8. Cron the backup (below) and add the Prometheus scrape (below).
+
+## Deploy a new version
+
+```bash
+cd /opt/orqelo-social && git pull
+docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d --build
+```
+`social-migrate` runs first; the API, worker and beat restart after it
+succeeds. The worker gets 2 minutes to finish an upload in progress.
+A target that was mid-publish when its worker died is marked failed after 20
+minutes and never retried on its own, so nothing posts twice.
+
+Rollback: `git checkout <previous tag>` and the same `up -d --build`. If the
+new version ran a migration, restore the backup taken before the deploy
+(migrations are not written to be reversed).
+
+## Backups
+
+```bash
+deploy/backup.sh                      # ./backups/social-YYYYmmdd-HHMM.sql.gz, keeps 14 days
+# cron: 17 3 * * *  cd /opt/orqelo-social && deploy/backup.sh >> /var/log/social-backup.log 2>&1
+```
+Copy `backups/` off the host too. Media lives in R2 and isn't in these backups.
+
+Restore:
+```bash
+docker compose ... stop social-api social-worker social-beat
+zcat backups/social-<stamp>.sql.gz | docker compose ... exec -T social-db psql -U social -d social -v ON_ERROR_STOP=1
+docker compose ... start social-api social-worker social-beat
+```
+Keep `TOKEN_ENCRYPTION_KEYS` with the backups (separately): without the key,
+the restored account tokens can't be decrypted and every account must reconnect.
+
+## Monitoring
+
+Prometheus scrapes `http://social-api:8000/metrics` with
+`Authorization: Bearer $METRICS_TOKEN` (the README lists metrics and suggested
+alerts). Errors go to Sentry if `SENTRY_DSN` is set. Logs: `docker compose ...
+logs`; each line carries `rid=` (the request ID Orqelo sent).
+
+## Rotating secrets
+
+| Secret | How |
+|---|---|
+| `TOKEN_ENCRYPTION_KEYS` | put the new key **first**, keep the old one after a comma, deploy; tokens re-encrypt as they refresh. Drop the old key only after every account has refreshed or reconnected. |
+| `ORQELO_WEBHOOK_SECRET` | move the current value to `ORQELO_WEBHOOK_SECRET_PREVIOUS`, set the new one, deploy; update Orqelo; then clear `_PREVIOUS`. |
+| `ORQELO_JWT_KEY`, `ORQELO_INTERNAL_KEY`, `METRICS_TOKEN` | no overlap: change both sides together, in a quiet minute. |
+| Platform app secrets | change in the console and `.env.orqelo`, deploy. |
+
+## When something is wrong
+
+| Symptom | Look at |
+|---|---|
+| Posts stay "scheduled" past their time | `dispatch_lag_seconds`; is `social-beat` running (one copy)? Is the tenant suspended? |
+| Posts stay "queued" | `queue_wait_seconds`; worker logs; Redis up? |
+| Worker logs "Broker Redis uses maxmemory-policy=..." | the broker can drop jobs: fix the Redis config |
+| Orqelo gets no alerts | `webhooks_pending`, `webhooks_given_up`; `ORQELO_WEBHOOK_URL` reachable from `social-api`? |
+| Proxied calls from Orqelo get 400 | `social-api` missing from `DJANGO_ALLOWED_HOSTS` |
+| OAuth returns `?error=` | the reason in the URL; redirect URI in the platform console must match exactly |
+| Instagram/TikTok can't fetch media | `MEDIA_PUBLIC_BASE_URL` must be public https; open one file's URL in a browser |

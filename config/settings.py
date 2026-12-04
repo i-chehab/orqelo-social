@@ -90,7 +90,11 @@ CORS_URLS_REGEX = r"^/api/.*$"
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
-    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+    # The API and /metrics are called service-to-service on a private network
+    # (Orqelo's backend, Prometheus) over plain HTTP. Redirecting them would
+    # break those calls and protect nothing: a bearer token sent over HTTP is
+    # already sent. Browser-facing routes (/oauth/, /admin/) still redirect.
+    SECURE_REDIRECT_EXEMPT = [r"^healthz$", r"^metrics$", r"^api/"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=60 * 60 * 24 * 30)
@@ -171,6 +175,8 @@ S3 = {
     "ACCESS_KEY": env("S3_ACCESS_KEY", default="minioadmin"),
     "SECRET_KEY": env("S3_SECRET_KEY", default="minioadmin"),
     "BUCKET": env("S3_BUCKET", default="orqelo-social"),
+    # Cloudflare R2: "auto" (the SDK needs a region; R2 ignores it). Empty = SDK default.
+    "REGION": env("S3_REGION", default=""),
     "PUBLIC_BASE_URL": env("MEDIA_PUBLIC_BASE_URL", default="http://localhost:9000/orqelo-social"),
 }
 

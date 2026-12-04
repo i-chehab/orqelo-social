@@ -224,3 +224,17 @@ def test_request_id_echoed_or_generated(api):
     assert r["X-Request-ID"] == "orq-abc.123"
     r = api().get("/api/v1/posts/", HTTP_X_REQUEST_ID="bad id\nwith newline")
     assert r["X-Request-ID"] != "bad id\nwith newline" and len(r["X-Request-ID"]) == 32
+
+
+def test_production_redirects_browser_routes_not_service_calls(client, settings):
+    import re
+    settings.SECURE_SSL_REDIRECT = True
+    settings.SECURE_REDIRECT_EXEMPT = [r"^healthz$", r"^metrics$", r"^api/"]
+    assert client.get("/api/v1/posts/").status_code == 401      # served over http
+    assert client.get("/healthz").status_code == 200
+    r = client.get("/oauth/meta/callback")
+    assert r.status_code == 301 and r["Location"].startswith("https://")
+    from django.conf import settings as real
+    # the exemptions in settings.py match what this test assumes
+    src = open(real.BASE_DIR / "config" / "settings.py").read()
+    assert re.search(r'SECURE_REDIRECT_EXEMPT = \[r"\^healthz\$", r"\^metrics\$", r"\^api/"\]', src)
