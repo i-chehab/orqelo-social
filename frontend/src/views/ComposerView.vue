@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
+import PostPreview from "../components/PostPreview.vue";
 import { buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
 import { ACCEPT, checkFile, fmtDuration, readMeta } from "../lib/media";
@@ -11,6 +12,7 @@ import { toast } from "../lib/toast";
 
 const props = defineProps<{ id?: string }>();
 const router = useRouter();
+const route = useRoute();
 const createdId = ref<number | null>(null); // set if "Publish now" created a post but then failed
 const editingId = computed(() => (props.id ? Number(props.id) : createdId.value));
 
@@ -222,12 +224,13 @@ onMounted(async () => {
   try {
     accounts.value = (await api.accounts.list()).results;
     api.usage().then((u) => (usage.value = u)).catch(() => {});
-    if (editingId.value) {
-      const post = await api.posts.get(editingId.value);
+    const sourceId = editingId.value ?? (route.query.from ? Number(route.query.from) : null);
+    if (sourceId) {
+      const post = await api.posts.get(sourceId);
       format.value = post.format;
       caption.value = post.caption;
       selected.value = post.targets.map((t) => t.account);
-      when.value = toLocalInput(post.scheduled_at);
+      if (editingId.value) when.value = toLocalInput(post.scheduled_at); // duplicates start unscheduled
       Object.assign(options, optionsFromTargets(post.targets));
       for (const t of post.targets) if (t.caption_override) captions[t.account] = t.caption_override;
       showPerAccount.value = post.targets.some((t) => t.caption_override);
@@ -236,7 +239,9 @@ onMounted(async () => {
         uploading: false, duration: m.duration_seconds,
       }));
       const editable = ["draft", "scheduled", "failed", "cancelled"];
-      locked.value = post.targets.some((t) => !editable.includes(t.status));
+      locked.value = !!editingId.value && post.targets.some((t) => !editable.includes(t.status));
+      // a duplicate can't target accounts that were disconnected since
+      if (!editingId.value) selected.value = selected.value.filter((id) => usable.value.some((a) => a.id === id));
     } else if (usable.value.length === 1) {
       selected.value = [usable.value[0].id];
     }
@@ -254,7 +259,7 @@ const minWhen = toLocalInput(new Date().toISOString());
   <main class="page">
     <div class="page-head">
       <div>
-        <h1>{{ editingId ? "Edit post" : "New post" }}</h1>
+        <h1>{{ editingId ? "Edit post" : route.query.from ? "Duplicate post" : "New post" }}</h1>
         <p>Write once, send to every account you pick.</p>
       </div>
     </div>
@@ -471,6 +476,10 @@ const minWhen = toLocalInput(new Date().toISOString());
             AI captions: {{ usage.ai_captions_per_month.used }} of {{ usage.ai_captions_per_month.limit }} this month.
           </p>
         </section>
+        <PostPreview
+          :accounts="chosen" :format="format" :caption="caption" :captions="captions"
+          :media="items.filter((i) => !i.error).map((i) => ({ kind: i.kind, preview: i.preview }))"
+        />
       </aside>
     </div>
   </main>
@@ -479,7 +488,7 @@ const minWhen = toLocalInput(new Date().toISOString());
 <style scoped>
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-.side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 16px; }
+.side { display: flex; flex-direction: column; gap: 16px; }
 .block { padding: 18px; }
 .block-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .banner { background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 16px; font-weight: 550; }

@@ -37,7 +37,8 @@ Tests: `pytest` (needs Postgres, because the dispatcher uses `SKIP LOCKED`).
 Vue 3 + Vite + TypeScript. Pages: **Posts** (month calendar and list with
 Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
 accounts, format, caption, media upload, per-platform options, live checks per
-account, schedule / publish now / draft), **Accounts** (connect, reconnect,
+account, AI captions per platform, an approximate preview per account,
+schedule / publish now / draft, duplicate an existing post), **Accounts** (connect, reconnect,
 disconnect, expiry warnings).
 
 ```bash
@@ -226,7 +227,6 @@ through App Review before going live.
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. Analytics (post insights per platform).
-4. Per-tenant API rate limits.
 
 ## Error tracking
 Set `SENTRY_DSN` to send errors to Sentry (Django + Celery). User info,

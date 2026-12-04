@@ -88,6 +88,7 @@ function remove() {
         <button v-if="editable" class="btn" :disabled="busy" @click="router.push({ name: 'edit', params: { id: String(post.id) } })">Edit</button>
         <button v-if="editable" class="btn" :disabled="busy" @click="publishNow">{{ retryable ? "Retry now" : "Publish now" }}</button>
         <button v-if="cancellable" class="btn" :disabled="busy" @click="cancel">Cancel</button>
+        <button class="btn" :disabled="busy" @click="router.push({ name: 'compose', query: { from: String(post.id) } })">Duplicate</button>
         <span class="spacer" />
         <button v-if="editable" class="btn danger" :disabled="busy" @click="remove">Delete</button>
       </footer>
