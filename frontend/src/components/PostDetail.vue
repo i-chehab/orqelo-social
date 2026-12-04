@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { toast } from "../lib/toast";
 import PlatformLabel from "./PlatformLabel.vue";
 import StatusBadge from "./StatusBadge.vue";
+import { vDialog } from "../lib/dialog";
 
 const props = defineProps<{ post: Post }>();
 const emit = defineEmits<{ close: []; changed: [post: Post | null] }>();
@@ -70,7 +71,7 @@ function remove() {
 
 <template>
   <div class="scrim" @click.self="emit('close')">
-    <aside class="drawer card" role="dialog" :aria-label="$t('Post details')">
+    <aside v-dialog="() => emit('close')" class="drawer card" role="dialog" :aria-label="$t('Post details')">
       <header class="head">
         <div>
           <h2>{{ $t(FORMAT_LABELS[post.format]) }}</h2>

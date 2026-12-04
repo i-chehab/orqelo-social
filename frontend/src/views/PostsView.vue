@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, type Post, type SocialAccount, type TargetStatus } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
@@ -183,7 +183,27 @@ async function onDrop(d: Date) {
   } catch (e) {
     toast((e as Error).message, "bad", 7000);
   }
-  load();
+  await load();
+}
+
+/** Keyboard alternative to dragging: Shift + arrows move a post by a day (←/→)
+ * or a week (↑/↓). Arrows follow the page direction in Arabic. */
+const KEY_STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+async function onEventKey(e: KeyboardEvent, p: Post) {
+  // Shift, not Alt: Alt+←/→ is the browser's Back/Forward on Windows and Linux.
+  if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !(e.key in KEY_STEP) || !p.scheduled_at) return;
+  e.preventDefault();
+  if (!movable(p)) return toast(t("This post can't be moved: it's publishing or already sent."), "bad");
+  const rtl = document.documentElement.dir === "rtl";
+  const step = e.key === "ArrowLeft" || e.key === "ArrowRight" ? KEY_STEP[e.key] * (rtl ? -1 : 1) : KEY_STEP[e.key];
+  const [y, m, d] = dayKey(p.scheduled_at).split("-").map(Number);
+  const target = new Date(y, m - 1, d + step);
+  dragging.value = p;
+  await onDrop(target);
+  if (target.getMonth() !== month.value.getMonth() && !days.value.some((x) => calendarKey(x) === calendarKey(target)))
+    month.value = startOfMonth(target);
+  await nextTick();
+  document.querySelector<HTMLElement>(`.ev[data-post-id="${p.id}"]`)?.focus();
 }
 
 function shiftMonth(n: number) {
@@ -243,7 +263,7 @@ onMounted(async () => {
         <span class="spacer" />
         <span v-if="loading" class="muted">{{ $t("Loading…") }}</span>
       </div>
-      <p class="hint drag-hint">{{ $t("Drag a scheduled post to another day to move it.") }}</p>
+      <p class="hint drag-hint">{{ $t("Drag a scheduled post to another day to move it, or focus it and press Shift + arrow keys.") }}</p>
       <div class="grid">
         <div v-for="w in WEEKDAYS" :key="w" class="wd">{{ w }}</div>
         <div
@@ -256,6 +276,10 @@ onMounted(async () => {
             v-for="p in byDay.get(calendarKey(d)) ?? []" :key="p.id"
             class="ev" :class="[STATUS_TONE[overall(p)], { movable: movable(p) }]" :title="p.caption"
             :draggable="movable(p)" @dragstart="onDragStart($event, p)" @dragend="dragging = null; dropDay = null"
+            :data-post-id="p.id"
+            :aria-label="`${fmtDateTime(p.scheduled_at!)} · ${p.caption || $t(FORMAT_LABELS[p.format])}`"
+            :aria-keyshortcuts="movable(p) ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined"
+            @keydown="onEventKey($event, p)"
             @click="select(p)"
           >
             <span class="t">{{ fmtTime(p.scheduled_at!) }}</span>

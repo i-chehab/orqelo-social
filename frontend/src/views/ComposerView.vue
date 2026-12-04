@@ -8,6 +8,7 @@ import { timeZone } from "../lib/tz";
 import { insertSnippet } from "../lib/snippets";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
+import { vDialog } from "../lib/dialog";
 import PostPreview from "../components/PostPreview.vue";
 import { AI_LABEL_PLATFORMS, buildPostInput, defaultOptions, linkProblem, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
@@ -779,7 +780,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
       </aside>
     </div>
     <div v-if="libraryOpen" class="modal-scrim" @click.self="libraryOpen = false">
-      <div class="modal card" role="dialog" :aria-label="$t('Pick from media library')">
+      <div v-dialog="() => (libraryOpen = false)" class="modal card" role="dialog" :aria-label="$t('Pick from media library')">
         <div class="modal-head">
           <h2>{{ $t("Media library") }}</h2>
           <button class="btn ghost sm" :aria-label="$t('Close')" @click="libraryOpen = false">✕</button>
