@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeZone } from "../lib/tz";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api, type ImportResult, type SocialAccount } from "../api";
@@ -8,7 +9,7 @@ import { tn } from "../i18n";
 import { toast } from "../lib/toast";
 
 const router = useRouter();
-const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const tz = timeZone; // business time zone (falls back to the browser's)
 const file = ref<File | null>(null);
 const result = ref<ImportResult | null>(null);
 const busy = ref(false);
@@ -51,7 +52,7 @@ async function preview() {
   if (!file.value) return;
   busy.value = true;
   try {
-    result.value = await api.bulkImport(file.value, tz, false);
+    result.value = await api.bulkImport(file.value, tz.value, false);
   } catch (e) {
     toast((e as Error).message, "bad", 7000);
   } finally {
@@ -63,7 +64,7 @@ async function commit() {
   if (!file.value) return;
   busy.value = true;
   try {
-    result.value = await api.bulkImport(file.value, tz, true);
+    result.value = await api.bulkImport(file.value, tz.value, true);
     toast(tn(result.value.valid, "Scheduled {n} post.", "Scheduled {n} posts."), "good");
   } catch (e) {
     toast((e as Error).message, "bad", 7000);

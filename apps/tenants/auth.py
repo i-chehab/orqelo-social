@@ -5,6 +5,8 @@ Expected claims:
     tid  - Orqelo tenant ID (Orqelo uses integers; strings also accepted)
     name - tenant display name (optional)
     user_name - the user's display name (optional; shown in post activity)
+    tz - the business's IANA time zone, e.g. "Asia/Beirut" (optional; the
+         calendar, composer, queue and CSV import use it)
     limits - plan limits (optional), e.g. {"accounts": 5, "posts_per_month": 300,
              "ai_captions_per_month": 100}; a missing key means unlimited
     iss, aud, exp - standard
@@ -17,6 +19,18 @@ from django.conf import settings
 from rest_framework import authentication, exceptions, permissions
 
 from .models import Tenant
+
+
+def valid_timezone(name: str) -> bool:
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    if not name or len(name) > 64:
+        return False
+    try:
+        ZoneInfo(name)
+        return True
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
 
 
 @dataclass
@@ -60,10 +74,17 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
         )
         if not tenant.is_active:
             raise exceptions.AuthenticationFailed("Tenant is disabled.")
+        changed = []
         limits = claims.get("limits")
         if isinstance(limits, dict) and limits != tenant.limits:
             tenant.limits = limits
-            tenant.save(update_fields=["limits"])
+            changed.append("limits")
+        tz = claims.get("tz")
+        if isinstance(tz, str) and tz != tenant.timezone and valid_timezone(tz):
+            tenant.timezone = tz
+            changed.append("timezone")
+        if changed:
+            tenant.save(update_fields=changed)
         user_name = claims.get("user_name")
         return OrqeloPrincipal(
             user_id=str(claims["sub"]), tenant=tenant,

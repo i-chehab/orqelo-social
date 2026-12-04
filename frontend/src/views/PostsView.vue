@@ -6,6 +6,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import PostDetail from "../components/PostDetail.vue";
 import StatusBadge from "../components/StatusBadge.vue";
 import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
+import { calendarKey, dayKey, startOfDayIn, timeZone, todayIn } from "../lib/tz";
 import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 import { toast } from "../lib/toast";
@@ -27,20 +28,20 @@ const WEEKDAYS = computed(() => Array.from({ length: 7 }, (_, i) => weekdayName(
 
 const view = computed<View>(() => (route.query.view === "list" ? "list" : "calendar"));
 const tab = computed<Tab>(() => (TABS.some((t) => t.id === route.query.tab) ? (route.query.tab as Tab) : "upcoming"));
-const month = ref(startOfMonth(new Date()));
+const month = ref(startOfMonth(todayIn()));
 const posts = ref<Post[]>([]);
 const loading = ref(false);
 const error = ref("");
 const open = ref<Post | null>(null);
-const today = new Date();
+// Calendar days are days in the business time zone.
+const today = computed(() => todayIn(timeZone.value));
 
 const days = computed(() => monthGrid(month.value));
 const byDay = computed(() => {
   const map = new Map<string, Post[]>();
   for (const p of posts.value) {
     if (!p.scheduled_at) continue;
-    const d = new Date(p.scheduled_at);
-    const key = d.toDateString();
+    const key = dayKey(p.scheduled_at);
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(p);
   }
@@ -64,8 +65,8 @@ async function load() {
   try {
     if (view.value === "calendar") {
       const grid = days.value;
-      const from = grid[0];
-      const to = new Date(grid[41].getFullYear(), grid[41].getMonth(), grid[41].getDate() + 1);
+      const from = startOfDayIn(grid[0]);
+      const to = startOfDayIn(new Date(grid[41].getFullYear(), grid[41].getMonth(), grid[41].getDate() + 1));
       posts.value = (await api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 })).results;
     } else {
       const t = TABS.find((x) => x.id === tab.value)!;
@@ -111,7 +112,7 @@ function shiftMonth(n: number) {
   month.value = addMonths(month.value, n);
 }
 
-watch([view, tab, month], load);
+watch([view, tab, month, timeZone], load);
 // Links into this page (notifications, analytics) may change ?open= while it's open.
 watch(() => route.query.open, (id) => {
   if (id) openPost(Number(id));
@@ -146,7 +147,7 @@ onMounted(async () => {
         <button class="btn ghost sm" :aria-label="$t('Previous month')" @click="shiftMonth(-1)"><span class="flip">‹</span></button>
         <h2>{{ fmtMonth(month) }}</h2>
         <button class="btn ghost sm" :aria-label="$t('Next month')" @click="shiftMonth(1)"><span class="flip">›</span></button>
-        <button class="btn sm" @click="month = startOfMonth(new Date())">{{ $t("Today") }}</button>
+        <button class="btn sm" @click="month = startOfMonth(todayIn())">{{ $t("Today") }}</button>
         <span class="spacer" />
         <span v-if="loading" class="muted">{{ $t("Loading…") }}</span>
       </div>
@@ -158,7 +159,7 @@ onMounted(async () => {
         >
           <span class="num">{{ d.getDate() }}</span>
           <button
-            v-for="p in byDay.get(d.toDateString()) ?? []" :key="p.id"
+            v-for="p in byDay.get(calendarKey(d)) ?? []" :key="p.id"
             class="ev" :class="STATUS_TONE[overall(p)]" :title="p.caption" @click="select(p)"
           >
             <span class="t">{{ fmtTime(p.scheduled_at!) }}</span>

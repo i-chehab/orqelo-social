@@ -453,8 +453,8 @@ export interface components {
         BulkImportInput: {
             /** Format: uri */
             file: string;
-            /** @default UTC */
-            timezone: string;
+            /** @description IANA zone for times without an offset; default: the business time zone, else UTC */
+            timezone?: string;
             /** @default false */
             commit: boolean;
         };
@@ -714,6 +714,8 @@ export interface components {
             linkedin_organizations: boolean;
             analytics_meta: boolean;
             ai_captions: boolean;
+            /** @description The business time zone, or "" if Orqelo sent none */
+            timezone: string;
         };
         Slot: {
             weekday: number;

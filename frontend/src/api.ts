@@ -143,6 +143,8 @@ export interface ServerConfig {
   linkedin_organizations: boolean;
   analytics_meta: boolean;
   ai_captions: boolean;
+  /** The business time zone from Orqelo, or "" if none was sent. */
+  timezone: string;
 }
 
 export interface PostInput {

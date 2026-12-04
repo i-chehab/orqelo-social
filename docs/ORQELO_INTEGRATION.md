@@ -69,6 +69,7 @@ Two things must still be public on the Social Studio side:
   | `tid` | tenant ID (integer is fine) |
   | `user_name` | the user's display name (shown in the post activity log) |
   | `name` | tenant name |
+  | `tz` | the tenant's IANA time zone (`tenants.Timezone`), e.g. `Asia/Beirut` |
   | `limits` | `{"accounts", "posts_per_month", "ai_captions_per_month"}` from the plan; omit a key for unlimited |
   | `iss` | `ORQELO_JWT_ISSUER` (default `orqelo`) |
   | `aud` | `ORQELO_JWT_AUDIENCE` (default `orqelo-social`) |

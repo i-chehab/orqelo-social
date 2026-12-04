@@ -384,6 +384,8 @@ const ar: Record<string, string> = {
   "Facebook reels: 3 to 90 seconds": "ريلز Facebook: من 3 إلى 90 ثانية",
   "Facebook reels need at least 540×960 ({w}×{h})": "تحتاج ريلز Facebook إلى 540×960 على الأقل ({w}×{h})",
   "Facebook video stories: up to 60 seconds": "قصص الفيديو على Facebook: حتى 60 ثانية",
+  "Business time ({tz})": "وقت النشاط التجاري ({tz})",
+  "Use the business time zone ({tz})": "استخدم المنطقة الزمنية للنشاط ({tz})",
 };
 
 export default ar;

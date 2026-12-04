@@ -14,6 +14,7 @@ class ConfigView(APIView):
         "linkedin_organizations": serializers.BooleanField(),
         "analytics_meta": serializers.BooleanField(),
         "ai_captions": serializers.BooleanField(),
+        "timezone": serializers.CharField(help_text='The business time zone, or "" if Orqelo sent none'),
     }))
     def get(self, request):
         from apps.ai.llm import is_configured
@@ -24,4 +25,5 @@ class ConfigView(APIView):
             "linkedin_organizations": settings.LINKEDIN_ORGANIZATIONS,
             "analytics_meta": settings.ANALYTICS_META,
             "ai_captions": is_configured(),
+            "timezone": request.user.tenant.timezone,
         })

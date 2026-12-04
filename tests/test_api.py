@@ -238,3 +238,11 @@ def test_production_redirects_browser_routes_not_service_calls(client, settings)
     # the exemptions in settings.py match what this test assumes
     src = open(real.BASE_DIR / "config" / "settings.py").read()
     assert re.search(r'SECURE_REDIRECT_EXEMPT = \[r"\^healthz\$", r"\^metrics\$", r"\^api/"\]', src)
+
+
+def test_business_timezone_from_token(client):
+    c = lambda tz: client.get("/api/v1/config/", HTTP_AUTHORIZATION=f"Bearer {make_token(tz=tz)}")
+    assert c("Asia/Beirut").json()["timezone"] == "Asia/Beirut"
+    assert Tenant.objects.get(external_id="t1").timezone == "Asia/Beirut"
+    assert c("Not/AZone").json()["timezone"] == "Asia/Beirut"       # invalid: ignored
+    assert c("Asia/Dubai").json()["timezone"] == "Asia/Dubai"        # changes follow Orqelo

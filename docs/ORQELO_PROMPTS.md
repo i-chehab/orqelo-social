@@ -44,6 +44,8 @@ Build:
      tid: tenant ID (uint64 is fine)
      user_name: the user's display name
      name: tenant name
+     tz: the tenant's IANA time zone (tenants.Timezone), e.g. "Asia/Beirut";
+       omit if empty
      limits: {"accounts", "posts_per_month", "ai_captions_per_month"} — leave
        the object empty for now (empty = unlimited); we'll map plans later
      iss: SOCIAL_STUDIO_JWT_ISSUER (default "orqelo")

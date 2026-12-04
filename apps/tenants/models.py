@@ -10,6 +10,9 @@ class Tenant(models.Model):
     # Plan limits sent by Orqelo in the JWT "limits" claim; a missing key means
     # unlimited. Keys: accounts, posts_per_month, ai_captions_per_month.
     limits = models.JSONField(default=dict, blank=True)
+    # The business's IANA time zone, from Orqelo's "tz" claim; "" = unknown
+    # (the UI then uses the browser's).
+    timezone = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

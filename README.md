@@ -86,7 +86,9 @@ dashboard views, deployment) is in
 Orqelo's backend proxies the dashboard's calls and signs a short-lived JWT with
 `ORQELO_JWT_KEY` (HS256) containing `sub` (user ID, as a string), `tid` (tenant
 ID; Orqelo's integers are fine), `iss`, `aud`, `exp`, and optionally `name`
-(tenant), `user_name` (shown in the activity log) and `limits`. The tenant row
+(tenant), `user_name` (shown in the activity log), `tz` (the business's IANA
+time zone: the calendar, composer, posting times and CSV import use it instead
+of the browser's) and `limits`. The tenant row
 is created on first request. An incoming `X-Request-ID` is echoed back and
 added to every log line.
 

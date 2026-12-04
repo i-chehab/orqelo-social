@@ -4,10 +4,13 @@ import { api } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
+import { hasBusinessTimeZone } from "../lib/config";
+import { browserTimeZone, timeZone as businessTz } from "../lib/tz";
 
-const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const browserTz = browserTimeZone;
 const grid = ref<Record<number, string[]>>(byWeekday([]));
-const timezone = ref(browserTz);
+// New posting times default to the business time zone.
+const timezone = ref(businessTz.value);
 const adding = ref<Record<number, string>>({});
 const loading = ref(true);
 const saving = ref(false);
@@ -81,7 +84,8 @@ async function save() {
       </div>
       <p class="hint">
         {{ $t("Times are in") }} <b>{{ timezone }}</b>.
-        <button v-if="timezone !== browserTz" class="linkish" @click="timezone = browserTz; dirty = true">{{ $t("Use my time zone ({tz})", { tz: browserTz }) }}</button>
+        <button v-if="hasBusinessTimeZone && timezone !== businessTz" class="linkish" @click="timezone = businessTz; dirty = true">{{ $t("Use the business time zone ({tz})", { tz: businessTz }) }}</button>
+        <button v-else-if="!hasBusinessTimeZone && timezone !== browserTz" class="linkish" @click="timezone = browserTz; dirty = true">{{ $t("Use my time zone ({tz})", { tz: browserTz }) }}</button>
       </p>
 
       <p v-if="loading" class="muted">{{ $t("Loading…") }}</p>

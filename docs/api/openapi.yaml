@@ -983,7 +983,8 @@ components:
           format: uri
         timezone:
           type: string
-          default: UTC
+          description: 'IANA zone for times without an offset; default: the business
+            time zone, else UTC'
         commit:
           type: boolean
           default: false
@@ -1544,12 +1545,16 @@ components:
           type: boolean
         ai_captions:
           type: boolean
+        timezone:
+          type: string
+          description: The business time zone, or "" if Orqelo sent none
       required:
       - ai_captions
       - analytics_meta
       - linkedin_organizations
       - tiktok_direct_post
       - tiktok_photos
+      - timezone
     Slot:
       type: object
       properties:

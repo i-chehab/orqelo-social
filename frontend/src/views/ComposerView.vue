@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type ServerConfig, type SocialAccount, type TikTokCreatorInfo } from "../api";
+import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount, type TikTokCreatorInfo } from "../api";
 import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } from "../lib/tiktok";
+import { hasBusinessTimeZone, serverConfig } from "../lib/config";
+import { timeZone } from "../lib/tz";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
@@ -71,7 +73,7 @@ const mediaKinds = computed(() => items.value.map((i) => ({
 })));
 
 // --------------------------------------------------- TikTok direct post
-const config = ref<ServerConfig | null>(null);
+const config = serverConfig;
 const directPost = computed(() => !!config.value?.tiktok_direct_post && platforms.value.includes("tiktok"));
 const creators = reactive<Record<number, { info?: TikTokCreatorInfo; error?: string }>>({});
 const tiktokAccounts = computed(() => chosen.value.filter((a) => a.platform === "tiktok"));
@@ -332,7 +334,6 @@ async function save(mode: "draft" | "schedule" | "now") {
 onMounted(async () => {
   try {
     accounts.value = (await api.accounts.list()).results;
-    api.config().then((c) => (config.value = c)).catch(() => {});
     api.usage().then((u) => (usage.value = u)).catch(() => {});
     const sourceId = editingId.value ?? (route.query.from ? Number(route.query.from) : null);
     if (sourceId) {
@@ -362,7 +363,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => objectUrls.forEach((u) => URL.revokeObjectURL(u)));
 
-const minWhen = toLocalInput(new Date().toISOString());
+const minWhen = computed(() => toLocalInput(new Date().toISOString()));
 const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
 </script>
 
@@ -622,7 +623,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
           <label class="field">
             <span>{{ $t("Schedule for") }}</span>
             <input v-model="when" class="input" type="datetime-local" :min="minWhen" :disabled="locked" />
-            <span class="hint">{{ $t("Your local time ({tz})", { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }}</span>
+            <span class="hint">{{ hasBusinessTimeZone ? $t("Business time ({tz})", { tz: timeZone }) : $t("Your local time ({tz})", { tz: timeZone }) }}</span>
           </label>
           <p v-if="formError" class="error-text">{{ formError }}</p>
           <p v-if="directPost" class="consent">

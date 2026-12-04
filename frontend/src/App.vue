@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { hasToken, storeDevToken } from "./api";
+import { loadConfig } from "./lib/config";
 import { locale, setLocale } from "./i18n";
 import { dismiss, toasts } from "./lib/toast";
 
@@ -8,6 +9,8 @@ const signedIn = ref(hasToken());
 // Sign-out only makes sense for the pasted dev token; inside Orqelo the host owns auth.
 const devMode = import.meta.env.DEV;
 const pasted = ref("");
+
+watch(signedIn, (yes) => { if (yes) loadConfig(); }, { immediate: true });
 
 function useToken() {
   if (!pasted.value.trim()) return;

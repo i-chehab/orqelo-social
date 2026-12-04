@@ -104,3 +104,15 @@ def test_bad_files(api):
     assert upload(api(), "").status_code == 400
     rows = "scheduled_at,accounts\n" + "".join(f"{future()},a\n" for _ in range(501))
     assert upload(api(), rows).status_code == 400
+
+
+def test_csv_uses_business_timezone_by_default(client, ig_account, lib):
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {make_token(tz='Asia/Beirut')}"
+    when = (timezone.now() + timedelta(days=3)).strftime("%Y-%m-%d 18:30")
+    f = SimpleUploadedFile("p.csv", f"scheduled_at,accounts,caption,format,media\n{when},acme,x,feed,winter.jpg\n".encode(),
+                           content_type="text/csv")
+    r = client.post("/api/v1/import/", {"file": f, "commit": "true"}, format="multipart")
+    assert r.status_code == 200 and r.json()["valid"] == 1, r.json()
+    post = Post.objects.get()
+    from zoneinfo import ZoneInfo
+    assert post.scheduled_at.astimezone(ZoneInfo("Asia/Beirut")).strftime("%H:%M") == "18:30"

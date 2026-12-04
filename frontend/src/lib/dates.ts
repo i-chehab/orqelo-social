@@ -1,6 +1,9 @@
 import { intlLocale } from "../i18n";
+import { fromWallTime, timeZone, wallTime } from "./tz";
 
-/** Date helpers. Everything is shown in the browser's local time zone. */
+/** Date helpers. Instants (ISO strings) are shown and entered in the business
+ *  time zone (lib/tz). Calendar dates are plain Dates used only for their
+ *  local year/month/day, so they never shift between zones. */
 
 export function startOfMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -25,23 +28,28 @@ export function monthGrid(month: Date, weekStart = 1): Date[] {
   return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
 }
 
-/** Value for <input type="datetime-local"> from an ISO string, in local time. */
-export function toLocalInput(iso: string | null): string {
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Value for <input type="datetime-local"> from an ISO string, in the business zone. */
+export function toLocalInput(iso: string | null, tz = timeZone.value): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const w = wallTime(iso, tz);
+  return `${w.y}-${pad(w.m)}-${pad(w.d)}T${pad(w.hh)}:${pad(w.mm)}`;
 }
 
-/** ISO (UTC) string from a datetime-local value, or null when empty. */
-export function fromLocalInput(value: string): string | null {
-  return value ? new Date(value).toISOString() : null;
+/** ISO (UTC) string from a datetime-local value read in the business zone, or null. */
+export function fromLocalInput(value: string, tz = timeZone.value): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m) return null;
+  const [y, mo, d, hh, mm] = m.slice(1).map(Number);
+  return fromWallTime({ y, m: mo, d, hh, mm }, tz).toISOString();
 }
 
-// Formatters follow the UI language (reactive through intlLocale()).
+// Formatters follow the UI language and the business zone (both reactive).
 const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intlLocale(), opts);
+const fmtTz = (opts: Intl.DateTimeFormatOptions) => fmt({ ...opts, timeZone: timeZone.value });
 
-export const fmtTime = (iso: string) => fmt({ hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-export const fmtDateTime = (iso: string) => fmt({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+export const fmtTime = (iso: string) => fmtTz({ hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+export const fmtDateTime = (iso: string) => fmtTz({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 export const fmtMonth = (d: Date) => fmt({ month: "long", year: "numeric" }).format(d);
 export const fmtWeekday = (d: Date, style: "short" | "long" = "short") => fmt({ weekday: style }).format(d);

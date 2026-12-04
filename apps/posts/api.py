@@ -402,7 +402,8 @@ class BulkImportView(APIView):
     @extend_schema(
         request=inline_serializer("BulkImportInput", {
             "file": serializers.FileField(),
-            "timezone": serializers.CharField(default="UTC"),
+            "timezone": serializers.CharField(required=False,
+                                              help_text="IANA zone for times without an offset; default: the business time zone, else UTC"),
             "commit": serializers.BooleanField(default=False),
         }),
         responses=inline_serializer("BulkImportResult", {
@@ -418,7 +419,8 @@ class BulkImportView(APIView):
             raise serializers.ValidationError({"file": "Attach a CSV file."})
         commit = str(request.data.get("commit", "")).lower() in ("1", "true", "yes")
         rows = bulk.read_csv(f.read())
-        results = bulk.run(rows, request, request.data.get("timezone") or "UTC", commit)
+        tz = request.data.get("timezone") or request.user.tenant.timezone or "UTC"
+        results = bulk.run(rows, request, tz, commit)
         valid = sum(r["ok"] for r in results)
         return Response({"committed": commit, "valid": valid,
                          "invalid": len(results) - valid, "rows": results})
