@@ -131,7 +131,8 @@ def test_publish_now_validation_failure_rolls_back(api, stub_account, image):
 
 
 def test_media_upload(api, tenant):
-    f = SimpleUploadedFile("a.jpg", b"\xff\xd8\xff fake", content_type="image/jpeg")
+    from tests.test_probe import jpeg
+    f = SimpleUploadedFile("a.jpg", jpeg(1080, 1080), content_type="image/jpeg")
     with mock.patch("apps.posts.storage.upload", return_value=("t1/x.jpg", "https://cdn/t1/x.jpg")):
         r = api().post("/api/v1/media/", {"file": f}, format="multipart")
     assert r.status_code == 201, r.json()

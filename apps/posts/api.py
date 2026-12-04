@@ -15,7 +15,7 @@ from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
-from . import activity, bulk, storage
+from . import activity, bulk, probe, storage
 from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
@@ -45,23 +45,36 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         ]
 
     def validate_file(self, f):
-        kind = storage.ALLOWED_TYPES.get(f.content_type)
+        # The type comes from the file's bytes, not the name or the browser's
+        # Content-Type: a PNG renamed .jpg is stored as what it really is.
+        found = probe.sniff(f)
+        kind = storage.ALLOWED_TYPES.get(found.mime or "")
         if not kind:
-            raise serializers.ValidationError(f"Unsupported type {f.content_type}.")
+            raise serializers.ValidationError(
+                "This file isn't a JPEG, PNG, MP4 or MOV (checked from its contents).")
         if f.size > storage.MAX_BYTES[kind]:
             raise serializers.ValidationError(f"{kind} too large.")
+        if kind == "image" and not found.width:
+            raise serializers.ValidationError("Couldn't read this image's size; the file may be damaged.")
+        f.probe = found
         return f
 
     def create(self, data):
         f = data.pop("file")
+        found: probe.Probe = f.probe
+        # Measured values win; the client's are kept only where the file
+        # couldn't be measured (e.g. an unusual video layout).
+        for k in ("width", "height", "duration_seconds"):
+            if getattr(found, k) is not None:
+                data[k] = getattr(found, k)
         tenant = self.context["request"].user.tenant
-        key, url = storage.upload(tenant.external_id, f, f.content_type)
+        key, url = storage.upload(tenant.external_id, f, found.mime)
         return MediaAsset.objects.create(
             tenant=tenant,
-            kind=storage.ALLOWED_TYPES[f.content_type],
+            kind=storage.ALLOWED_TYPES[found.mime],
             storage_key=key,
             public_url=url,
-            mime_type=f.content_type,
+            mime_type=found.mime,
             size_bytes=f.size,
             original_name=(f.name or "")[:255],
             **data,
