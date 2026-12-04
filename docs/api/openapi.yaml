@@ -306,6 +306,30 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/accounts/{id}/tiktok-creator/:
+    get:
+      operationId: v1_accounts_tiktok_creator_retrieve
+      description: |-
+        TikTok's live settings for this creator, which the composer must show
+        before a direct post (nickname, privacy options, disabled interactions).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this social account.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TikTokCreatorInfo'
+          description: ''
   /api/v1/ai/captions/:
     post:
       operationId: v1_ai_captions_create
@@ -361,6 +385,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Analytics'
+          description: ''
+  /api/v1/config/:
+    get:
+      operationId: v1_config_retrieve
+      description: Server feature switches the UI needs to know (none are secrets).
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerConfig'
           description: ''
   /api/v1/connect/{provider}/:
     post:
@@ -1492,6 +1531,25 @@ components:
           items:
             type: integer
           description: Only these failed targets; default all failed
+    ServerConfig:
+      type: object
+      properties:
+        tiktok_direct_post:
+          type: boolean
+        tiktok_photos:
+          type: boolean
+        linkedin_organizations:
+          type: boolean
+        analytics_meta:
+          type: boolean
+        ai_captions:
+          type: boolean
+      required:
+      - ai_captions
+      - analytics_meta
+      - linkedin_organizations
+      - tiktok_direct_post
+      - tiktok_photos
     Slot:
       type: object
       properties:
@@ -1571,6 +1629,36 @@ components:
       required:
       - active
       - tenant_id
+    TikTokCreatorInfo:
+      type: object
+      properties:
+        creator_nickname:
+          type: string
+        creator_username:
+          type: string
+        creator_avatar_url:
+          type: string
+        privacy_level_options:
+          type: array
+          items:
+            type: string
+        comment_disabled:
+          type: boolean
+        duet_disabled:
+          type: boolean
+        stitch_disabled:
+          type: boolean
+        max_video_post_duration_sec:
+          type: integer
+      required:
+      - comment_disabled
+      - creator_avatar_url
+      - creator_nickname
+      - creator_username
+      - duet_disabled
+      - max_video_post_duration_sec
+      - privacy_level_options
+      - stitch_disabled
     Usage:
       type: object
       properties:

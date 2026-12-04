@@ -25,7 +25,7 @@ from apps.accounts.oauth import tiktok as tiktok_oauth
 from apps.posts import storage
 from apps.posts.models import MediaAsset, Post
 
-from .base import AuthError, BaseAdapter, PermanentError, PublishResult, RetryableError
+from .base import AuthError, BaseAdapter, DeferError, PermanentError, PublishResult, RetryableError
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +37,26 @@ SINGLE_CHUNK_BELOW = 5 * MB
 MAX_POLLS = 60
 RETRY_CODES = {"rate_limit_exceeded", "internal_error", "spam_risk_too_many_pending_share"}
 AUTH_CODES = {"access_token_invalid", "scope_not_authorized"}
+# The creator (or the app) can't post right now: try again later, not a failure.
+DEFER_CODES = {"spam_risk_too_many_posts": 6 * 3600, "reached_active_user_cap": 3600}
+PRIVACY_LEVELS = {"PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"}
+
+
+def direct_post_options(options: dict) -> dict:
+    """The user's choices for a direct post, as TikTok's UX rules require them:
+    interactions are off unless the user turned them on, and commercial content
+    is declared explicitly. Older targets stored disable_* flags; keep honouring them."""
+    def allowed(name: str) -> bool:
+        if f"disable_{name}" in options:
+            return not bool(options[f"disable_{name}"])
+        return bool(options.get(f"allow_{name}", False))
+    return {
+        "allow_comment": allowed("comment"),
+        "allow_duet": allowed("duet"),
+        "allow_stitch": allowed("stitch"),
+        "brand_organic": bool(options.get("brand_organic", False)),
+        "brand_content": bool(options.get("brand_content", False)),
+    }
 VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 MAX_PHOTOS = 35
 
@@ -65,6 +85,8 @@ class TikTokAdapter(BaseAdapter):
 
     def validate(self, target):
         super().validate(target)
+        if settings.TIKTOK_DIRECT_POST:
+            self.validate_direct_post(target)
         media = self.media_of(target.post)
         if self.is_photo_post(media):
             if target.post.format == Post.Format.REEL:
@@ -85,6 +107,18 @@ class TikTokAdapter(BaseAdapter):
             raise PermanentError("TikTok accepts mp4, mov or webm.")
         if not media[0].size_bytes:
             raise PermanentError("Video size unknown; re-upload the media.")
+
+    def validate_direct_post(self, target):
+        """Choices TikTok requires the user to make; checked when scheduling."""
+        opts = target.options or {}
+        privacy = opts.get("privacy_level")
+        if privacy not in PRIVACY_LEVELS:
+            raise PermanentError("Choose who can view the TikTok post.")
+        if opts.get("commercial") and not (opts.get("brand_organic") or opts.get("brand_content")):
+            raise PermanentError(
+                "You need to indicate if your content promotes yourself, a third party, or both.")
+        if opts.get("brand_content") and privacy == "SELF_ONLY":
+            raise PermanentError("Branded content visibility cannot be set to private.")
 
     # ---------------------------------------------------------------- http
     def _headers(self) -> dict:
@@ -108,6 +142,8 @@ class TikTokAdapter(BaseAdapter):
         msg = f"TikTok {resp.status_code} {code}: {err.get('message') or resp.text[:300]}"
         if resp.status_code == 401 or code in AUTH_CODES:
             raise AuthError(msg)
+        if code in DEFER_CODES:
+            raise DeferError(msg, DEFER_CODES[code])
         if resp.status_code == 429 or resp.status_code >= 500 or code in RETRY_CODES:
             raise RetryableError(msg)
         raise PermanentError(msg)
@@ -146,14 +182,17 @@ class TikTokAdapter(BaseAdapter):
         source = {"source": "FILE_UPLOAD", "video_size": size,
                   "chunk_size": chunk, "total_chunk_count": count}
         if settings.TIKTOK_DIRECT_POST:
-            privacy = self._privacy(target)
+            info = self._creator_info(target, video=asset)
+            opts = direct_post_options(target.options or {})
             data = self._call("video/init/", {
                 "post_info": {
                     "title": (target.caption or "")[:2200],
-                    "privacy_level": privacy,
-                    "disable_comment": bool(target.options.get("disable_comment", False)),
-                    "disable_duet": bool(target.options.get("disable_duet", False)),
-                    "disable_stitch": bool(target.options.get("disable_stitch", False)),
+                    "privacy_level": target.options["privacy_level"],
+                    "disable_comment": not opts["allow_comment"] or bool(info.get("comment_disabled")),
+                    "disable_duet": not opts["allow_duet"] or bool(info.get("duet_disabled")),
+                    "disable_stitch": not opts["allow_stitch"] or bool(info.get("stitch_disabled")),
+                    "brand_organic_toggle": opts["brand_organic"],
+                    "brand_content_toggle": opts["brand_content"],
                 },
                 "source_info": source,
             })
@@ -170,10 +209,14 @@ class TikTokAdapter(BaseAdapter):
             "description": caption[:4000],
         }
         if settings.TIKTOK_DIRECT_POST:
+            info = self._creator_info(target)
+            opts = direct_post_options(target.options or {})
             post_info.update(
-                privacy_level=self._privacy(target),
-                disable_comment=bool(target.options.get("disable_comment", False)),
+                privacy_level=target.options["privacy_level"],
+                disable_comment=not opts["allow_comment"] or bool(info.get("comment_disabled")),
                 auto_add_music=bool(target.options.get("auto_add_music", True)),
+                brand_organic_toggle=opts["brand_organic"],
+                brand_content_toggle=opts["brand_content"],
             )
         data = self._call("content/init/", {
             "media_type": "PHOTO",
@@ -188,15 +231,26 @@ class TikTokAdapter(BaseAdapter):
         state["publish_id"] = data["publish_id"]
         state["uploaded"] = True
 
-    def _privacy(self, target) -> str:
-        info = self._call("creator_info/query/", {})
+    def creator_info(self) -> dict:
+        """What TikTok says this creator can do right now (needs video.publish)."""
+        return self._call("creator_info/query/", {})
+
+    def _creator_info(self, target, video=None) -> dict:
+        """Re-check the user's choices against the creator's current settings
+        just before posting: they may have changed since scheduling."""
+        self.validate_direct_post(target)
+        info = self.creator_info()
         allowed = info.get("privacy_level_options") or []
-        wanted = target.options.get("privacy_level", "SELF_ONLY")
+        wanted = target.options["privacy_level"]
         if wanted not in allowed:
             raise PermanentError(
-                f"TikTok privacy '{wanted}' not allowed for this account; options: {allowed}"
-            )
-        return wanted
+                f"TikTok privacy '{wanted}' isn't available for this account now; options: {allowed}")
+        limit = info.get("max_video_post_duration_sec")
+        if video is not None and limit and video.duration_seconds and video.duration_seconds > limit:
+            raise PermanentError(
+                f"This TikTok account can post videos up to {limit} seconds; "
+                f"this one is {round(video.duration_seconds)}.")
+        return info
 
     def _upload(self, asset, state):
         size, chunk, count = asset.size_bytes, state["chunk"], state["count"]

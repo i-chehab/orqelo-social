@@ -130,6 +130,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{id}/tiktok-creator/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description TikTok's live settings for this creator, which the composer must show
+         *     before a direct post (nickname, privacy options, disabled interactions).
+         */
+        get: operations["v1_accounts_tiktok_creator_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/captions/": {
         parameters: {
             query?: never;
@@ -156,6 +176,23 @@ export interface paths {
         };
         /** @description Totals per platform and top posts for posts published in [from, to). */
         get: operations["v1_analytics_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/config/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Server feature switches the UI needs to know (none are secrets). */
+        get: operations["v1_config_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -671,6 +708,13 @@ export interface components {
             /** @description Only these failed targets; default all failed */
             target_ids?: number[];
         };
+        ServerConfig: {
+            tiktok_direct_post: boolean;
+            tiktok_photos: boolean;
+            linkedin_organizations: boolean;
+            analytics_meta: boolean;
+            ai_captions: boolean;
+        };
         Slot: {
             weekday: number;
             /** Format: time */
@@ -703,6 +747,16 @@ export interface components {
             tenant_id: string;
             active: boolean;
             missed?: number;
+        };
+        TikTokCreatorInfo: {
+            creator_nickname: string;
+            creator_username: string;
+            creator_avatar_url: string;
+            privacy_level_options: string[];
+            comment_disabled: boolean;
+            duet_disabled: boolean;
+            stitch_disabled: boolean;
+            max_video_post_duration_sec: number;
         };
         Usage: {
             accounts: {
@@ -910,6 +964,28 @@ export interface operations {
             };
         };
     };
+    v1_accounts_tiktok_creator_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this social account. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TikTokCreatorInfo"];
+                };
+            };
+        };
+    };
     v1_ai_captions_create: {
         parameters: {
             query?: never;
@@ -955,6 +1031,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analytics"];
+                };
+            };
+        };
+    };
+    v1_config_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConfig"];
                 };
             };
         };

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount } from "../api";
+import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type ServerConfig, type SocialAccount, type TikTokCreatorInfo } from "../api";
+import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } from "../lib/tiktok";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
@@ -57,10 +58,60 @@ const chosen = computed(() => accounts.value.filter((a) => selected.value.includ
 const platforms = computed(() => [...new Set(chosen.value.map((a) => a.platform))] as Platform[]);
 const mediaKinds = computed(() => items.value.map((i) => ({ kind: i.kind })));
 
+// --------------------------------------------------- TikTok direct post
+const config = ref<ServerConfig | null>(null);
+const directPost = computed(() => !!config.value?.tiktok_direct_post && platforms.value.includes("tiktok"));
+const creators = reactive<Record<number, { info?: TikTokCreatorInfo; error?: string }>>({});
+const tiktokAccounts = computed(() => chosen.value.filter((a) => a.platform === "tiktok"));
+const tiktokInfos = computed(() =>
+  tiktokAccounts.value.map((a) => creators[a.id]?.info).filter((i): i is TikTokCreatorInfo => !!i));
+const privacyChoices = computed(() => sharedPrivacyOptions(tiktokInfos.value));
+const isPhotoPost = computed(() => items.value.length > 0 && items.value.every((i) => i.kind === "image"));
+const videoSeconds = computed(() => {
+  const v = items.value.find((i) => i.kind === "video");
+  return v ? (v.duration ?? v.asset?.duration_seconds ?? null) : null;
+});
+const creatorDisabled = (key: "comment_disabled" | "duet_disabled" | "stitch_disabled") =>
+  tiktokInfos.value.some((i) => i[key]);
+const tiktokLabel = computed(() => commercialLabel(options.tiktok));
+
+async function loadCreator(id: number) {
+  creators[id] = {};
+  try {
+    creators[id] = { info: await api.accounts.tiktokCreator(id) };
+  } catch (e) {
+    creators[id] = { error: t("TikTok says this account can't post right now. Try again later.") + ` (${(e as Error).message})` };
+  }
+}
+watch([directPost, tiktokAccounts], () => {
+  if (!directPost.value) return;
+  for (const a of tiktokAccounts.value) if (!creators[a.id]) loadCreator(a.id);
+}, { immediate: true });
+// Interactions the creator turned off in TikTok can't be turned on here.
+watch(tiktokInfos, () => {
+  if (creatorDisabled("comment_disabled")) options.tiktok.allow_comment = false;
+  if (creatorDisabled("duet_disabled")) options.tiktok.allow_duet = false;
+  if (creatorDisabled("stitch_disabled")) options.tiktok.allow_stitch = false;
+});
+// Branded content can't be private.
+watch(() => options.tiktok.brand_content, (on) => {
+  if (on && options.tiktok.privacy_level === "SELF_ONLY") options.tiktok.privacy_level = "";
+});
+
+function tiktokIssue(a: SocialAccount): string | null {
+  if (a.platform !== "tiktok" || !directPost.value) return null;
+  const c = creators[a.id];
+  if (!c || (!c.info && !c.error)) return t("Checking the TikTok account…");
+  if (c.error) return c.error;
+  return tiktokProblem(options.tiktok, [c.info!], { isPhoto: isPhotoPost.value, videoSeconds: videoSeconds.value });
+}
+
 const issues = computed(() =>
   chosen.value.map((a) => ({
     account: a,
-    problem: targetErrors.value[String(a.id)] ?? checkPlatform(a.platform, format.value, mediaKinds.value, caption.value),
+    problem: targetErrors.value[String(a.id)]
+      ?? checkPlatform(a.platform, format.value, mediaKinds.value, caption.value)
+      ?? tiktokIssue(a),
   })),
 );
 const blocking = computed(() => issues.value.filter((i) => i.problem));
@@ -234,6 +285,8 @@ async function save(mode: "draft" | "schedule" | "now") {
       mode === "now" ? t("Publishing now.") : mode === "schedule" ? t("Scheduled.") : t("Draft saved."),
       "good",
     );
+    if (directPost.value && mode !== "draft")
+      toast(t("TikTok can take a few minutes to process a post before it shows on the profile."), "info", 7000);
     router.push({ name: "posts", query: { open: String(post.id) } });
   } catch (e) {
     if (e instanceof ApiError) {
@@ -252,6 +305,7 @@ async function save(mode: "draft" | "schedule" | "now") {
 onMounted(async () => {
   try {
     accounts.value = (await api.accounts.list()).results;
+    api.config().then((c) => (config.value = c)).catch(() => {});
     api.usage().then((u) => (usage.value = u)).catch(() => {});
     const sourceId = editingId.value ?? (route.query.from ? Number(route.query.from) : null);
     if (sourceId) {
@@ -449,20 +503,68 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               {{ $t("Made for kids") }}
             </label>
           </div>
-          <div v-if="platforms.includes('tiktok')" class="opt">
+          <div v-if="platforms.includes('tiktok')" class="opt tiktok">
             <h3>TikTok</h3>
-            <p class="hint">
-              {{ $t("Until your TikTok app passes its audit, the video arrives in the creator's TikTok inbox as a draft and they tap Post in the app.") }}
+            <p v-if="!directPost" class="hint">
+              {{ $t("The video arrives in the creator's TikTok inbox as a draft. They tap the inbox notification and finish posting in the TikTok app.") }}
             </p>
-            <label class="field narrow">
-              <span>{{ $t("Who can view (direct posting only)") }}</span>
-              <select v-model="options.tiktok.privacy_level" class="input" :disabled="locked">
-                <option value="SELF_ONLY">{{ $t("Only me") }}</option>
-                <option value="MUTUAL_FOLLOW_FRIENDS">{{ $t("Friends") }}</option>
-                <option value="FOLLOWER_OF_CREATOR">{{ $t("Followers") }}</option>
-                <option value="PUBLIC_TO_EVERYONE">{{ $t("Everyone") }}</option>
-              </select>
-            </label>
+            <template v-else>
+              <ul class="creators">
+                <li v-for="a in tiktokAccounts" :key="a.id">
+                  <template v-if="creators[a.id]?.info">
+                    <img v-if="creators[a.id]!.info!.creator_avatar_url" :src="creators[a.id]!.info!.creator_avatar_url" alt="" />
+                    <span>{{ $t("Posting to {name}", { name: creators[a.id]!.info!.creator_nickname }) }}
+                      <span class="muted">@{{ creators[a.id]!.info!.creator_username }}</span></span>
+                  </template>
+                  <span v-else-if="creators[a.id]?.error" class="error-text">{{ creators[a.id]!.error }}</span>
+                  <span v-else class="muted">{{ $t("Checking the TikTok account…") }}</span>
+                </li>
+              </ul>
+              <label class="field narrow">
+                <span>{{ $t("Who can view this post") }}</span>
+                <select v-model="options.tiktok.privacy_level" class="input" :disabled="locked">
+                  <option value="" disabled>{{ $t("Choose…") }}</option>
+                  <option v-for="p in privacyChoices" :key="p" :value="p"
+                          :disabled="p === 'SELF_ONLY' && options.tiktok.brand_content"
+                          :title="p === 'SELF_ONLY' && options.tiktok.brand_content ? $t('Branded content visibility cannot be set to private.') : ''">
+                    {{ $t(PRIVACY_LABELS[p] ?? p) }}
+                  </option>
+                </select>
+              </label>
+              <fieldset class="toggles">
+                <legend>{{ $t("Allow users to") }}</legend>
+                <label class="check" :class="{ off: creatorDisabled('comment_disabled') }">
+                  <input v-model="options.tiktok.allow_comment" type="checkbox" :disabled="locked || creatorDisabled('comment_disabled')" />
+                  {{ $t("Comment") }}
+                </label>
+                <template v-if="!isPhotoPost">
+                  <label class="check" :class="{ off: creatorDisabled('duet_disabled') }">
+                    <input v-model="options.tiktok.allow_duet" type="checkbox" :disabled="locked || creatorDisabled('duet_disabled')" />
+                    {{ $t("Duet") }}
+                  </label>
+                  <label class="check" :class="{ off: creatorDisabled('stitch_disabled') }">
+                    <input v-model="options.tiktok.allow_stitch" type="checkbox" :disabled="locked || creatorDisabled('stitch_disabled')" />
+                    {{ $t("Stitch") }}
+                  </label>
+                </template>
+              </fieldset>
+              <label class="check">
+                <input v-model="options.tiktok.commercial" type="checkbox" role="switch" :disabled="locked" />
+                {{ $t("Disclose post content") }}
+              </label>
+              <p class="hint">{{ $t("Turn on to disclose that this content promotes goods or services in exchange for something of value.") }}</p>
+              <div v-if="options.tiktok.commercial" class="stack sub">
+                <label class="check">
+                  <input v-model="options.tiktok.brand_organic" type="checkbox" :disabled="locked" />
+                  <span>{{ $t("Your brand") }}<br /><span class="hint">{{ $t("You are promoting yourself or your own business.") }}</span></span>
+                </label>
+                <label class="check">
+                  <input v-model="options.tiktok.brand_content" type="checkbox" :disabled="locked" />
+                  <span>{{ $t("Branded content") }}<br /><span class="hint">{{ $t("You are promoting another brand or a third party.") }}</span></span>
+                </label>
+                <p v-if="tiktokLabel" class="note">{{ tiktokLabel }}</p>
+              </div>
+            </template>
           </div>
         </section>
       </div>
@@ -490,6 +592,14 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <span class="hint">{{ $t("Your local time ({tz})", { tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) }}</span>
           </label>
           <p v-if="formError" class="error-text">{{ formError }}</p>
+          <p v-if="directPost" class="consent">
+            <template v-if="options.tiktok.commercial && options.tiktok.brand_content">
+              {{ $t("By posting, you agree to TikTok's") }}
+              <a href="https://www.tiktok.com/legal/bc-policy" target="_blank" rel="noopener">{{ $t("Branded Content Policy") }}</a>
+              {{ $t("and Music Usage Confirmation.") }}
+            </template>
+            <template v-else>{{ $t("By posting, you agree to TikTok's Music Usage Confirmation.") }}</template>
+          </p>
           <button class="btn primary" :disabled="!canSend || !when" @click="save('schedule')">
             {{ busy ? $t("Saving…") : $t("Schedule") }}
           </button>
@@ -588,4 +698,13 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .checks li.bad .mark { background: var(--bad-soft); color: var(--bad); }
 .why { font-size: 12px; color: var(--bad); margin-top: 2px; }
 .grow { flex: 1; }
+.tiktok .creators { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tiktok .creators li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.tiktok .creators img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.tiktok .toggles { border: 0; padding: 0; margin: 8px 0; display: flex; gap: 16px; flex-wrap: wrap; }
+.tiktok .toggles legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 4px; }
+.tiktok .check.off { opacity: 0.5; }
+.tiktok .sub { padding-inline-start: 24px; }
+.tiktok .note { font-size: 13px; color: var(--warn); }
+.consent { font-size: 12px; color: var(--muted); }
 </style>

@@ -5,7 +5,19 @@ export interface PlatformOptions {
   facebook: { link: string };
   instagram: { share_to_feed: boolean };
   youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
-  tiktok: { privacy_level: string };
+  tiktok: TikTokOptions;
+}
+
+/** TikTok direct-post choices. TikTok's rules: no default privacy, interactions
+ *  off until the user turns them on, commercial content declared explicitly. */
+export interface TikTokOptions {
+  privacy_level: string; // "" = not chosen yet
+  allow_comment: boolean;
+  allow_duet: boolean;
+  allow_stitch: boolean;
+  commercial: boolean;
+  brand_organic: boolean; // "Your brand": labeled Promotional content
+  brand_content: boolean; // "Branded content": labeled Paid partnership
 }
 
 export function defaultOptions(): PlatformOptions {
@@ -13,7 +25,10 @@ export function defaultOptions(): PlatformOptions {
     facebook: { link: "" },
     instagram: { share_to_feed: true },
     youtube: { title: "", privacy: "public", made_for_kids: false },
-    tiktok: { privacy_level: "SELF_ONLY" },
+    tiktok: {
+      privacy_level: "", allow_comment: false, allow_duet: false, allow_stitch: false,
+      commercial: false, brand_organic: false, brand_content: false,
+    },
   };
 }
 
@@ -29,8 +44,13 @@ export function optionsFor(platform: Platform, format: PostFormat, opts: Platfor
       if (opts.youtube.title.trim()) o.title = opts.youtube.title.trim();
       return o;
     }
-    case "tiktok":
-      return { privacy_level: opts.tiktok.privacy_level };
+    case "tiktok": {
+      const { privacy_level, ...rest } = opts.tiktok;
+      const o: Record<string, unknown> = { ...rest };
+      if (!rest.commercial) o.brand_organic = o.brand_content = false;
+      if (privacy_level) o.privacy_level = privacy_level;
+      return o;
+    }
     default:
       return {};
   }
@@ -81,7 +101,12 @@ export function optionsFromTargets(
       if (v.privacy === "public" || v.privacy === "unlisted" || v.privacy === "private") o.youtube.privacy = v.privacy;
       if (typeof v.made_for_kids === "boolean") o.youtube.made_for_kids = v.made_for_kids;
     }
-    if (t.platform === "tiktok" && typeof v.privacy_level === "string") o.tiktok.privacy_level = v.privacy_level;
+    if (t.platform === "tiktok") {
+      if (typeof v.privacy_level === "string") o.tiktok.privacy_level = v.privacy_level;
+      for (const k of ["allow_comment", "allow_duet", "allow_stitch", "commercial", "brand_organic", "brand_content"] as const) {
+        if (typeof v[k] === "boolean") o.tiktok[k] = v[k] as boolean;
+      }
+    }
   }
   return o;
 }

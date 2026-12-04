@@ -126,6 +126,25 @@ export interface PostActivity {
   };
 }
 
+export interface TikTokCreatorInfo {
+  creator_nickname: string;
+  creator_username: string;
+  creator_avatar_url: string;
+  privacy_level_options: string[];
+  comment_disabled: boolean;
+  duet_disabled: boolean;
+  stitch_disabled: boolean;
+  max_video_post_duration_sec: number;
+}
+
+export interface ServerConfig {
+  tiktok_direct_post: boolean;
+  tiktok_photos: boolean;
+  linkedin_organizations: boolean;
+  analytics_meta: boolean;
+  ai_captions: boolean;
+}
+
 export interface PostInput {
   format: PostFormat;
   caption: string;
@@ -282,6 +301,7 @@ export const api = {
   accounts: {
     list: () => request<Page<SocialAccount>>("GET", "/api/v1/accounts/?page_size=200"),
     remove: (id: number) => request<void>("DELETE", `/api/v1/accounts/${id}/`),
+    tiktokCreator: (id: number) => request<TikTokCreatorInfo>("GET", `/api/v1/accounts/${id}/tiktok-creator/`),
   },
   connect: (provider: Provider, returnUrl: string) =>
     request<{ authorize_url: string }>("POST", `/api/v1/connect/${provider}/`, { return_url: returnUrl }),
@@ -301,6 +321,7 @@ export const api = {
       request<{ variants: CaptionVariants }>("POST", "/api/v1/ai/captions/", input),
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
+  config: () => request<ServerConfig>("GET", "/api/v1/config/"),
   bulkImport: (file: File, timezone: string, commit: boolean) => {
     const form = new FormData();
     form.append("file", file);

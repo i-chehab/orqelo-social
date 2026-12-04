@@ -171,11 +171,14 @@ def test_direct_post_checks_privacy(tenant, tt, clip, fake_storage, settings):
     responses.post(f"{API}/status/fetch/", json=ok({
         "status": "PUBLISH_COMPLETE", "publicaly_available_post_id": [7300000000000000001]}))
 
-    r = TikTokAdapter(tt).publish(target_for(tenant, tt, clip))
+    r = TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options={"privacy_level": "SELF_ONLY"}))
 
     assert r.status == "published" and r.external_post_id == "7300000000000000001"
     info = json.loads(init.calls[0].request.body)["post_info"]
     assert info["privacy_level"] == "SELF_ONLY" and info["title"] == "hey"
+    # nothing was turned on by the user: interactions off, no commercial content
+    assert info["disable_comment"] and info["disable_duet"] and info["disable_stitch"]
+    assert info["brand_organic_toggle"] is False and info["brand_content_toggle"] is False
 
 
 @responses.activate
@@ -184,7 +187,7 @@ def test_direct_post_rejects_disallowed_privacy(tenant, tt, clip, settings):
     responses.post(f"{API}/creator_info/query/",
                    json=ok({"privacy_level_options": ["SELF_ONLY"]}))
     t = target_for(tenant, tt, clip, options={"privacy_level": "PUBLIC_TO_EVERYONE"})
-    with pytest.raises(PermanentError, match="not allowed"):
+    with pytest.raises(PermanentError, match="isn't available"):
         TikTokAdapter(tt).publish(t)
 
 
@@ -330,3 +333,99 @@ def test_connect_token_error(api, client, tiktok_app):
     responses.post(TOKEN_URL, json={"error": "invalid_grant", "error_description": "x"})
     r = client.get("/oauth/tiktok/callback", {"code": "C", "state": state})
     assert "tiktok=error" in r["Location"] and not SocialAccount.objects.exists()
+
+
+# ------------------------------------------------- direct-post UX rules
+def test_direct_post_needs_a_privacy_choice(tenant, tt, clip, settings):
+    settings.TIKTOK_DIRECT_POST = True
+    with pytest.raises(PermanentError, match="Choose who can view"):
+        TikTokAdapter(tt).validate(target_for(tenant, tt, clip))
+
+
+@pytest.mark.parametrize("opts,msg", [
+    ({"privacy_level": "PUBLIC_TO_EVERYONE", "commercial": True}, "promotes yourself"),
+    ({"privacy_level": "SELF_ONLY", "commercial": True, "brand_content": True}, "cannot be set to private"),
+])
+def test_commercial_disclosure_rules(tenant, tt, clip, settings, opts, msg):
+    settings.TIKTOK_DIRECT_POST = True
+    with pytest.raises(PermanentError, match=msg):
+        TikTokAdapter(tt).validate(target_for(tenant, tt, clip, options=opts))
+
+
+def test_direct_post_rules_ignored_in_inbox_mode(tenant, tt, clip, settings):
+    settings.TIKTOK_DIRECT_POST = False
+    TikTokAdapter(tt).validate(target_for(tenant, tt, clip))  # no privacy needed
+
+
+def _direct(settings, info):
+    settings.TIKTOK_DIRECT_POST = True
+    responses.post(f"{API}/creator_info/query/", json=ok(info))
+    init = responses.post(f"{API}/video/init/", json=ok({"publish_id": "p2", "upload_url": UPLOAD}))
+    responses.put(UPLOAD, status=201)
+    responses.post(f"{API}/status/fetch/", json=ok({"status": "PUBLISH_COMPLETE"}))
+    return init
+
+
+@responses.activate
+def test_user_choices_sent_and_creator_settings_win(tenant, tt, clip, fake_storage, settings):
+    init = _direct(settings, {"privacy_level_options": ["PUBLIC_TO_EVERYONE"], "duet_disabled": True})
+    opts = {"privacy_level": "PUBLIC_TO_EVERYONE", "allow_comment": True, "allow_duet": True,
+            "allow_stitch": False, "commercial": True, "brand_organic": True, "brand_content": True}
+    TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options=opts))
+    info = json.loads(init.calls[0].request.body)["post_info"]
+    assert info["disable_comment"] is False
+    assert info["disable_duet"] is True      # creator turned Duets off in TikTok
+    assert info["disable_stitch"] is True    # user didn't turn it on
+    assert info["brand_organic_toggle"] is True and info["brand_content_toggle"] is True
+
+
+@responses.activate
+def test_legacy_disable_flags_still_honoured(tenant, tt, clip, fake_storage, settings):
+    init = _direct(settings, {"privacy_level_options": ["SELF_ONLY"]})
+    opts = {"privacy_level": "SELF_ONLY", "disable_comment": False}
+    TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options=opts))
+    assert json.loads(init.calls[0].request.body)["post_info"]["disable_comment"] is False
+
+
+@responses.activate
+def test_video_longer_than_creator_limit(tenant, tt, clip, settings):
+    settings.TIKTOK_DIRECT_POST = True
+    clip.duration_seconds = 700
+    clip.save()
+    responses.post(f"{API}/creator_info/query/",
+                   json=ok({"privacy_level_options": ["SELF_ONLY"], "max_video_post_duration_sec": 600}))
+    with pytest.raises(PermanentError, match="up to 600 seconds"):
+        TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options={"privacy_level": "SELF_ONLY"}))
+
+
+@responses.activate
+@pytest.mark.parametrize("code,wait", [("spam_risk_too_many_posts", 6 * 3600),
+                                       ("reached_active_user_cap", 3600)])
+def test_cannot_post_now_defers(tenant, tt, clip, settings, code, wait):
+    from apps.publishing.adapters import DeferError
+    settings.TIKTOK_DIRECT_POST = True
+    responses.post(f"{API}/creator_info/query/", json={"data": {}, "error": {"code": code, "message": "x"}})
+    with pytest.raises(DeferError) as e:
+        TikTokAdapter(tt).publish(target_for(tenant, tt, clip, options={"privacy_level": "SELF_ONLY"}))
+    assert e.value.retry_in == wait
+
+
+@responses.activate
+def test_creator_info_endpoint(api, tt, settings):
+    settings.TIKTOK_DIRECT_POST = False
+    assert api().get(f"/api/v1/accounts/{tt.id}/tiktok-creator/").status_code == 409
+    settings.TIKTOK_DIRECT_POST = True
+    responses.post(f"{API}/creator_info/query/", json=ok({
+        "creator_nickname": "Acme", "creator_username": "acme", "creator_avatar_url": "https://x/a.jpg",
+        "privacy_level_options": ["SELF_ONLY", "PUBLIC_TO_EVERYONE"], "comment_disabled": False,
+        "duet_disabled": True, "stitch_disabled": False, "max_video_post_duration_sec": 600,
+        "something_else": 1}))
+    body = api().get(f"/api/v1/accounts/{tt.id}/tiktok-creator/").json()
+    assert body["creator_nickname"] == "Acme" and body["duet_disabled"] is True
+    assert "something_else" not in body
+
+
+def test_config_endpoint(api, settings):
+    settings.TIKTOK_DIRECT_POST = True
+    body = api().get("/api/v1/config/").json()
+    assert body["tiktok_direct_post"] is True and "ai_captions" in body

@@ -98,22 +98,21 @@ can post in 24 hours, their accounts must be private, and every post is
 app), which avoids the direct-post rules below. TikTok asks apps to tell users
 to tap the inbox notification; the composer already says so.
 
-**Before applying for the direct-post audit, the composer must change.** TikTok
-requires, and the current UI does not do:
+**Direct-post UX (done, Dec 2026; active when `TIKTOK_DIRECT_POST` is on).**
+The composer now follows TikTok's rules:
 
-| Requirement (TikTok's guidelines) | Today |
+| Requirement (TikTok's guidelines) | How it's met |
 |---|---|
-| Show the creator's nickname from `creator_info` on the posting screen | shows our stored account name |
-| Stop and ask to retry later when `creator_info` says the creator can't post now | not checked before scheduling |
-| Check video length against `max_video_post_duration_sec` | not checked |
-| Privacy options exactly from `privacy_level_options`, **no default**, user must pick | fixed list, defaults to "Only me" |
-| Comment / Duet / Stitch toggles, **all off by default**, greyed out if the creator disabled them; photos show only Comment | not in the UI; backend default allows all three |
-| Commercial content disclosure toggle (off by default) with "Your brand" / "Branded content", their labels, publish disabled until one is chosen, branded content can't be private | missing |
-| Consent line above the button: Music Usage Confirmation (+ Branded Content Policy when branded) | missing |
-| Preview before posting; tell users processing may take a few minutes | preview exists; message missing |
+| Show the creator's nickname from `creator_info` | "Posting to {nickname} @username" with avatar, per account |
+| Stop when the creator can't post now | creator_info errors block the post in Checks; at publish time `spam_risk_too_many_posts` / `reached_active_user_cap` reschedule instead of failing |
+| Video length vs `max_video_post_duration_sec` | checked in the composer and again at publish |
+| Privacy from `privacy_level_options`, no default | dropdown starts at "Choose…"; only levels every chosen creator allows |
+| Comment / Duet / Stitch off by default, greyed out if disabled by the creator; photos show only Comment | yes; the creator's settings also win at publish time |
+| Commercial content disclosure with "Your brand" / "Branded content", labels, can't post until one is chosen, branded can't be private | yes ("Only me" is disabled while Branded content is on) |
+| Consent line above the buttons | Music Usage Confirmation; adds the Branded Content Policy (linked) when branded |
+| Preview; processing may take a few minutes | preview exists; a notice appears after posting |
 
-Treat this as its own work item ("TikTok direct-post compliance") before the audit.
-
+Not linked: the Music Usage Confirmation (no official URL confirmed; plain text).
 **Screencast for the audit:** connect TikTok → composer with a video → show each
 item in the table above → post → status in the drawer → the post on TikTok.
 
@@ -190,5 +189,5 @@ Sources: [Getting access](https://learn.microsoft.com/en-us/linkedin/shared/auth
 2. YouTube audit + quota form (before any customer uploads).
 3. Meta App Review with the six publishing permissions.
 4. TikTok `video.upload` approval (inbox mode works after that).
-5. Later: TikTok direct-post compliance work, then its audit; LinkedIn
+5. Later: TikTok direct-post audit; LinkedIn
    Community Management; Meta analytics permissions.

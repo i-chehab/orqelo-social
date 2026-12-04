@@ -1,4 +1,7 @@
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from apps.tenants.limits import accounts_used
 
@@ -63,3 +66,38 @@ class SocialAccountViewSet(
                 {"detail": "A post is being published to this account right now. Try again in a few minutes.",
                  "code": "account_busy"})
         disconnect(account)
+
+
+    @extend_schema(request=None, responses=inline_serializer("TikTokCreatorInfo", {
+        "creator_nickname": serializers.CharField(),
+        "creator_username": serializers.CharField(),
+        "creator_avatar_url": serializers.CharField(),
+        "privacy_level_options": serializers.ListField(child=serializers.CharField()),
+        "comment_disabled": serializers.BooleanField(),
+        "duet_disabled": serializers.BooleanField(),
+        "stitch_disabled": serializers.BooleanField(),
+        "max_video_post_duration_sec": serializers.IntegerField(),
+    }))
+    @action(detail=True, methods=["get"], url_path="tiktok-creator")
+    def tiktok_creator(self, request, pk=None):
+        """TikTok's live settings for this creator, which the composer must show
+        before a direct post (nickname, privacy options, disabled interactions)."""
+        from django.conf import settings
+
+        from apps.accounts.oauth import tiktok as tiktok_oauth
+        from apps.publishing.adapters import PublishError
+        from apps.publishing.adapters.tiktok import TikTokAdapter
+
+        account = self.get_object()
+        if account.platform != "tiktok":
+            return Response({"detail": "Not a TikTok account."}, status=400)
+        if not settings.TIKTOK_DIRECT_POST:
+            return Response({"detail": "Direct posting is off.", "code": "direct_post_off"}, status=409)
+        try:
+            tiktok_oauth.refresh_if_needed(account)
+            info = TikTokAdapter(account).creator_info()
+        except (PublishError, tiktok_oauth.RefreshFailed) as exc:
+            return Response({"detail": f"TikTok: {exc}", "code": "tiktok_unavailable"}, status=502)
+        keep = ("creator_nickname", "creator_username", "creator_avatar_url", "privacy_level_options",
+                "comment_disabled", "duet_disabled", "stitch_disabled", "max_video_post_duration_sec")
+        return Response({k: info.get(k) for k in keep})
