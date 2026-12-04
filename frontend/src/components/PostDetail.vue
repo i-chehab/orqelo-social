@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { api, type Post } from "../api";
+import { api, currentUserId, type Post, type PostActivity } from "../api";
+import { actorLabel, describe } from "../lib/activity";
 import { fmtDateTime } from "../lib/dates";
 import { fmtNum } from "../lib/numbers";
 import { FORMAT_LABELS } from "../lib/platforms";
@@ -14,6 +15,21 @@ const props = defineProps<{ post: Post }>();
 const emit = defineEmits<{ close: []; changed: [post: Post | null] }>();
 const router = useRouter();
 const busy = ref(false);
+const me = currentUserId();
+
+const history = ref<PostActivity[] | null>(null);
+const historyError = ref("");
+async function loadHistory() {
+  historyError.value = "";
+  try {
+    history.value = await api.posts.activity(props.post.id);
+  } catch (e) {
+    historyError.value = (e as Error).message;
+  }
+}
+// Reload when the drawer switches post or the post changes (edit, cancel, publish).
+watch(() => [props.post.id, props.post.updated_at, props.post.targets.map((t) => t.status).join()],
+  loadHistory, { immediate: true });
 
 const EDITABLE = ["draft", "scheduled", "failed", "cancelled"];
 const editable = computed(() => props.post.targets.every((t) => EDITABLE.includes(t.status)));
@@ -91,6 +107,26 @@ function remove() {
             </p>
           </li>
         </ul>
+
+        <h3>{{ $t("Activity") }}</h3>
+        <p v-if="historyError" class="err">{{ historyError }}</p>
+        <p v-else-if="!history" class="muted small">{{ $t("Loading…") }}</p>
+        <p v-else-if="!history.length" class="muted small">{{ $t("No activity recorded yet.") }}</p>
+        <ol v-else class="timeline">
+          <li v-for="a in history" :key="a.id" :class="['ev', a.action]">
+            <span class="dot" aria-hidden="true" />
+            <div class="ev-body">
+              <p v-for="(line, i) in describe(a)" :key="i" :class="{ main: i === 0 }" dir="auto">{{ line }}</p>
+              <p v-if="a.detail.error" class="ev-err" dir="auto">{{ a.detail.error }}</p>
+              <p class="ev-meta">
+                <span>{{ actorLabel(a, me) }}</span>
+                <span>·</span>
+                <time :datetime="a.at">{{ fmtDateTime(a.at) }}</time>
+                <a v-if="a.detail.url" :href="a.detail.url" target="_blank" rel="noopener">{{ $t("View post") }} ↗</a>
+              </p>
+            </div>
+          </li>
+        </ol>
       </div>
 
       <footer class="foot">
@@ -121,5 +157,18 @@ function remove() {
 .note { font-size: 13px; color: var(--warn); }
 .meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }
 .stats { font-size: 13px; display: flex; gap: 10px; flex-wrap: wrap; font-weight: 550; }
+.small { font-size: 13px; }
+.timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.timeline::before { content: ""; position: absolute; inset-block: 8px; inset-inline-start: 5px; width: 2px; background: var(--line); }
+.ev { position: relative; display: flex; gap: 12px; padding-block: 6px; }
+.dot { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2); position: relative; }
+.ev.published .dot, .ev.in_inbox .dot { border-color: var(--good); background: var(--good); }
+.ev.failed .dot { border-color: var(--bad); background: var(--bad); }
+.ev.created .dot { border-color: var(--primary); }
+.ev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.ev-body .main { font-weight: 550; color: var(--ink); }
+.ev-body p:not(.main):not(.ev-meta):not(.ev-err) { color: var(--ink-2); }
+.ev-err { color: var(--bad); word-break: break-word; }
+.ev-meta { font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
 .foot { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 </style>

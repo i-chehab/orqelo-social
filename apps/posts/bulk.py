@@ -175,7 +175,7 @@ def run(rows: list[dict], request, tz_name: str, commit: bool) -> list[dict]:
                 out["scheduled_at"] = data["scheduled_at"]
                 out["accounts"] = len(data["account_ids"])
                 with transaction.atomic():  # savepoint per row
-                    ser = PostSerializer(data=data, context={"request": request})
+                    ser = PostSerializer(data=data, context={"request": request, "source": "csv"})
                     ser.is_valid(raise_exception=True)
                     post = ser.save()
                 out.update(ok=True, post_id=post.id if commit else None)

@@ -15,8 +15,8 @@ from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
-from . import bulk, storage
-from .models import MediaAsset, Post, PostMedia, PostTarget
+from . import activity, bulk, storage
+from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget
 
 S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
@@ -137,6 +137,13 @@ class PostTargetSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class PostActivitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PostActivity
+        fields = ["id", "at", "actor", "action", "account_name", "platform", "detail"]
+        read_only_fields = fields
+
+
 class PostSerializer(serializers.ModelSerializer):
     account_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, allow_empty=False
@@ -199,6 +206,9 @@ class PostSerializer(serializers.ModelSerializer):
             PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}),
                                       caption_override=captions.get(str(acc.id), ""))
         _apply_schedule(post)
+        activity.record(post, activity.A.CREATED, user.user_id,
+                        scheduled_at=post.scheduled_at.isoformat() if post.scheduled_at else None,
+                        source=self.context.get("source"))
         return post
 
     @transaction.atomic
@@ -210,6 +220,7 @@ class PostSerializer(serializers.ModelSerializer):
         options = data.pop("target_options", None)
         captions = data.pop("target_captions", None)
         data.pop("account_ids", None), data.pop("media_ids", None)
+        before = activity.snapshot(post)
         for k, v in data.items():
             setattr(post, k, v)
         post.save()
@@ -229,6 +240,9 @@ class PostSerializer(serializers.ModelSerializer):
                 t.caption_override = captions.get(str(t.account_id), "")
                 t.save(update_fields=["caption_override"])
         _apply_schedule(post)
+        change = activity.diff(before, activity.snapshot(post))
+        if change:
+            activity.record(post, activity.A.EDITED, self.context["request"].user.user_id, **change)
         return post
 
 
@@ -302,9 +316,11 @@ class PostViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         post = self.get_object()
-        post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(
+        n = post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(
             status=S.CANCELLED, updated_at=timezone.now()
         )
+        if n:
+            activity.record(post, activity.A.CANCELLED, request.user.user_id, count=n)
         return Response(self.get_serializer(post).data)
 
     @extend_schema(request=None, responses=PostSerializer)
@@ -321,7 +337,15 @@ class PostViewSet(viewsets.ModelViewSet):
             except serializers.ValidationError as exc:
                 transaction.set_rollback(True)
                 return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
+            activity.record(post, activity.A.PUBLISH_NOW, request.user.user_id)
         return Response(self.get_serializer(post).data)
+
+
+    @extend_schema(request=None, responses=PostActivitySerializer(many=True))
+    @action(detail=True, methods=["get"])
+    def activity(self, request, pk=None):
+        post = self.get_object()
+        return Response(PostActivitySerializer(post.activity.all()[:200], many=True).data)
 
 
 class BulkImportView(APIView):

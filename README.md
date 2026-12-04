@@ -238,6 +238,7 @@ through App Review before going live.
 | GET/POST/DELETE | `/api/v1/media/` | library (`?kind=`, `?unused=true`, `used_in` count); multipart upload (jpeg, png, mp4, mov); delete only if unused |
 | CRUD | `/api/v1/posts/` | `account_ids`, `media_ids`, `format`, `caption`, `scheduled_at` |
 | POST | `/api/v1/posts/{id}/cancel/` | |
+| GET | `/api/v1/posts/{id}/activity/` | who created, edited, cancelled or published the post, newest first |
 | POST | `/api/v1/posts/{id}/publish-now/` | |
 
 ## Next steps
@@ -252,6 +253,16 @@ Columns: `scheduled_at` (local time in the chosen zone, or ISO 8601),
 server never downloads URLs). Max 500 rows / 1 MB. Rows go through the same
 checks as the composer, including plan limits; preview rolls everything back,
 import saves the valid rows and skips the rest.
+
+## Activity log
+Every post keeps a timeline, shown in the post drawer: created (as a draft, scheduled,
+or from a CSV import), edited (what changed: caption, media, accounts added or removed,
+per-account captions, options, rescheduled or moved to drafts), publish now, cancelled,
+and per account: published, sent to the TikTok inbox, or failed with the error. User
+actions store the Orqelo user ID (`sub`); the UI shows "You" for the signed-in user and
+"User {id}" for others until Orqelo provides display names. Publisher events show as
+"System". The log is deleted with the post, and a failure to write it never blocks
+publishing.
 
 ## Analytics
 Hourly job takes a snapshot of each published post about 1 day and 7 days

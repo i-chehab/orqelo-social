@@ -97,6 +97,31 @@ class PostTarget(models.Model):
         return self.caption_override or self.post.caption
 
 
+class PostActivity(models.Model):
+    """Who did what to a post, and when. Shown as a timeline in the post drawer."""
+
+    class Action(models.TextChoices):
+        CREATED = "created"          # detail: scheduled_at?, source? ("csv")
+        EDITED = "edited"            # detail: changes, added, removed, schedule? (scheduled /
+        #                              rescheduled / draft), scheduled_at?
+        PUBLISH_NOW = "publish_now"
+        CANCELLED = "cancelled"      # detail: count
+        PUBLISHED = "published"      # per account; detail: url?
+        IN_INBOX = "in_inbox"        # per account (TikTok inbox)
+        FAILED = "failed"            # per account; detail: error
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="activity")
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.CharField(max_length=64, blank=True)  # Orqelo user ID; "" = system
+    action = models.CharField(max_length=20, choices=Action.choices)
+    account_name = models.CharField(max_length=255, blank=True)  # copied, survives disconnect
+    platform = models.CharField(max_length=20, blank=True)
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+
+
 class PublishAttempt(models.Model):
     """Audit log of every call to a platform."""
 

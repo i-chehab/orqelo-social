@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from apps.accounts.models import SocialAccount
 from apps.events import webhooks
+from apps.posts import activity
 from apps.posts.models import PostTarget, PublishAttempt
 
 from .adapters import AuthError, DeferError, PermanentError, RetryableError, get_adapter
@@ -36,12 +37,18 @@ STUCK_AFTER = timedelta(minutes=20)
 def dispatch_due_targets() -> int:
     now = timezone.now()
 
-    stuck = PostTarget.objects.filter(status=S.PUBLISHING, updated_at__lt=now - STUCK_AFTER)
-    n_stuck = stuck.update(
-        status=S.FAILED,
-        last_error="Worker stopped mid-publish. Check the platform before re-scheduling.",
-        updated_at=now,
-    )
+    stuck_error = "Worker stopped mid-publish. Check the platform before re-scheduling."
+    with transaction.atomic():
+        stuck = list(
+            PostTarget.objects.select_for_update(skip_locked=True, of=("self",))
+            .select_related("post", "account")
+            .filter(status=S.PUBLISHING, updated_at__lt=now - STUCK_AFTER)
+        )
+        n_stuck = PostTarget.objects.filter(id__in=[t.id for t in stuck]).update(
+            status=S.FAILED, last_error=stuck_error, updated_at=now,
+        )
+        for t in stuck:
+            activity.record(t.post, activity.A.FAILED, target=t, error=stuck_error)
     if n_stuck:
         log.warning("Marked %s stuck targets as failed", n_stuck)
 
@@ -121,10 +128,12 @@ def publish_target(self, target_id: int) -> str:
         _save(target, S.IN_INBOX, last_error="")
         _log(target, "inbox", result.external_post_id)
         _notify(target, webhooks.TARGET_IN_INBOX)
+        activity.record(target.post, activity.A.IN_INBOX, target=target)
         return "inbox"
     _save(target, S.PUBLISHED, last_error="")
     _log(target, "published", result.external_post_id)
     _notify(target, webhooks.TARGET_PUBLISHED)
+    activity.record(target.post, activity.A.PUBLISHED, target=target, url=target.external_url)
     return "published"
 
 
@@ -181,6 +190,7 @@ def _finish_failed(target: PostTarget, error: str) -> str:
     _save(target, S.FAILED, last_error=error)
     _log(target, "failed", error)
     _notify(target, webhooks.TARGET_FAILED)
+    activity.record(target.post, activity.A.FAILED, target=target, error=error[:500])
     return "failed"
 
 

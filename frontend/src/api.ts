@@ -99,6 +99,30 @@ export interface Post {
   updated_at: string;
 }
 
+export type ActivityAction =
+  | "created" | "edited" | "publish_now" | "cancelled" | "published" | "in_inbox" | "failed";
+
+export interface PostActivity {
+  id: number;
+  at: string;
+  /** Orqelo user ID; "" = the system (publisher). */
+  actor: string;
+  action: ActivityAction;
+  account_name: string;
+  platform: Platform | "";
+  detail: {
+    scheduled_at?: string | null;
+    source?: "csv";
+    changes?: ("caption" | "format" | "media" | "account_captions" | "options")[];
+    added?: string[];
+    removed?: string[];
+    schedule?: "scheduled" | "rescheduled" | "draft";
+    count?: number;
+    url?: string;
+    error?: string;
+  };
+}
+
 export interface PostInput {
   format: PostFormat;
   caption: string;
@@ -209,6 +233,20 @@ export function storeDevToken(token: string | null) {
   }
 }
 
+/** The signed-in Orqelo user ID, read from the token (display only, not verified). */
+export function currentUserId(): string | null {
+  const token = config.getToken();
+  try {
+    const part = token?.split(".")[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    const sub = JSON.parse(json).sub;
+    return sub == null ? null : String(sub);
+  } catch {
+    return null;
+  }
+}
+
 export function hasToken(): boolean {
   return !!config.getToken();
 }
@@ -285,5 +323,6 @@ export const api = {
     remove: (id: number) => request<void>("DELETE", `/api/v1/posts/${id}/`),
     cancel: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/cancel/`),
     publishNow: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/publish-now/`),
+    activity: (id: number) => request<PostActivity[]>("GET", `/api/v1/posts/${id}/activity/`),
   },
 };
