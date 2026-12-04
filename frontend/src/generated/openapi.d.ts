@@ -174,8 +174,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Totals per platform and top posts for posts published in [from, to). */
+        /**
+         * @description Totals per platform, top posts and best posting times for posts
+         *     published in [from, to).
+         */
         get: operations["v1_analytics_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every published post in [from, to) with its latest numbers, as CSV. */
+        get: operations["v1_analytics_export_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -524,6 +544,10 @@ export interface components {
             posts: {
                 [key: string]: unknown;
             }[];
+            best_times: components["schemas"]["BestTime"][];
+            /** @description measured posts the suggestion is based on */
+            best_times_basis: number;
+            timezone: string;
         };
         Attention: {
             /** @description posts with a failed account in the last 7 days */
@@ -533,6 +557,14 @@ export interface components {
                 [key: string]: unknown;
             }[];
             total: number;
+        };
+        BestTime: {
+            /** @description 0 = Monday */
+            weekday: number;
+            hour: number;
+            posts: number;
+            /** Format: double */
+            avg_engagement: number;
         };
         /**
          * @description * `cancel` - cancel
@@ -1170,6 +1202,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analytics"];
+                };
+            };
+        };
+    };
+    v1_analytics_export_retrieve: {
+        parameters: {
+            query?: {
+                /** @description default: 30 days ago */
+                from?: string;
+                /** @description default: now */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

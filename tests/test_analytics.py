@@ -141,3 +141,64 @@ def test_post_detail_includes_latest_metrics(api, tenant, yt):
     assert body["targets"][0]["metrics"]["kind"] == "d1"
 
 
+
+
+def _at(tenant, account, when, likes, caption="c"):
+    post = Post.objects.create(tenant=tenant, created_by="u", format="reel", caption=caption)
+    t = PostTarget.objects.create(post=post, account=account, status="published",
+                                  external_post_id=f"X{post.id}", published_at=when)
+    if likes is not None:
+        PostMetric.objects.create(target=t, kind="d7", metrics={"likes": likes})
+    return t
+
+
+def test_best_times_from_own_posts_in_business_tz(api, tenant, yt):
+    import zoneinfo
+    tenant.timezone = "Asia/Beirut"
+    tenant.save()
+    tz = zoneinfo.ZoneInfo("Asia/Beirut")
+    base = (timezone.now() - timedelta(days=20)).astimezone(tz).replace(minute=10, second=0, microsecond=0)
+    def local(day, hour):
+        return (base + timedelta(days=day)).replace(hour=hour)
+    # 7 measured posts: not enough to say anything yet
+    for d in range(7):
+        _at(tenant, yt, local(d, 9), 5)
+    body = api().get("/api/v1/analytics/").json()
+    assert body["best_times"] == [] and body["best_times_basis"] == 7
+    assert body["timezone"] == "Asia/Beirut"
+    # 19:00 local, twice, much better; a single great 22:00 post isn't ranked
+    _at(tenant, yt, local(1, 19), 50)
+    _at(tenant, yt, local(8, 19), 70)
+    _at(tenant, yt, local(2, 22), 999)
+    _at(tenant, yt, local(3, 19), None)  # unmeasured: ignored
+    best = api().get("/api/v1/analytics/").json()["best_times"]
+    top = best[0]
+    assert top["hour"] == 19 and top["posts"] == 2 and top["avg_engagement"] == 60.0
+    assert top["weekday"] == local(1, 19).weekday()
+    assert all(b["hour"] != 22 for b in best)
+    assert all(b["hour"] in (9, 19) for b in best)
+
+
+def test_csv_export(api, tenant, yt):
+    tenant.timezone = "Asia/Beirut"
+    tenant.save()
+    a = published(tenant, yt, "V1", 3, caption="=HYPERLINK(\"x\")\nline two")
+    a.external_url = "https://youtu.be/V1"
+    a.save()
+    PostMetric.objects.create(target=a, kind="d7", metrics={"views": 10, "likes": 2, "comments": 1})
+    published(tenant, yt, "V2", 4, caption="no numbers")
+    published(tenant, yt, "OLD", 40, caption="out of range")
+    r = api().get("/api/v1/analytics/export/")
+    assert r.status_code == 200 and r["Content-Type"].startswith("text/csv")
+    assert "attachment" in r["Content-Disposition"]
+    import csv, io
+    rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    assert rows[0][0] == "published_at (Asia/Beirut)"
+    assert len(rows) == 3
+    first = dict(zip(rows[0], rows[1]))
+    assert first["caption"].startswith("'=HYPERLINK") and "line two" in first["caption"]
+    assert first["views"] == "10" and first["shares"] == "" and first["engagement"] == "3"
+    assert first["url"] == "https://youtu.be/V1"
+    second = dict(zip(rows[0], rows[2]))
+    assert second["snapshot"] == "" and second["engagement"] == ""
+    assert api("t2").get("/api/v1/analytics/export/").content.decode("utf-8-sig").count("\n") == 1

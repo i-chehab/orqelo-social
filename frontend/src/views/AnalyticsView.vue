@@ -5,6 +5,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import { fmtDateTime } from "../lib/dates";
 import { fmtNum } from "../lib/numbers";
 import { FORMAT_LABELS } from "../lib/platforms";
+import { weekdayName } from "../lib/slots";
 
 const RANGES = [7, 30, 90];
 const days = ref(30);
@@ -23,11 +24,35 @@ const grand = computed(() => {
   return t;
 });
 
+const since = () => new Date(Date.now() - days.value * 86_400_000).toISOString();
+
+/** "19:00" style label for an hour in the business time zone. */
+const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
+
+const exporting = ref(false);
+async function exportCsv() {
+  exporting.value = true;
+  error.value = "";
+  try {
+    const { blob, filename } = await api.analyticsCsv(since());
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement("a"), { href: url, download: filename });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    exporting.value = false;
+  }
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
   try {
-    data.value = await api.analytics(new Date(Date.now() - days.value * 86_400_000).toISOString());
+    data.value = await api.analytics(since());
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -50,6 +75,9 @@ onMounted(load);
       <div class="seg" role="tablist" :aria-label="$t('Range')">
         <button v-for="r in RANGES" :key="r" :class="{ on: days === r }" @click="days = r">{{ $t("{n} days", { n: r }) }}</button>
       </div>
+      <button class="btn" :disabled="exporting || !data?.posts.length" @click="exportCsv">
+        {{ exporting ? $t("Exporting…") : $t("Export CSV") }}
+      </button>
     </div>
 
     <p v-if="error" class="error-text">{{ error }}</p>
@@ -84,6 +112,22 @@ onMounted(load);
         <p class="hint">
           {{ $t("YouTube numbers are collected automatically. Instagram and Facebook need extra Meta permissions and are off until enabled on the server; LinkedIn and TikTok aren't collected yet.") }}
         </p>
+      </section>
+
+      <section class="card block">
+        <h2>{{ $t("Best times to post") }}</h2>
+        <template v-if="data.best_times.length">
+          <ol class="best">
+            <li v-for="b in data.best_times" :key="`${b.weekday}-${b.hour}`">
+              <div>
+                <b><bdi>{{ weekdayName(b.weekday) }} {{ hourLabel(b.hour) }}</bdi></b>
+                <span class="muted">{{ $t("{e} avg. interactions · {n} posts", { e: fmtNum(b.avg_engagement), n: b.posts }) }}</span>
+              </div>
+            </li>
+          </ol>
+          <p class="hint">{{ $t("From your own {n} measured posts in this period (likes, comments, shares and saves), in {tz} time. A guide, not a guarantee.", { n: data.best_times_basis, tz: data.timezone }) }}</p>
+        </template>
+        <p v-else class="empty">{{ $t("Not enough measured posts yet ({n}). Times show once a few posts at the same day and hour have numbers; try a longer range.", { n: data.best_times_basis }) }}</p>
       </section>
 
       <section class="card block">
@@ -136,6 +180,9 @@ onMounted(load);
 .cap a:hover { text-decoration: underline; }
 .small { font-size: 12px; }
 td a.small { margin-inline-start: 8px; }
+.best { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.best li { display: list-item; }
+.best li > div { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 @media (max-width: 760px) {
   .tbl th:nth-child(n+5), .tbl td:nth-child(n+5) { display: none; }
 }

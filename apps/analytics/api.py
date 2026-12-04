@@ -1,10 +1,16 @@
+import csv
+import io
+import zoneinfo
+from collections import defaultdict
 from datetime import timedelta
 
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -28,8 +34,73 @@ def engagement(m: dict) -> int:
     return sum(m.get(k, 0) or 0 for k in ("likes", "comments", "shares", "saved"))
 
 
+# Best times: only suggest slots backed by the tenant's own measured posts.
+BEST_MIN_POSTS = 8        # measured posts in the range before we say anything
+BEST_MIN_PER_SLOT = 2     # a slot needs at least this many posts to be ranked
+BEST_TOP = 3
+
+
+def window(request: Request):
+    p = request.query_params
+    now = timezone.now()
+    start = parse_datetime(p["from"]) if p.get("from") else now - timedelta(days=30)
+    end = parse_datetime(p["to"]) if p.get("to") else now
+    if start is None or end is None:
+        raise serializers.ValidationError("Use ISO 8601 datetimes for from/to.")
+    return start, end
+
+
+def published_targets(request: Request, start, end):
+    return (
+        PostTarget.objects.select_related("account", "post")
+        .prefetch_related("metrics")
+        .filter(post__tenant=request.user.tenant, status=PostTarget.Status.PUBLISHED,
+                published_at__gte=start, published_at__lt=end)
+        .order_by("-published_at")
+    )
+
+
+def row_for(t) -> dict:
+    kind, m = latest(t)
+    plat = t.account.platform
+    return {
+        "target_id": t.id, "post_id": t.post_id, "platform": plat,
+        "account_name": t.account.display_name, "format": t.post.format,
+        "caption_preview": (t.caption or "")[:120], "published_at": t.published_at,
+        "external_url": t.external_url, "snapshot": kind, "metrics": m,
+        "engagement": engagement(m), "collected": get_fetcher(plat) is not None,
+    }
+
+
+def tenant_tz(tenant) -> tuple[zoneinfo.ZoneInfo, str]:
+    name = tenant.timezone or "UTC"
+    try:
+        return zoneinfo.ZoneInfo(name), name
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        return zoneinfo.ZoneInfo("UTC"), "UTC"
+
+
+def best_times(rows: list[dict], tz: zoneinfo.ZoneInfo) -> list[dict]:
+    """Weekday/hour slots (in the business time zone) whose measured posts got
+    the highest average engagement. Empty when there isn't enough data."""
+    measured = [r for r in rows if r["snapshot"]]
+    if len(measured) < BEST_MIN_POSTS:
+        return []
+    slots: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for r in measured:
+        local = r["published_at"].astimezone(tz)
+        slots[(local.weekday(), local.hour)].append(r["engagement"])
+    ranked = sorted(
+        ((k, v) for k, v in slots.items() if len(v) >= BEST_MIN_PER_SLOT),
+        key=lambda kv: (sum(kv[1]) / len(kv[1]), len(kv[1])), reverse=True,
+    )
+    return [{"weekday": wd, "hour": h, "posts": len(v), "avg_engagement": round(sum(v) / len(v), 1)}
+            for (wd, h), v in ranked[:BEST_TOP]]
+
+
 class AnalyticsView(APIView):
-    """Totals per platform and top posts for posts published in [from, to)."""
+    """Totals per platform, top posts and best posting times for posts
+    published in [from, to)."""
 
     @extend_schema(parameters=[
         OpenApiParameter("from", OpenApiTypes.DATETIME, description="default: 30 days ago"),
@@ -38,42 +109,72 @@ class AnalyticsView(APIView):
         "from": serializers.DateTimeField(), "to": serializers.DateTimeField(),
         "totals": serializers.DictField(child=serializers.DictField()),
         "posts": serializers.ListField(child=serializers.DictField()),
+        "best_times": serializers.ListField(child=inline_serializer("BestTime", {
+            "weekday": serializers.IntegerField(help_text="0 = Monday"),
+            "hour": serializers.IntegerField(),
+            "posts": serializers.IntegerField(),
+            "avg_engagement": serializers.FloatField(),
+        })),
+        "best_times_basis": serializers.IntegerField(help_text="measured posts the suggestion is based on"),
+        "timezone": serializers.CharField(),
     }))
     def get(self, request):
-        p = request.query_params
-        now = timezone.now()
-        start = parse_datetime(p["from"]) if p.get("from") else now - timedelta(days=30)
-        end = parse_datetime(p["to"]) if p.get("to") else now
-        if start is None or end is None:
-            raise serializers.ValidationError("Use ISO 8601 datetimes for from/to.")
-
-        targets = (
-            PostTarget.objects.select_related("account", "post")
-            .prefetch_related("metrics")
-            .filter(post__tenant=request.user.tenant, status=PostTarget.Status.PUBLISHED,
-                    published_at__gte=start, published_at__lt=end)
-        )
+        start, end = window(request)
         totals: dict[str, dict] = {}
         rows = []
-        for t in targets:
-            kind, m = latest(t)
-            plat = t.account.platform
+        for t in published_targets(request, start, end):
+            r = row_for(t)
+            plat, m = r["platform"], r["metrics"]
             # Only metrics a platform actually reported appear in its totals,
             # so "no data" (e.g. Facebook views) isn't shown as 0.
-            agg = totals.setdefault(plat, {"posts": 0, "measured": 0,
-                                           "collected": get_fetcher(plat) is not None})
+            agg = totals.setdefault(plat, {"posts": 0, "measured": 0, "collected": r["collected"]})
             agg["posts"] += 1
-            if kind:
+            if r["snapshot"]:
                 agg["measured"] += 1
                 for k in METRIC_KEYS:
                     if m.get(k) is not None:
                         agg[k] = agg.get(k, 0) + m[k]
-            rows.append({
-                "target_id": t.id, "post_id": t.post_id, "platform": plat,
-                "account_name": t.account.display_name, "format": t.post.format,
-                "caption_preview": (t.caption or "")[:120], "published_at": t.published_at,
-                "external_url": t.external_url, "snapshot": kind, "metrics": m,
-                "engagement": engagement(m), "collected": get_fetcher(plat) is not None,
-            })
+            rows.append(r)
+        tz, tz_name = tenant_tz(request.user.tenant)
+        best = best_times(rows, tz)
         rows.sort(key=lambda r: (r["engagement"], r["metrics"].get("views", 0)), reverse=True)
-        return Response({"from": start, "to": end, "totals": totals, "posts": rows[:50]})
+        return Response({
+            "from": start, "to": end, "totals": totals, "posts": rows[:50],
+            "best_times": best, "best_times_basis": sum(1 for r in rows if r["snapshot"]),
+            "timezone": tz_name,
+        })
+
+
+def _cell(v) -> str:
+    """Neutralise spreadsheet formulas in user text (CSV injection)."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+class AnalyticsExportView(APIView):
+    """Every published post in [from, to) with its latest numbers, as CSV."""
+
+    @extend_schema(parameters=[
+        OpenApiParameter("from", OpenApiTypes.DATETIME, description="default: 30 days ago"),
+        OpenApiParameter("to", OpenApiTypes.DATETIME, description="default: now"),
+    ], responses={(200, "text/csv"): OpenApiTypes.STR})
+    def get(self, request):
+        start, end = window(request)
+        tz, tz_name = tenant_tz(request.user.tenant)
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow([f"published_at ({tz_name})", "platform", "account", "format", "caption",
+                    "url", "snapshot", *METRIC_KEYS, "engagement"])
+        for t in published_targets(request, start, end):
+            r = row_for(t)
+            m = r["metrics"]
+            w.writerow([
+                r["published_at"].astimezone(tz).strftime("%Y-%m-%d %H:%M"), r["platform"],
+                _cell(r["account_name"]), r["format"], _cell(t.caption or ""), r["external_url"] or "",
+                r["snapshot"] or "", *["" if m.get(k) is None else m[k] for k in METRIC_KEYS],
+                r["engagement"] if r["snapshot"] else "",
+            ])
+        resp = HttpResponse("\ufeff" + buf.getvalue(), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = (
+            f'attachment; filename="social-analytics-{start:%Y%m%d}-{end:%Y%m%d}.csv"')
+        return resp

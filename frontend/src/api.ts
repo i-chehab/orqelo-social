@@ -85,6 +85,20 @@ export interface Analytics {
   /** Metric keys are absent when no post on that platform reported them. */
   totals: Partial<Record<Platform, Metrics & { posts: number; measured: number; collected: boolean }>>;
   posts: AnalyticsRow[];
+  /** Best weekday/hour slots from this tenant's own measured posts; empty when too few. */
+  best_times: BestTime[];
+  /** How many measured posts the best times are based on. */
+  best_times_basis: number;
+  /** Time zone best_times hours are in. */
+  timezone: string;
+}
+
+export interface BestTime {
+  /** 0 = Monday */
+  weekday: number;
+  hour: number;
+  posts: number;
+  avg_engagement: number;
 }
 
 export interface Post {
@@ -313,6 +327,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** GET a file (e.g. a CSV export) with auth, as a Blob plus the server's filename. */
+async function download(path: string): Promise<{ blob: Blob; filename: string }> {
+  const headers: Record<string, string> = {};
+  const token = config.getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${config.baseUrl}${path}`, { headers });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+  const m = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
+  return { blob: await res.blob(), filename: m?.[1] ?? "export.csv" };
+}
+
 function qs(params: Record<string, string | number | boolean | undefined | null>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
@@ -360,6 +385,7 @@ export const api = {
     return request<ImportResult>("POST", "/api/v1/import/", form);
   },
   analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
+  analyticsCsv: (from: string, to?: string) => download(`/api/v1/analytics/export/${qs({ from, to })}`),
   queue: {
     slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),
     saveSlots: (slots: QueueSlot[]) => request<QueueSlot[]>("PUT", "/api/v1/queue/slots/", slots),

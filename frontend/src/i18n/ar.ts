@@ -442,6 +442,12 @@ const ar: Record<string, string> = {
   "Alt text describes an image for people using screen readers. Sent to Instagram (feed and carousel images), Facebook and LinkedIn.": "النص البديل يصف الصورة لمستخدمي قارئات الشاشة. يُرسل إلى Instagram (صور المنشور والكاروسيل) وFacebook وLinkedIn.",
   "alt text": "النص البديل",
   "Cover frame at {t} s": "إطار الغلاف عند الثانية {t}",
+  "Export CSV": "تصدير CSV",
+  "Exporting…": "جارٍ التصدير…",
+  "Best times to post": "أفضل أوقات النشر",
+  "{e} avg. interactions · {n} posts": "{e} تفاعل بالمتوسط · {n} منشورات",
+  "From your own {n} measured posts in this period (likes, comments, shares and saves), in {tz} time. A guide, not a guarantee.": "مبنية على {n} من منشوراتك التي لها أرقام في هذه الفترة (إعجابات، تعليقات، مشاركات وحفظ)، بتوقيت {tz}. هي مؤشر وليست ضمانة.",
+  "Not enough measured posts yet ({n}). Times show once a few posts at the same day and hour have numbers; try a longer range.": "لا توجد منشورات كافية لها أرقام بعد ({n}). تظهر الأوقات عندما يكون لعدة منشورات في نفس اليوم والساعة أرقام؛ جرّب فترة أطول.",
 };
 
 export default ar;

@@ -360,8 +360,9 @@ paths:
   /api/v1/analytics/:
     get:
       operationId: v1_analytics_retrieve
-      description: Totals per platform and top posts for posts published in [from,
-        to).
+      description: |-
+        Totals per platform, top posts and best posting times for posts
+        published in [from, to).
       parameters:
       - in: query
         name: from
@@ -385,6 +386,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Analytics'
+          description: ''
+  /api/v1/analytics/export/:
+    get:
+      operationId: v1_analytics_export_retrieve
+      description: Every published post in [from, to) with its latest numbers, as
+        CSV.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+        description: 'default: 30 days ago'
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+        description: 'default: now'
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
           description: ''
   /api/v1/attention/:
     get:
@@ -1177,9 +1207,21 @@ components:
           items:
             type: object
             additionalProperties: {}
+        best_times:
+          type: array
+          items:
+            $ref: '#/components/schemas/BestTime'
+        best_times_basis:
+          type: integer
+          description: measured posts the suggestion is based on
+        timezone:
+          type: string
       required:
+      - best_times
+      - best_times_basis
       - from
       - posts
+      - timezone
       - to
       - totals
     Attention:
@@ -1200,6 +1242,24 @@ components:
       - failed_posts
       - reconnect
       - total
+    BestTime:
+      type: object
+      properties:
+        weekday:
+          type: integer
+          description: 0 = Monday
+        hour:
+          type: integer
+        posts:
+          type: integer
+        avg_engagement:
+          type: number
+          format: double
+      required:
+      - avg_engagement
+      - hour
+      - posts
+      - weekday
     BulkActionEnum:
       enum:
       - cancel
