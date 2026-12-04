@@ -10,6 +10,7 @@ import { calendarKey, dayKey, sameTimeOnDay, startOfDayIn, timeZone, todayIn } f
 import { FORMAT_LABELS, PLATFORMS, STATUS_TONE } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 import { toast } from "../lib/toast";
+import { attention, refreshAttention } from "../lib/attention";
 import { t } from "../i18n";
 
 const route = useRoute();
@@ -106,6 +107,7 @@ function onChanged(updated: Post | null) {
   if (updated) open.value = updated;
   else close();
   load();
+  refreshAttention();
 }
 
 // ------------------------------------------------- drag to another day
@@ -173,6 +175,19 @@ onMounted(async () => {
         <button :class="{ on: view === 'calendar' }" @click="setQuery({ view: undefined })">{{ $t("Calendar") }}</button>
         <button :class="{ on: view === 'list' }" @click="setQuery({ view: 'list' })">{{ $t("List") }}</button>
       </div>
+    </div>
+
+    <div v-if="attention && attention.total" class="attention" role="status">
+      <span class="mark" aria-hidden="true">!</span>
+      <span v-if="attention.failed_posts">
+        {{ $tn(attention.failed_posts, "{n} post failed in the last 7 days.", "{n} posts failed in the last 7 days.") }}
+        <RouterLink :to="{ name: 'posts', query: { view: 'list', tab: 'failed' } }">{{ $t("Review and retry") }}</RouterLink>
+      </span>
+      <span v-if="attention.reconnect.length">
+        {{ $tn(attention.reconnect.length, "{n} account needs reconnecting:", "{n} accounts need reconnecting:") }}
+        {{ attention.reconnect.map((a) => a.display_name || a.platform).join(", ") }}.
+        <RouterLink to="/accounts">{{ $t("Reconnect") }}</RouterLink>
+      </span>
     </div>
 
     <p v-if="error" class="error-text">{{ $t("Couldn't load posts: {error}", { error }) }}</p>
@@ -303,4 +318,6 @@ onMounted(async () => {
 .ev.movable { cursor: grab; }
 .day.drop { outline: 2px dashed var(--primary); outline-offset: -3px; background: var(--primary-soft); }
 .drag-hint { margin: 0 0 8px; font-size: 12px; }
+.attention { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: var(--bad-soft); color: var(--ink); font-size: 14px; }
+.attention .mark { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--bad); color: #fff; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
 </style>

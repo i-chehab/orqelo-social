@@ -184,6 +184,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attention/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What needs a person: recent failures and accounts that must reconnect. */
+        get: operations["v1_attention_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/": {
         parameters: {
             query?: never;
@@ -487,6 +504,15 @@ export interface components {
             posts: {
                 [key: string]: unknown;
             }[];
+        };
+        Attention: {
+            /** @description posts with a failed account in the last 7 days */
+            failed_posts: number;
+            /** @description accounts needing reconnect */
+            reconnect: {
+                [key: string]: unknown;
+            }[];
+            total: number;
         };
         BulkImportInput: {
             /** Format: uri */
@@ -1099,6 +1125,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Analytics"];
+                };
+            };
+        };
+    };
+    v1_attention_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attention"];
                 };
             };
         };

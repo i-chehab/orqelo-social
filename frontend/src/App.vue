@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { hasToken, storeDevToken } from "./api";
 import { loadConfig } from "./lib/config";
+import { attention, watchAttention } from "./lib/attention";
 import { locale, setLocale } from "./i18n";
 import { dismiss, toasts } from "./lib/toast";
 
@@ -10,7 +11,15 @@ const signedIn = ref(hasToken());
 const devMode = import.meta.env.DEV;
 const pasted = ref("");
 
-watch(signedIn, (yes) => { if (yes) loadConfig(); }, { immediate: true });
+let stopAttention: (() => void) | null = null;
+watch(signedIn, (yes) => {
+  stopAttention?.();
+  stopAttention = null;
+  if (yes) {
+    loadConfig();
+    stopAttention = watchAttention();
+  }
+}, { immediate: true });
 
 function useToken() {
   if (!pasted.value.trim()) return;
@@ -44,10 +53,16 @@ function signOut() {
     <header class="topbar">
       <div class="brand"><span class="mark" aria-hidden="true" /><span class="brand-text">{{ $t("Social") }}</span></div>
       <nav>
-        <RouterLink to="/posts">{{ $t("Posts") }}</RouterLink>
+        <RouterLink to="/posts">
+          {{ $t("Posts") }}
+          <span v-if="attention?.failed_posts" class="badge-n" :title="$tn(attention.failed_posts, '{n} post failed recently', '{n} posts failed recently')">{{ attention.failed_posts }}</span>
+        </RouterLink>
         <RouterLink to="/analytics">{{ $t("Analytics") }}</RouterLink>
         <RouterLink to="/media">{{ $t("Media") }}</RouterLink>
-        <RouterLink to="/accounts">{{ $t("Accounts") }}</RouterLink>
+        <RouterLink to="/accounts">
+          {{ $t("Accounts") }}
+          <span v-if="attention?.reconnect.length" class="badge-n" :title="$tn(attention.reconnect.length, '{n} account needs reconnecting', '{n} accounts need reconnecting')">{{ attention.reconnect.length }}</span>
+        </RouterLink>
         <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
       </nav>
       <div class="spacer" />
@@ -99,4 +114,5 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .toasts { inset-inline: 12px; }
 }
 .toast.bad { background: var(--bad); }
+.badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
 </style>

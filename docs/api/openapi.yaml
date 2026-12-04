@@ -386,6 +386,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/Analytics'
           description: ''
+  /api/v1/attention/:
+    get:
+      operationId: v1_attention_retrieve
+      description: 'What needs a person: recent failures and accounts that must reconnect.'
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attention'
+          description: ''
   /api/v1/config/:
     get:
       operationId: v1_config_retrieve
@@ -1128,6 +1143,24 @@ components:
       - posts
       - to
       - totals
+    Attention:
+      type: object
+      properties:
+        failed_posts:
+          type: integer
+          description: posts with a failed account in the last 7 days
+        reconnect:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: accounts needing reconnect
+        total:
+          type: integer
+      required:
+      - failed_posts
+      - reconnect
+      - total
     BulkImportInput:
       type: object
       properties:

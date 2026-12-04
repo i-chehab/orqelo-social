@@ -126,6 +126,13 @@ export interface PostActivity {
   };
 }
 
+export interface Attention {
+  /** Posts with an account that failed in the last 7 days. */
+  failed_posts: number;
+  reconnect: { id: number; platform: Platform; display_name: string }[];
+  total: number;
+}
+
 export interface Snippet {
   id: number;
   kind: "caption" | "hashtags";
@@ -334,6 +341,7 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
+  attention: () => request<Attention>("GET", "/api/v1/attention/"),
   snippets: {
     list: () => request<Snippet[]>("GET", "/api/v1/snippets/"),
     create: (s: Pick<Snippet, "kind" | "name" | "text">) => request<Snippet>("POST", "/api/v1/snippets/", s),

@@ -246,3 +246,23 @@ def test_business_timezone_from_token(client):
     assert Tenant.objects.get(external_id="t1").timezone == "Asia/Beirut"
     assert c("Not/AZone").json()["timezone"] == "Asia/Beirut"       # invalid: ignored
     assert c("Asia/Dubai").json()["timezone"] == "Asia/Dubai"        # changes follow Orqelo
+
+
+def test_attention_counts(api, tenant, ig_account, li_account):
+    from apps.posts.models import Post
+    old = timezone.now() - timedelta(days=10)
+    for i, (status, when) in enumerate([("failed", None), ("failed", None), ("failed", old), ("published", None)]):
+        p = Post.objects.create(tenant=tenant, created_by="u1", caption=str(i))
+        t = PostTarget.objects.create(post=p, account=ig_account, status=status)
+        if when:
+            PostTarget.objects.filter(id=t.id).update(updated_at=when)
+    # a post failing on two accounts counts once
+    p = Post.objects.create(tenant=tenant, created_by="u1", caption="two")
+    PostTarget.objects.create(post=p, account=ig_account, status="failed")
+    PostTarget.objects.create(post=p, account=li_account, status="failed")
+    SocialAccount.objects.filter(id=li_account.id).update(status="needs_reauth")
+    body = api().get("/api/v1/attention/").json()
+    assert body["failed_posts"] == 3
+    assert body["reconnect"] == [{"id": li_account.id, "platform": "linkedin", "display_name": "Ibrahim"}]
+    assert body["total"] == 4
+    assert api("t2").get("/api/v1/attention/").json()["total"] == 0

@@ -412,6 +412,16 @@ const ar: Record<string, string> = {
   "Link title": "عنوان الرابط",
   "Link description (optional)": "وصف الرابط (اختياري)",
   "LinkedIn doesn't read the page, so the preview shows this title and description, with the post's image as the picture.": "لا يقرأ LinkedIn الصفحة، لذلك تعرض المعاينة هذا العنوان والوصف، مع صورة المنشور.",
+  "{n} post failed recently": "منشور واحد فشل مؤخراً",
+  "{n} posts failed recently": "{n} منشورات فشلت مؤخراً",
+  "{n} account needs reconnecting": "حساب واحد يحتاج إلى إعادة ربط",
+  "{n} accounts need reconnecting": "{n} حسابات تحتاج إلى إعادة ربط",
+  "{n} post failed in the last 7 days.": "فشل منشور واحد خلال آخر 7 أيام.",
+  "{n} posts failed in the last 7 days.": "فشلت {n} منشورات خلال آخر 7 أيام.",
+  "Review and retry": "راجِع وأعِد المحاولة",
+  "{n} account needs reconnecting:": "حساب واحد يحتاج إلى إعادة ربط:",
+  "{n} accounts need reconnecting:": "{n} حسابات تحتاج إلى إعادة ربط:",
+  "Reconnect": "إعادة الربط",
 };
 
 export default ar;

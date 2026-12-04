@@ -476,3 +476,26 @@ class SnippetViewSet(viewsets.ModelViewSet):
         if Snippet.objects.for_tenant(tenant).count() >= MAX_SNIPPETS:
             raise serializers.ValidationError({"detail": f"You can keep up to {MAX_SNIPPETS} saved texts."})
         serializer.save(tenant=tenant, created_by=self.request.user.user_id)
+
+
+ATTENTION_DAYS = 7
+
+
+class AttentionView(APIView):
+    """What needs a person: recent failures and accounts that must reconnect."""
+
+    @extend_schema(responses=inline_serializer("Attention", {
+        "failed_posts": serializers.IntegerField(help_text=f"posts with a failed account in the last {ATTENTION_DAYS} days"),
+        "reconnect": serializers.ListField(child=serializers.DictField(), help_text="accounts needing reconnect"),
+        "total": serializers.IntegerField(),
+    }))
+    def get(self, request):
+        tenant = request.user.tenant
+        since = timezone.now() - timezone.timedelta(days=ATTENTION_DAYS)
+        failed = (PostTarget.objects.filter(post__tenant=tenant, status=S.FAILED, updated_at__gte=since)
+                  .values("post_id").distinct().count())
+        reconnect = list(SocialAccount.objects.for_tenant(tenant)
+                         .filter(status=SocialAccount.Status.NEEDS_REAUTH)
+                         .order_by("platform", "display_name")
+                         .values("id", "platform", "display_name"))
+        return Response({"failed_posts": failed, "reconnect": reconnect, "total": failed + len(reconnect)})
