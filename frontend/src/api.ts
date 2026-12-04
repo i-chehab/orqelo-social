@@ -33,6 +33,7 @@ export interface MediaAsset {
   created_at: string;
   /** Number of posts using the file (in list responses). */
   used_in?: number;
+  original_name?: string;
 }
 
 export interface PostTarget {
@@ -126,6 +127,23 @@ export interface QueueSlot {
   weekday: number; // 0 = Monday … 6 = Sunday
   time: string; // "HH:MM" or "HH:MM:SS"
   timezone: string;
+}
+
+export interface ImportRow {
+  row: number;
+  ok: boolean;
+  caption: string;
+  scheduled_at?: string;
+  accounts?: number;
+  post_id?: number | null;
+  error?: string;
+}
+
+export interface ImportResult {
+  committed: boolean;
+  valid: number;
+  invalid: number;
+  rows: ImportRow[];
 }
 
 export interface Page<T> {
@@ -242,6 +260,13 @@ export const api = {
       request<{ variants: CaptionVariants }>("POST", "/api/v1/ai/captions/", input),
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
+  bulkImport: (file: File, timezone: string, commit: boolean) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("timezone", timezone);
+    form.append("commit", String(commit));
+    return request<ImportResult>("POST", "/api/v1/import/", form);
+  },
   analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
   queue: {
     slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),

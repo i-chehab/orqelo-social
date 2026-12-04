@@ -39,6 +39,7 @@ Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
 accounts, format, caption, media upload, per-platform options, live checks per
 account, AI captions per platform, an approximate preview per account,
 schedule / add to queue / publish now / draft, duplicate an existing post),
+**Import** (schedule many posts from a CSV, with a preview and per-row errors),
 **Analytics** (views, likes, comments, shares per platform and top posts),
 **Media** (library of uploads, reuse in the composer, delete unused),
 **Settings** (weekly posting times for the queue), **Accounts** (connect, reconnect,
@@ -221,6 +222,7 @@ through App Review before going live.
 | POST | `/api/v1/connect/{provider}/` | `meta`, `linkedin`, `youtube`, `tiktok`; returns the consent URL |
 | GET | `/oauth/{provider}/callback` | public; the provider redirects here |
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
+| POST | `/api/v1/import/` | CSV bulk scheduling (multipart `file`, `timezone`, `commit=false` to preview) |
 | GET | `/api/v1/analytics/?from=&to=` | totals per platform + top posts (published in range) |
 | GET/PUT | `/api/v1/queue/slots/` | weekly posting times (PUT replaces all) |
 | GET | `/api/v1/queue/next/?account_ids=1,2` | next free posting time for those accounts |
@@ -233,6 +235,14 @@ through App Review before going live.
 1. Test every platform end to end with real apps.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. LinkedIn and TikTok analytics (each needs another permission).
+
+## Bulk import (CSV)
+Columns: `scheduled_at` (local time in the chosen zone, or ISO 8601),
+`accounts` (names separated by `|`; `platform:name` when names clash),
+`caption`, `format`, `media` (file names or IDs from the media library; the
+server never downloads URLs). Max 500 rows / 1 MB. Rows go through the same
+checks as the composer, including plan limits; preview rolls everything back,
+import saves the valid rows and skips the rest.
 
 ## Analytics
 Hourly job takes a snapshot of each published post about 1 day and 7 days

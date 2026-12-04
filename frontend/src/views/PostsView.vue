@@ -122,6 +122,7 @@ onMounted(async () => {
         <p>Everything scheduled, sent and waiting.</p>
       </div>
       <span class="spacer" />
+      <RouterLink to="/import" class="btn">Import CSV</RouterLink>
       <div class="seg" role="tablist" aria-label="View">
         <button :class="{ on: view === 'calendar' }" @click="setQuery({ view: undefined })">Calendar</button>
         <button :class="{ on: view === 'list' }" @click="setQuery({ view: 'list' })">List</button>

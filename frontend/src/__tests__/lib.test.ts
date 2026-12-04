@@ -125,3 +125,14 @@ describe("posting time slots", () => {
     expect(toSlots(grid, "Asia/Beirut")).toHaveLength(2);
   });
 });
+
+describe("csv template", () => {
+  it("quotes fields that need it", async () => {
+    const { csvField, csvTemplate } = await import("../lib/csv");
+    expect(csvField('say "hi", ok')).toBe('"say ""hi"", ok"');
+    expect(csvField("plain")).toBe("plain");
+    const t = csvTemplate("instagram:acme", "a.jpg", "2026-12-20 18:30");
+    expect(t.split("\r\n")[0]).toBe("scheduled_at,accounts,caption,format,media");
+    expect(t).toContain("instagram:acme");
+  });
+});

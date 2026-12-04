@@ -3,18 +3,19 @@ from django.db.models import Count
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import mixins, parsers, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import SocialAccount
 from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
-from . import storage
+from . import bulk, storage
 from .models import MediaAsset, Post, PostMedia, PostTarget
 
 S = PostTarget.Status
@@ -37,10 +38,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         model = MediaAsset
         fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes",
-            "width", "height", "duration_seconds", "created_at", "used_in", "file",
+            "width", "height", "duration_seconds", "created_at", "used_in", "original_name", "file",
         ]
         read_only_fields = [
-            "id", "kind", "public_url", "mime_type", "size_bytes", "created_at",
+            "id", "kind", "public_url", "mime_type", "size_bytes", "created_at", "original_name",
         ]
 
     def validate_file(self, f):
@@ -62,6 +63,7 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             public_url=url,
             mime_type=f.content_type,
             size_bytes=f.size,
+            original_name=(f.name or "")[:255],
             **data,
         )
 
@@ -320,3 +322,36 @@ class PostViewSet(viewsets.ModelViewSet):
                 transaction.set_rollback(True)
                 return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
         return Response(self.get_serializer(post).data)
+
+
+class BulkImportView(APIView):
+    """Schedule many posts from a CSV. commit=false previews without saving."""
+
+    parser_classes = [parsers.MultiPartParser]
+
+    def get_throttles(self):
+        return [TenantThrottle(), UploadThrottle()]
+
+    @extend_schema(
+        request=inline_serializer("BulkImportInput", {
+            "file": serializers.FileField(),
+            "timezone": serializers.CharField(default="UTC"),
+            "commit": serializers.BooleanField(default=False),
+        }),
+        responses=inline_serializer("BulkImportResult", {
+            "committed": serializers.BooleanField(),
+            "valid": serializers.IntegerField(),
+            "invalid": serializers.IntegerField(),
+            "rows": serializers.ListField(child=serializers.DictField()),
+        }),
+    )
+    def post(self, request):
+        f = request.FILES.get("file")
+        if not f:
+            raise serializers.ValidationError({"file": "Attach a CSV file."})
+        commit = str(request.data.get("commit", "")).lower() in ("1", "true", "yes")
+        rows = bulk.read_csv(f.read())
+        results = bulk.run(rows, request, request.data.get("timezone") or "UTC", commit)
+        valid = sum(r["ok"] for r in results)
+        return Response({"committed": commit, "valid": valid,
+                         "invalid": len(results) - valid, "rows": results})

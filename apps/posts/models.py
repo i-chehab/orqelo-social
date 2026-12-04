@@ -12,6 +12,7 @@ class MediaAsset(models.Model):
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="media")
     kind = models.CharField(max_length=10, choices=Kind.choices)
     storage_key = models.CharField(max_length=500)
+    original_name = models.CharField(max_length=255, blank=True)  # file name as uploaded
     public_url = models.URLField(max_length=1000)
     mime_type = models.CharField(max_length=100)
     size_bytes = models.BigIntegerField(default=0)
