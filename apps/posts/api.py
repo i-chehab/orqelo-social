@@ -322,7 +322,7 @@ class PostViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = (
             Post.objects.for_tenant(self.request.user.tenant)
-            .prefetch_related("media", "targets__account", "targets__metrics")
+            .prefetch_related("media", "postmedia_set", "targets__account", "targets__metrics")
         )
         if self.action != "list":
             return qs
