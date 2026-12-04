@@ -155,7 +155,7 @@ onMounted(async () => {
             <span class="dots">
               <span v-for="t in p.targets" :key="t.id" class="dot" :style="{ background: PLATFORMS[t.platform].color }" />
             </span>
-            <span class="c">{{ p.caption || FORMAT_LABELS[p.format] }}</span>
+            <span class="c" dir="auto">{{ p.caption || FORMAT_LABELS[p.format] }}</span>
           </button>
         </div>
       </div>
@@ -175,7 +175,7 @@ onMounted(async () => {
           <button class="rowbtn" @click="select(p)">
             <span class="when">{{ p.scheduled_at ? fmtDateTime(p.scheduled_at) : "Draft" }}</span>
             <span class="what">
-              <span class="cap">{{ p.caption || "(no caption)" }}</span>
+              <span class="cap" dir="auto">{{ p.caption || "(no caption)" }}</span>
               <span class="accs">
                 <PlatformLabel v-for="t in p.targets" :key="t.id" :platform="t.platform" />
               </span>

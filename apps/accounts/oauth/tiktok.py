@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.tenants.models import Tenant
 
 from ..models import Platform, SocialAccount
-from .common import ConnectError, make_state, tenant_from_state
+from .common import ConnectError, make_state, save_account, tenant_from_state
 
 NAME = "tiktok"
 AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/"
@@ -101,10 +101,7 @@ def complete_connect(state: dict, code: str) -> int:
         "extra": {"connected_by": state["uid"]},
         "status": SocialAccount.Status.ACTIVE,
     }, token)
-    SocialAccount.objects.update_or_create(
-        tenant=tenant, platform=Platform.TIKTOK, external_id=open_id, defaults=defaults,
-    )
-    return 1
+    return int(save_account(state, tenant, Platform.TIKTOK, open_id, defaults))
 
 
 class RefreshFailed(Exception):

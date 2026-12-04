@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { api, ApiError, type MediaAsset, type Platform, type PostFormat, type SocialAccount } from "../api";
+import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import { buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
@@ -31,6 +31,11 @@ const format = ref<PostFormat>("feed");
 const caption = ref("");
 const items = ref<Item[]>([]);
 const options = reactive<PlatformOptions>(defaultOptions());
+const captions = reactive<Record<number, string>>({}); // per-account overrides
+const aiLanguage = ref<CaptionLanguage>("auto");
+const aiBusy = ref(false);
+const showPerAccount = ref(false);
+const usage = ref<Usage | null>(null);
 const when = ref(""); // datetime-local
 const busy = ref(false);
 const formError = ref("");
@@ -56,6 +61,13 @@ const issues = computed(() =>
 const blocking = computed(() => issues.value.filter((i) => i.problem));
 const uploading = computed(() => items.value.some((i) => i.uploading));
 const failedUploads = computed(() => items.value.some((i) => i.error));
+
+const hasOptions = computed(() =>
+  (platforms.value.includes("facebook") && format.value === "feed") ||
+  (platforms.value.includes("instagram") && format.value === "reel") ||
+  platforms.value.includes("youtube") ||
+  platforms.value.includes("tiktok"),
+);
 
 const captionLimit = computed(() => {
   const limits = platforms.value.map((p) => PLATFORMS[p].captionLimit);
@@ -130,6 +142,33 @@ function removeItem(i: number) {
   items.value = items.value.filter((_, k) => k !== i);
 }
 
+// --------------------------------------------------------------------- AI
+async function adaptCaptions() {
+  if (!caption.value.trim() || !chosen.value.length) return;
+  aiBusy.value = true;
+  try {
+    const { variants } = await api.ai.captions({
+      caption: caption.value, platforms: platforms.value, format: format.value, language: aiLanguage.value,
+    });
+    for (const a of chosen.value) {
+      const v = variants[a.platform];
+      if (v) captions[a.id] = v.caption;
+    }
+    const yt = variants.youtube;
+    if (yt?.title && !options.youtube.title.trim()) options.youtube.title = yt.title;
+    showPerAccount.value = true;
+    toast("Captions written for each platform. Review them before posting.", "good");
+  } catch (e) {
+    toast((e as Error).message, "bad", 7000);
+  } finally {
+    aiBusy.value = false;
+  }
+}
+
+function resetCaption(id: number) {
+  delete captions[id];
+}
+
 // ----------------------------------------------------------------- submit
 function input(scheduledAt: string | null) {
   return buildPostInput({
@@ -139,6 +178,7 @@ function input(scheduledAt: string | null) {
     accounts: chosen.value,
     mediaIds: items.value.filter((i) => i.asset).map((i) => i.asset!.id),
     options,
+    captions,
   });
 }
 
@@ -181,6 +221,7 @@ async function save(mode: "draft" | "schedule" | "now") {
 onMounted(async () => {
   try {
     accounts.value = (await api.accounts.list()).results;
+    api.usage().then((u) => (usage.value = u)).catch(() => {});
     if (editingId.value) {
       const post = await api.posts.get(editingId.value);
       format.value = post.format;
@@ -188,6 +229,8 @@ onMounted(async () => {
       selected.value = post.targets.map((t) => t.account);
       when.value = toLocalInput(post.scheduled_at);
       Object.assign(options, optionsFromTargets(post.targets));
+      for (const t of post.targets) if (t.caption_override) captions[t.account] = t.caption_override;
+      showPerAccount.value = post.targets.some((t) => t.caption_override);
       items.value = post.media.map((m) => ({
         key: nextKey++, kind: m.kind, preview: m.public_url, name: "", asset: m,
         uploading: false, duration: m.duration_seconds,
@@ -258,7 +301,7 @@ const minWhen = toLocalInput(new Date().toISOString());
 
           <label class="field">
             <span>Caption</span>
-            <textarea v-model="caption" class="input" :disabled="locked" placeholder="What do you want to say?" />
+            <textarea v-model="caption" dir="auto" class="input" :disabled="locked" placeholder="What do you want to say?" />
             <span class="hint row">
               <span v-if="format === 'story'">Stories don't show a caption on Instagram.</span>
               <span class="spacer" />
@@ -267,6 +310,41 @@ const minWhen = toLocalInput(new Date().toISOString());
               </span>
             </span>
           </label>
+
+          <div class="ai-row">
+            <button
+              type="button" class="btn sm"
+              :disabled="locked || aiBusy || !caption.trim() || !chosen.length"
+              :title="!chosen.length ? 'Pick accounts first' : !caption.trim() ? 'Write a draft first' : ''"
+              @click="adaptCaptions"
+            >{{ aiBusy ? "Writing…" : "✨ Write a version for each platform" }}</button>
+            <select v-model="aiLanguage" class="input lang" :disabled="locked || aiBusy" aria-label="Caption language">
+              <option value="auto">Same language as draft</option>
+              <option value="ar">Arabic</option>
+              <option value="en">English</option>
+              <option value="ar+en">Arabic + English</option>
+            </select>
+            <span class="spacer" />
+            <button v-if="chosen.length > 1 || showPerAccount" type="button" class="btn ghost sm" @click="showPerAccount = !showPerAccount">
+              {{ showPerAccount ? "Hide" : "Edit" }} per-account captions
+            </button>
+          </div>
+
+          <div v-if="showPerAccount && chosen.length" class="per-account">
+            <div v-for="a in chosen" :key="a.id" class="pa">
+              <div class="row">
+                <PlatformLabel :platform="a.platform" :name="a.display_name" />
+                <span class="spacer" />
+                <span class="hint">{{ (captions[a.id] ?? caption).length }} / {{ PLATFORMS[a.platform].captionLimit.toLocaleString() }}</span>
+                <button v-if="captions[a.id] !== undefined" type="button" class="btn ghost sm" :disabled="locked" @click="resetCaption(a.id)">Use main</button>
+              </div>
+              <textarea
+                dir="auto" class="input small" :disabled="locked"
+                :value="captions[a.id] ?? ''" :placeholder="caption || 'Uses the main caption'"
+                @input="captions[a.id] = ($event.target as HTMLTextAreaElement).value"
+              />
+            </div>
+          </div>
 
           <div class="field">
             <span>Media</span>
@@ -298,7 +376,7 @@ const minWhen = toLocalInput(new Date().toISOString());
         </section>
 
         <!-- per-platform options -->
-        <section v-if="platforms.some((p) => p !== 'linkedin')" class="card block stack">
+        <section v-if="hasOptions" class="card block stack">
           <h2>Platform options</h2>
           <div v-if="platforms.includes('facebook') && format === 'feed'" class="opt">
             <h3>Facebook</h3>
@@ -319,7 +397,7 @@ const minWhen = toLocalInput(new Date().toISOString());
             <div class="two">
               <label class="field">
                 <span>Title</span>
-                <input v-model="options.youtube.title" class="input" maxlength="100" :placeholder="caption.split('\n')[0] || 'Defaults to the caption\'s first line'" :disabled="locked" />
+                <input v-model="options.youtube.title" dir="auto" class="input" maxlength="100" :placeholder="caption.split('\n')[0] || 'Defaults to the caption\'s first line'" :disabled="locked" />
               </label>
               <label class="field">
                 <span>Visibility</span>
@@ -351,9 +429,6 @@ const minWhen = toLocalInput(new Date().toISOString());
               </select>
             </label>
           </div>
-          <p v-if="platforms.length === 1 && platforms[0] === 'instagram' && format !== 'reel'" class="hint">
-            No extra options for this format.
-          </p>
         </section>
       </div>
 
@@ -388,6 +463,13 @@ const minWhen = toLocalInput(new Date().toISOString());
             <button class="btn grow" :disabled="!canDraft" @click="save('draft')">Save draft</button>
           </div>
           <p v-if="uploading" class="hint">Waiting for uploads to finish…</p>
+          <p v-if="usage && usage.posts_per_month.limit !== null" class="hint">
+            {{ usage.posts_per_month.used }} of {{ usage.posts_per_month.limit }} posts used this month
+            (each account counts once).
+          </p>
+          <p v-if="usage && usage.ai_captions_per_month.limit !== null" class="hint">
+            AI captions: {{ usage.ai_captions_per_month.used }} of {{ usage.ai_captions_per_month.limit }} this month.
+          </p>
         </section>
       </aside>
     </div>
@@ -434,6 +516,11 @@ const minWhen = toLocalInput(new Date().toISOString());
 .thumb-actions button { width: 24px; height: 24px; border: 0; border-radius: 4px; background: rgb(17 24 39 / 75%); color: #fff; cursor: pointer; font-size: 13px; }
 .thumb-actions button:disabled { opacity: .35; }
 
+.ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -4px; }
+.lang { width: auto; min-height: 30px; padding: 4px 8px; font-size: 13px; }
+.per-account { display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #fafbfc; border: 1px solid var(--line); border-radius: var(--radius); }
+.pa { display: flex; flex-direction: column; gap: 6px; }
+textarea.input.small { min-height: 90px; font-size: 13px; }
 .opt { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .opt:first-of-type { border-top: 0; padding-top: 0; }
 .two { display: grid; grid-template-columns: 1fr 160px; gap: 10px; }

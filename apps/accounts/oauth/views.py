@@ -84,4 +84,8 @@ def oauth_callback(request, provider):
         log.warning("%s connect failed for tenant %s: %s", provider, state.get("tid"), exc,
                     exc_info=exc.__cause__)
         return back(result="error", reason=str(exc))
+    if state.get("skipped"):
+        if not count:
+            return back(result="error", reason="account_limit", skipped=state["skipped"])
+        return back(result="connected", count=count, skipped=state["skipped"])
     return back(result="connected", count=count)

@@ -7,10 +7,17 @@ class Tenant(models.Model):
     external_id = models.CharField(max_length=64, unique=True)  # Orqelo tenant ID
     name = models.CharField(max_length=200, blank=True)
     is_active = models.BooleanField(default=True)
+    # Plan limits sent by Orqelo in the JWT "limits" claim; a missing key means
+    # unlimited. Keys: accounts, posts_per_month, ai_captions_per_month.
+    limits = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name or self.external_id
+
+    def limit(self, key: str) -> int | None:
+        value = (self.limits or {}).get(key)
+        return int(value) if isinstance(value, (int, float)) and value >= 0 else None
 
 
 class TenantScopedQuerySet(models.QuerySet):

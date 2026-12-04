@@ -21,7 +21,7 @@ from apps.publishing.adapters.meta import MetaGraph
 from apps.tenants.models import Tenant
 
 from ..models import Platform, SocialAccount
-from .common import ConnectError, make_state, tenant_from_state
+from .common import ConnectError, make_state, save_account, tenant_from_state
 
 NAME = "meta"
 MAX_PAGE_LISTS = 10  # pagination guard for /me/accounts
@@ -74,7 +74,7 @@ def complete_connect(state: dict, code: str) -> int:
 
     if not pages:
         raise ConnectError("no_pages")
-    return _save_accounts(tenant, state["uid"], pages)
+    return _save_accounts(state, tenant, pages)
 
 
 def _list_pages(user_token: str) -> list[dict]:
@@ -92,15 +92,15 @@ def _list_pages(user_token: str) -> list[dict]:
 
 
 @transaction.atomic
-def _save_accounts(tenant: Tenant, user_id: str, pages: list[dict]) -> int:
+def _save_accounts(state: dict, tenant: Tenant, pages: list[dict]) -> int:
+    user_id = state["uid"]
     saved = 0
     for page in pages:
         token = page.get("access_token")
         if not token:
             continue  # user lacks a task on this Page that yields a token
-        SocialAccount.objects.update_or_create(
-            tenant=tenant, platform=Platform.FACEBOOK, external_id=page["id"],
-            defaults={
+        saved += save_account(
+            state, tenant, Platform.FACEBOOK, page["id"], {
                 "display_name": page.get("name", ""),
                 "access_token": token,
                 "token_expires_at": None,
@@ -108,12 +108,10 @@ def _save_accounts(tenant: Tenant, user_id: str, pages: list[dict]) -> int:
                 "status": SocialAccount.Status.ACTIVE,
             },
         )
-        saved += 1
         ig = page.get("instagram_business_account")
         if ig and ig.get("id"):
-            SocialAccount.objects.update_or_create(
-                tenant=tenant, platform=Platform.INSTAGRAM, external_id=ig["id"],
-                defaults={
+            saved += save_account(
+                state, tenant, Platform.INSTAGRAM, ig["id"], {
                     "display_name": ig.get("username", ""),
                     "access_token": token,
                     "token_expires_at": None,
@@ -122,5 +120,4 @@ def _save_accounts(tenant: Tenant, user_id: str, pages: list[dict]) -> int:
                     "status": SocialAccount.Status.ACTIVE,
                 },
             )
-            saved += 1
     return saved

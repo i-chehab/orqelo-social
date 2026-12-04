@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import SocialAccount
 from apps.publishing.adapters import PermanentError, get_adapter
+from apps.tenants.limits import LimitReached, check_posts
 
 from . import storage
 from .models import MediaAsset, Post, PostMedia, PostTarget
@@ -95,6 +96,10 @@ class PostSerializer(serializers.ModelSerializer):
         child=serializers.DictField(), write_only=True, required=False, default=dict,
         help_text='Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}}',
     )
+    target_captions = serializers.DictField(
+        child=serializers.CharField(allow_blank=True), write_only=True, required=False,
+        help_text='Per-account caption overrides keyed by account id; "" = use the main caption',
+    )
     media = MediaAssetSerializer(many=True, read_only=True)
     targets = PostTargetSerializer(many=True, read_only=True)
 
@@ -103,7 +108,7 @@ class PostSerializer(serializers.ModelSerializer):
         fields = [
             "id", "format", "caption", "scheduled_at", "media", "targets",
             "created_by", "created_at", "updated_at",
-            "account_ids", "media_ids", "target_options",
+            "account_ids", "media_ids", "target_options", "target_captions",
         ]
         read_only_fields = ["id", "created_by", "created_at", "updated_at"]
 
@@ -133,12 +138,14 @@ class PostSerializer(serializers.ModelSerializer):
         accounts = data.pop("_accounts")
         media = data.pop("_media", [])
         options = data.pop("target_options", {})
+        captions = data.pop("target_captions", {})
         data.pop("account_ids"), data.pop("media_ids", None)
         user = self.context["request"].user
         post = Post.objects.create(tenant=user.tenant, created_by=user.user_id, **data)
         _set_media(post, media)
         for acc in accounts:
-            PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}))
+            PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}),
+                                      caption_override=captions.get(str(acc.id), ""))
         _apply_schedule(post)
         return post
 
@@ -149,6 +156,7 @@ class PostSerializer(serializers.ModelSerializer):
         accounts = data.pop("_accounts", None)
         media = data.pop("_media", None)
         options = data.pop("target_options", None)
+        captions = data.pop("target_captions", None)
         data.pop("account_ids", None), data.pop("media_ids", None)
         for k, v in data.items():
             setattr(post, k, v)
@@ -164,6 +172,10 @@ class PostSerializer(serializers.ModelSerializer):
             for t in post.targets.all():
                 t.options = options.get(str(t.account_id), t.options)
                 t.save(update_fields=["options"])
+        if captions is not None:
+            for t in post.targets.all():
+                t.caption_override = captions.get(str(t.account_id), "")
+                t.save(update_fields=["caption_override"])
         _apply_schedule(post)
         return post
 
@@ -177,6 +189,11 @@ def _set_media(post: Post, media: list[MediaAsset]) -> None:
 
 def _apply_schedule(post: Post) -> None:
     """Validate every target with its adapter, then set status from scheduled_at."""
+    if post.scheduled_at:
+        try:
+            check_posts(post.tenant, post.scheduled_at, post.targets.count(), exclude_post_id=post.id)
+        except LimitReached as exc:
+            raise serializers.ValidationError({"detail": str(exc), "code": exc.key})
     errors = {}
     for t in post.targets.select_related("account"):
         if post.scheduled_at:

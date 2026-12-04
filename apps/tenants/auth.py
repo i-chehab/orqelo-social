@@ -4,6 +4,8 @@ Expected claims:
     sub  - Orqelo user ID
     tid  - Orqelo tenant ID
     name - tenant display name (optional)
+    limits - plan limits (optional), e.g. {"accounts": 5, "posts_per_month": 300,
+             "ai_captions_per_month": 100}; a missing key means unlimited
     iss, aud, exp - standard
 """
 
@@ -56,6 +58,10 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
         )
         if not tenant.is_active:
             raise exceptions.AuthenticationFailed("Tenant is disabled.")
+        limits = claims.get("limits")
+        if isinstance(limits, dict) and limits != tenant.limits:
+            tenant.limits = limits
+            tenant.save(update_fields=["limits"])
         return OrqeloPrincipal(user_id=str(claims["sub"]), tenant=tenant), claims
 
     def authenticate_header(self, request):

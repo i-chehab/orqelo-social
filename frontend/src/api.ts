@@ -68,6 +68,21 @@ export interface PostInput {
   account_ids: number[];
   media_ids: number[];
   target_options: Record<string, Record<string, unknown>>;
+  /** Per-account caption overrides; "" or missing = main caption. */
+  target_captions: Record<string, string>;
+}
+
+export type CaptionLanguage = "auto" | "en" | "ar" | "ar+en";
+export type CaptionVariants = Partial<Record<Platform, { caption: string; title?: string }>>;
+
+export interface UsageItem {
+  used: number;
+  limit: number | null;
+}
+export interface Usage {
+  accounts: UsageItem;
+  posts_per_month: UsageItem;
+  ai_captions_per_month: UsageItem;
 }
 
 export interface Page<T> {
@@ -176,6 +191,11 @@ export const api = {
       return request<MediaAsset>("POST", "/api/v1/media/", form);
     },
   },
+  ai: {
+    captions: (input: { caption: string; platforms: Platform[]; format: PostFormat; language: CaptionLanguage }) =>
+      request<{ variants: CaptionVariants }>("POST", "/api/v1/ai/captions/", input),
+  },
+  usage: () => request<Usage>("GET", "/api/v1/usage/"),
   posts: {
     list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; page_size?: number; page?: number } = {}) =>
       request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),

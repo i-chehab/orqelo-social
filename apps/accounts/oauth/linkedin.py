@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.tenants.models import Tenant
 
 from ..models import Platform, SocialAccount
-from .common import ConnectError, make_state, tenant_from_state
+from .common import ConnectError, make_state, save_account, tenant_from_state
 
 NAME = "linkedin"
 AUTHORIZE_URL = "https://www.linkedin.com/oauth/v2/authorization"
@@ -71,9 +71,8 @@ def complete_connect(state: dict, code: str) -> int:
         raise ConnectError("token_exchange_failed") from exc
 
     expires_in = token.get("expires_in")
-    SocialAccount.objects.update_or_create(
-        tenant=tenant, platform=Platform.LINKEDIN, external_id=f"urn:li:person:{sub}",
-        defaults={
+    return int(save_account(
+        state, tenant, Platform.LINKEDIN, f"urn:li:person:{sub}", {
             "display_name": profile.get("name", ""),
             "access_token": access,
             "refresh_token": token.get("refresh_token", ""),
@@ -84,5 +83,4 @@ def complete_connect(state: dict, code: str) -> int:
             "extra": {"connected_by": state["uid"], "kind": "person"},
             "status": SocialAccount.Status.ACTIVE,
         },
-    )
-    return 1
+    ))

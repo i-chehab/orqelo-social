@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, ApiError, type Provider, type SocialAccount } from "../api";
+import { api, ApiError, type Provider, type SocialAccount, type Usage } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import { daysUntil, PLATFORMS, PROVIDERS } from "../lib/platforms";
 import { toast } from "../lib/toast";
@@ -12,6 +12,7 @@ const accounts = ref<SocialAccount[]>([]);
 const loading = ref(true);
 const loadError = ref("");
 const connecting = ref<Provider | null>(null);
+const usage = ref<Usage | null>(null);
 
 const REASONS: Record<string, string> = {
   user_denied: "you cancelled the permission screen",
@@ -21,6 +22,7 @@ const REASONS: Record<string, string> = {
   token_exchange_failed: "the platform rejected the sign-in; try again",
   missing_code: "the platform didn't send a sign-in code",
   tenant_not_found: "your workspace wasn't found",
+  account_limit: "your plan's account limit is reached",
 };
 
 const grouped = computed(() =>
@@ -34,7 +36,10 @@ async function load() {
   loading.value = true;
   loadError.value = "";
   try {
-    accounts.value = (await api.accounts.list()).results;
+    [accounts.value, usage.value] = await Promise.all([
+      api.accounts.list().then((r) => r.results),
+      api.usage().catch(() => null),
+    ]);
   } catch (e) {
     loadError.value = (e as Error).message;
   } finally {
@@ -50,7 +55,9 @@ function readReturn() {
     if (!result) continue;
     if (result === "connected") {
       const n = Number(route.query.count ?? 0);
+      const skipped = Number(route.query.skipped ?? 0);
       toast(`${p.label}: connected ${n} account${n === 1 ? "" : "s"}.`, "good");
+      if (skipped) toast(`${skipped} more couldn't be added: your plan's account limit is reached.`, "bad", 8000);
     } else {
       const reason = String(route.query.reason ?? "");
       toast(`${p.label} not connected: ${REASONS[reason] || reason || "unknown error"}.`, "bad", 8000);
@@ -112,6 +119,11 @@ onMounted(() => {
       </div>
     </div>
 
+    <div v-if="usage && usage.accounts.limit !== null" class="usage card">
+      <span><b>{{ usage.accounts.used }}</b> of {{ usage.accounts.limit }} accounts connected</span>
+      <span class="bar"><span :style="{ width: Math.min(100, (usage.accounts.used / Math.max(usage.accounts.limit, 1)) * 100) + '%' }" /></span>
+    </div>
+
     <p v-if="loadError" class="error-text">Couldn't load accounts: {{ loadError }}</p>
 
     <div class="grid">
@@ -142,6 +154,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.usage { display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin-bottom: 16px; font-size: 13px; }
+.bar { flex: 1; max-width: 260px; height: 6px; background: #eceef1; border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--primary); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; }
 .provider { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .provider-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; }

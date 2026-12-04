@@ -59,7 +59,7 @@ function remove() {
             <img v-else :src="m.public_url" alt="" />
           </template>
         </div>
-        <p v-if="post.caption" class="caption">{{ post.caption }}</p>
+        <p v-if="post.caption" class="caption" dir="auto">{{ post.caption }}</p>
         <p v-else class="muted">No caption.</p>
 
         <h3>Accounts</h3>
@@ -70,6 +70,7 @@ function remove() {
               <span class="spacer" />
               <StatusBadge :status="t.status" />
             </div>
+            <p v-if="t.caption_override" class="override" dir="auto">{{ t.caption_override }}</p>
             <p v-if="t.status === 'in_inbox'" class="note">
               Sent to the TikTok app as a draft. Open TikTok's inbox to finish posting.
             </p>
@@ -105,6 +106,7 @@ function remove() {
 .caption { white-space: pre-wrap; }
 .targets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .targets li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.override { font-size: 13px; white-space: pre-wrap; color: var(--ink-2); background: #fafbfc; border-left: 3px solid var(--line-2); padding: 6px 10px; border-radius: 4px; }
 .err { font-size: 13px; color: var(--bad); background: var(--bad-soft); padding: 6px 10px; border-radius: 6px; word-break: break-word; }
 .note { font-size: 13px; color: var(--warn); }
 .meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }

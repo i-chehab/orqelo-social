@@ -76,7 +76,7 @@ def test_last_chunk_absorbs_remainder():
 def test_inbox_upload_then_inbox_status(tenant, tt, clip, fake_storage):
     init = responses.post(f"{API}/inbox/video/init/",
                           json=ok({"publish_id": "p1", "upload_url": UPLOAD}))
-    put1 = responses.put(UPLOAD, status=206)
+    responses.put(UPLOAD, status=206)
     responses.put(UPLOAD, status=201)
     status = responses.post(f"{API}/status/fetch/", json=ok({"status": "SEND_TO_USER_INBOX"}))
 

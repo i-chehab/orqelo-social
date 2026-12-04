@@ -20,6 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import SocialAccount
+from apps.events import webhooks
 from apps.posts.models import PostTarget, PublishAttempt
 
 from .adapters import AuthError, DeferError, PermanentError, RetryableError, get_adapter
@@ -76,18 +77,14 @@ def publish_target(self, target_id: int) -> str:
         return _finish_failed(target, f"Account is {account.status}; reconnect it.")
     # Adapters with refresh tokens (e.g. YouTube) refresh inside publish().
     if account.token_expires_at and account.token_expires_at <= now and not account.refresh_token:
-        SocialAccount.objects.filter(id=account.id).update(
-            status=SocialAccount.Status.NEEDS_REAUTH
-        )
+        _flag_reauth(account)
         return _finish_failed(target, "Access token expired; reconnect the account.")
 
     adapter = get_adapter(account)
     try:
         result = adapter.publish(target)
     except AuthError as exc:
-        SocialAccount.objects.filter(id=account.id).update(
-            status=SocialAccount.Status.NEEDS_REAUTH
-        )
+        _flag_reauth(account)
         return _finish_failed(target, f"Auth error: {exc}")
     except PermanentError as exc:
         return _finish_failed(target, str(exc))
@@ -123,9 +120,11 @@ def publish_target(self, target_id: int) -> str:
     if result.status == "inbox":
         _save(target, S.IN_INBOX, last_error="")
         _log(target, "inbox", result.external_post_id)
+        _notify(target, webhooks.TARGET_IN_INBOX)
         return "inbox"
     _save(target, S.PUBLISHED, last_error="")
     _log(target, "published", result.external_post_id)
+    _notify(target, webhooks.TARGET_PUBLISHED)
     return "published"
 
 
@@ -134,11 +133,16 @@ def publish_target(self, target_id: int) -> str:
 def token_health_sweep() -> int:
     """Flag accounts whose token has expired and can't be refreshed, so the UI
     asks the user to reconnect before a scheduled post fails on it."""
-    return SocialAccount.objects.filter(
+    expired = SocialAccount.objects.select_related("tenant").filter(
         status=SocialAccount.Status.ACTIVE,
         token_expires_at__lte=timezone.now(),
         refresh_token="",
-    ).update(status=SocialAccount.Status.NEEDS_REAUTH, updated_at=timezone.now())
+    )
+    n = 0
+    for account in expired:
+        _flag_reauth(account)
+        n += 1
+    return n
 
 
 @shared_task
@@ -176,4 +180,25 @@ def _log(target: PostTarget, outcome: str, detail: str) -> None:
 def _finish_failed(target: PostTarget, error: str) -> str:
     _save(target, S.FAILED, last_error=error)
     _log(target, "failed", error)
+    _notify(target, webhooks.TARGET_FAILED)
     return "failed"
+
+
+def _notify(target: PostTarget, event_type: str) -> None:
+    try:
+        webhooks.emit(target.post.tenant, event_type, webhooks.target_data(target))
+    except Exception:  # never let a notification break publishing
+        log.exception("Could not record webhook %s for target %s", event_type, target.id)
+
+
+def _flag_reauth(account: SocialAccount) -> None:
+    """Mark an account as needing reconnect; notify once per transition."""
+    changed = SocialAccount.objects.filter(
+        id=account.id, status=SocialAccount.Status.ACTIVE
+    ).update(status=SocialAccount.Status.NEEDS_REAUTH, updated_at=timezone.now())
+    if changed:
+        account.status = SocialAccount.Status.NEEDS_REAUTH
+        try:
+            webhooks.emit(account.tenant, webhooks.ACCOUNT_NEEDS_REAUTH, webhooks.account_data(account))
+        except Exception:
+            log.exception("Could not record needs_reauth webhook for account %s", account.id)

@@ -43,11 +43,18 @@ export function buildPostInput(args: {
   accounts: SocialAccount[];
   mediaIds: number[];
   options: PlatformOptions;
+  /** Per-account caption overrides keyed by account id. */
+  captions?: Record<number, string>;
 }): PostInput {
   const target_options: PostInput["target_options"] = {};
   for (const a of args.accounts) {
     const o = optionsFor(a.platform, args.format, args.options);
     if (Object.keys(o).length) target_options[String(a.id)] = o;
+  }
+  const target_captions: PostInput["target_captions"] = {};
+  for (const a of args.accounts) {
+    const c = args.captions?.[a.id]?.trim();
+    if (c && c !== args.caption.trim()) target_captions[String(a.id)] = args.captions![a.id];
   }
   return {
     format: args.format,
@@ -56,6 +63,7 @@ export function buildPostInput(args: {
     account_ids: args.accounts.map((a) => a.id),
     media_ids: args.mediaIds,
     target_options,
+    target_captions,
   };
 }
 

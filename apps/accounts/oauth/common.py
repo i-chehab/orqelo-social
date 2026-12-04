@@ -45,3 +45,31 @@ def tenant_from_state(state: dict) -> Tenant:
     if not tenant:
         raise ConnectError("tenant_not_found")
     return tenant
+
+
+def save_account(state: dict, tenant: Tenant, platform: str, external_id: str, defaults: dict) -> bool:
+    """Create or update a connected account, respecting the plan's account limit.
+
+    Reconnecting an existing account always works. A new one is skipped when
+    the tenant is at its limit; skipped ones are counted in state["skipped"]
+    so the callback can tell the user.
+    """
+    from apps.tenants.limits import accounts_used
+
+    from ..models import SocialAccount
+
+    existing = SocialAccount.objects.filter(
+        tenant=tenant, platform=platform, external_id=external_id
+    ).first()
+    if existing is None:
+        limit = tenant.limit("accounts")
+        if limit is not None and accounts_used(tenant) >= limit:
+            state["skipped"] = state.get("skipped", 0) + 1
+            return False
+        SocialAccount.objects.create(tenant=tenant, platform=platform, external_id=external_id,
+                                     **defaults)
+        return True
+    for k, v in defaults.items():
+        setattr(existing, k, v)
+    existing.save()
+    return True

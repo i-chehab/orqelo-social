@@ -10,7 +10,7 @@ from apps.tenants.models import Tenant
 
 from ..models import Platform, SocialAccount
 from . import google
-from .common import ConnectError, make_state, tenant_from_state
+from .common import ConnectError, make_state, save_account, tenant_from_state
 
 NAME = "youtube"
 CHANNELS_URL = "https://www.googleapis.com/youtube/v3/channels"
@@ -44,6 +44,7 @@ def complete_connect(state: dict, code: str) -> int:
 
     if not channels:
         raise ConnectError("no_channel")
+    saved = 0
     expires_at = timezone.now() + timedelta(seconds=int(token.get("expires_in", 3600)))
     for ch in channels:
         defaults = {
@@ -56,7 +57,5 @@ def complete_connect(state: dict, code: str) -> int:
         }
         if token.get("refresh_token"):  # don't wipe a stored one if Google omits it
             defaults["refresh_token"] = token["refresh_token"]
-        SocialAccount.objects.update_or_create(
-            tenant=tenant, platform=Platform.YOUTUBE, external_id=ch["id"], defaults=defaults,
-        )
-    return len(channels)
+        saved += save_account(state, tenant, Platform.YOUTUBE, ch["id"], defaults)
+    return saved

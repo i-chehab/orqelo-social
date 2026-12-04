@@ -26,6 +26,8 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.posts",
     "apps.publishing",
+    "apps.events",
+    "apps.ai",
 ]
 
 MIDDLEWARE = [
@@ -132,6 +134,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.publishing.tasks.token_health_sweep",
         "schedule": 60 * 60.0,
     },
+    "webhook-resend": {
+        "task": "apps.events.webhooks.resend_pending_webhooks",
+        "schedule": 5 * 60.0,
+    },
     "media-cleanup": {
         "task": "apps.publishing.tasks.cleanup_orphan_media",
         "schedule": 24 * 60 * 60.0,
@@ -208,8 +214,32 @@ ORQELO_RETURN_URL_HOSTS = env.list("ORQELO_RETURN_URL_HOSTS", default=["localhos
 PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
 # Meta's limit on reels published through the API, per Page per 24 h.
 FACEBOOK_REELS_PER_DAY = env.int("FACEBOOK_REELS_PER_DAY", default=30)
+# AI captions (Anthropic Messages API). Set the model ID explicitly, e.g. the
+# same small model Orqelo routes tenant traffic to.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+AI_CAPTIONS_MODEL = env("AI_CAPTIONS_MODEL", default="")
+
+# Signed event webhooks to Orqelo (empty URL = off). See apps/events/webhooks.py.
+ORQELO_WEBHOOK_URL = env("ORQELO_WEBHOOK_URL", default="")
+ORQELO_WEBHOOK_SECRET = env("ORQELO_WEBHOOK_SECRET", default="")
+WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)
 # Uploaded media not attached to any post is deleted after this many days.
 MEDIA_ORPHAN_DAYS = env.int("MEDIA_ORPHAN_DAYS", default=7)
+
+# --- Error tracking (optional) -------------------------------------------
+SENTRY_DSN = env("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    import sentry_sdk
+
+    # Django and Celery integrations are enabled automatically when installed.
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=env("SENTRY_ENVIRONMENT", default="production"),
+        traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.0),
+        # Keep tokens and user data out of reports: no user info, no request
+        # bodies, and no local variables (adapters hold access tokens in locals).
+        data_collection={"user_info": False, "http_bodies": [], "stack_frame_variables": False},
+    )
 
 LOGGING = {
     "version": 1,

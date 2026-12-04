@@ -56,7 +56,7 @@ def start_session():
 @responses.activate
 def test_chunked_upload(tenant, yt, clip, fake_storage):
     start = start_session()
-    p1 = responses.put(SESSION, status=308, headers={"Range": f"bytes=0-{CHUNK - 1}"})
+    responses.put(SESSION, status=308, headers={"Range": f"bytes=0-{CHUNK - 1}"})
     responses.put(SESSION, status=201, json={"id": "VID1"})
 
     r = YouTubeAdapter(yt).publish(target_for(tenant, yt, clip))

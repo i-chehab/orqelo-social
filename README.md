@@ -63,11 +63,46 @@ Add the UI's host to `ORQELO_RETURN_URL_HOSTS` so OAuth can send users back
 to the Accounts page. If the UI and API are on different origins, the API
 also needs CORS headers (not set up yet).
 
-## Auth (Orqelo -> this service)
+## Contract with Orqelo
+Open questions about Orqelo's side are collected by
+[docs/ORQELO_DISCOVERY_PROMPT.md](docs/ORQELO_DISCOVERY_PROMPT.md).
+
+### Auth (Orqelo → this service)
 Orqelo signs a JWT with `ORQELO_JWT_KEY` (HS256) containing
-`sub` (user ID), `tid` (tenant ID), `iss`, `aud`, `exp`, and optionally `name`.
-The tenant row is created on first request. Move to RS256 with Orqelo's public
-key once Orqelo exposes one.
+`sub` (user ID), `tid` (tenant ID), `iss`, `aud`, `exp`, and optionally `name`
+and `limits`. The tenant row is created on first request. Move to RS256 with
+Orqelo's public key once Orqelo exposes one.
+
+### Plan limits (in the JWT)
+`"limits": {"accounts": 5, "posts_per_month": 300, "ai_captions_per_month": 100}`
+— any missing key means unlimited. Stored on the tenant on each request.
+- `accounts`: reconnecting always works; new accounts over the limit are
+  skipped during connect (`?{provider}=connected&count=N&skipped=M`).
+- `posts_per_month`: counted per account, by the month (UTC) a post is
+  scheduled for; drafts and cancelled posts don't count. Checked when scheduling.
+- `ai_captions_per_month`: one per caption request.
+- `GET /api/v1/usage/` returns used vs limit for each.
+
+### Events (this service → Orqelo)
+Set `ORQELO_WEBHOOK_URL` + `ORQELO_WEBHOOK_SECRET`. Events:
+`post_target.published`, `post_target.failed`, `post_target.in_inbox`,
+`account.needs_reauth` (sent once per transition). JSON body:
+`{"id", "type", "created_at", "tenant_id", "data": {...}}`.
+Headers: `X-Orqelo-Social-Event`, `X-Orqelo-Social-Delivery` (event ID, use
+for de-duplication), `X-Orqelo-Social-Signature: t=<unix>,v1=<hex>` where
+`v1 = HMAC-SHA256(secret, "<t>.<raw body>")`. Verify in constant time and
+reject timestamps older than 5 minutes. Delivery is at-least-once with
+retries (`WEBHOOK_MAX_ATTEMPTS`) plus a resend sweep every 5 minutes.
+
+### AI captions
+`POST /api/v1/ai/captions/` with `{caption, platforms, format, language}`
+(`language`: auto / ar / en / ar+en) returns one caption per platform (plus a
+title for YouTube). Uses the Anthropic Messages API with `ANTHROPIC_API_KEY`
+and `AI_CAPTIONS_MODEL` (no default model: set it explicitly). The prompt
+tells the model to keep the draft's facts and language/dialect. Usage (tokens,
+model) is stored per tenant in `AIUsage`. `apps/ai/llm.py` is the one place to
+switch to Orqelo's own LLM layer later. In the composer, results land in
+per-account captions the user can edit before posting.
 
 ## How publishing works
 
@@ -187,10 +222,16 @@ through App Review before going live.
 2. Wire the frontend into Orqelo (token hand-off, hosting path).
 3. LinkedIn company pages (w_organization_social); TikTok photo posts;
    Facebook feed video via the Resumable Upload API.
-4. Error tracking (Sentry or similar), per-tenant rate limits.
+4. Per-tenant API rate limits.
+
+## Error tracking
+Set `SENTRY_DSN` to send errors to Sentry (Django + Celery). User info,
+request bodies and local variables are not collected, so tokens stay out of
+reports.
 
 ## Background jobs (Celery beat)
 - every 30 s: dispatch due posts
+- every 5 min: re-send webhooks whose delivery was lost
 - hourly: flag accounts whose token expired and can't refresh (`needs_reauth`)
 - daily: delete uploads never attached to a post after `MEDIA_ORPHAN_DAYS` (7)
 

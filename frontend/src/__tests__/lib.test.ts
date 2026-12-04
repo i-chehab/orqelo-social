@@ -97,3 +97,15 @@ describe("ApiError", () => {
     expect(new ApiError(503, { detail: "not configured" }).message).toBe("not configured");
   });
 });
+
+describe("per-account captions", () => {
+  it("sends only real overrides", () => {
+    const input = buildPostInput({
+      format: "feed", caption: "main", scheduledAt: null, mediaIds: [],
+      accounts: [{ id: 1, platform: "instagram" }, { id: 2, platform: "linkedin" }, { id: 3, platform: "facebook" }] as SocialAccount[],
+      options: defaultOptions(),
+      captions: { 1: "IG text", 2: "  ", 3: "main" },
+    });
+    expect(input.target_captions).toEqual({ "1": "IG text" });
+  });
+});
