@@ -194,3 +194,19 @@ def test_rate_limit_is_per_tenant(api, settings):
         a, b = api("ta"), api("tb")
         assert [a.get("/api/v1/posts/").status_code for _ in range(4)] == [200, 200, 200, 429]
         assert b.get("/api/v1/posts/").status_code == 200  # other tenant unaffected
+
+
+def test_media_library_filters_and_delete(api, tenant, ig_account, image, video):
+    c = api()
+    c.post("/api/v1/posts/", {"account_ids": [ig_account.id], "media_ids": [image.id]}, format="json")
+    items = {m["id"]: m for m in c.get("/api/v1/media/").json()["results"]}
+    assert items[image.id]["used_in"] == 1 and items[video.id]["used_in"] == 0
+    assert [m["id"] for m in c.get("/api/v1/media/", {"unused": "true"}).json()["results"]] == [video.id]
+    assert [m["id"] for m in c.get("/api/v1/media/", {"kind": "image"}).json()["results"]] == [image.id]
+
+    r = c.delete(f"/api/v1/media/{image.id}/")
+    assert r.status_code == 400 and "used in 1" in r.json()["detail"]
+    with mock.patch("apps.posts.storage.delete") as delete:
+        assert c.delete(f"/api/v1/media/{video.id}/").status_code == 204
+    delete.assert_called_once_with(video.storage_key)
+    assert api("t2").delete(f"/api/v1/media/{image.id}/").status_code == 404

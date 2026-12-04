@@ -41,6 +41,7 @@ function signOut() {
       <div class="brand"><span class="mark" aria-hidden="true" /><span class="brand-text">Social</span></div>
       <nav>
         <RouterLink to="/posts">Posts</RouterLink>
+        <RouterLink to="/media">Media</RouterLink>
         <RouterLink to="/accounts">Accounts</RouterLink>
         <RouterLink to="/settings">Settings</RouterLink>
       </nav>

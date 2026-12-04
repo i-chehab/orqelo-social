@@ -39,6 +39,7 @@ Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
 accounts, format, caption, media upload, per-platform options, live checks per
 account, AI captions per platform, an approximate preview per account,
 schedule / add to queue / publish now / draft, duplicate an existing post),
+**Media** (library of uploads, reuse in the composer, delete unused),
 **Settings** (weekly posting times for the queue), **Accounts** (connect, reconnect,
 disconnect, expiry warnings).
 
@@ -221,7 +222,7 @@ through App Review before going live.
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
 | GET/PUT | `/api/v1/queue/slots/` | weekly posting times (PUT replaces all) |
 | GET | `/api/v1/queue/next/?account_ids=1,2` | next free posting time for those accounts |
-| GET/POST | `/api/v1/media/` | multipart upload (jpeg, png, mp4, mov) |
+| GET/POST/DELETE | `/api/v1/media/` | library (`?kind=`, `?unused=true`, `used_in` count); multipart upload (jpeg, png, mp4, mov); delete only if unused |
 | CRUD | `/api/v1/posts/` | `account_ids`, `media_ids`, `format`, `caption`, `scheduled_at` |
 | POST | `/api/v1/posts/{id}/cancel/` | |
 | POST | `/api/v1/posts/{id}/publish-now/` | |

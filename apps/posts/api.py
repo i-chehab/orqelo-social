@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
@@ -20,15 +21,23 @@ S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
 
 
+class PostPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = "page_size"
+    max_page_size = 500
+
+
 # ------------------------------------------------------------------ media
 class MediaAssetSerializer(serializers.ModelSerializer):
     file = serializers.FileField(write_only=True)
+    used_in = serializers.IntegerField(read_only=True, required=False,
+                                       help_text="Number of posts using this file (list only)")
 
     class Meta:
         model = MediaAsset
         fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes",
-            "width", "height", "duration_seconds", "created_at", "file",
+            "width", "height", "duration_seconds", "created_at", "used_in", "file",
         ]
         read_only_fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes", "created_at",
@@ -57,23 +66,52 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         )
 
 
+@extend_schema_view(list=extend_schema(parameters=[
+    OpenApiParameter("kind", str, enum=["image", "video"]),
+    OpenApiParameter("unused", bool, description="only files not in any post"),
+]))
 class MediaAssetViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
+    mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Media library. Files in use by a post can't be deleted."""
+
     serializer_class = MediaAssetSerializer
     queryset = MediaAsset.objects.none()
+    pagination_class = PostPagination
+    parser_classes = [parsers.MultiPartParser, parsers.JSONParser]
 
     def get_throttles(self):
         if self.action == "create":
             return [TenantThrottle(), UploadThrottle()]
         return super().get_throttles()
-    parser_classes = [parsers.MultiPartParser]
 
     def get_queryset(self):
-        return MediaAsset.objects.for_tenant(self.request.user.tenant).order_by("-created_at")
+        qs = (
+            MediaAsset.objects.for_tenant(self.request.user.tenant)
+            .annotate(used_in=Count("postmedia__post", distinct=True))
+            .order_by("-created_at")
+        )
+        p = self.request.query_params
+        if p.get("kind") in ("image", "video"):
+            qs = qs.filter(kind=p["kind"])
+        if p.get("unused") in ("1", "true"):
+            qs = qs.filter(used_in=0)
+        return qs
+
+    def perform_destroy(self, asset):
+        if asset.used_in:
+            raise serializers.ValidationError(
+                {"detail": f"This file is used in {asset.used_in} post(s); remove it there first."}
+            )
+        try:
+            storage.delete(asset.storage_key)
+        except Exception as exc:
+            raise serializers.ValidationError({"detail": f"Couldn't delete the file: {exc}"})
+        asset.delete()
 
 
 # ------------------------------------------------------------------ posts
@@ -214,12 +252,6 @@ def _apply_schedule(post: Post) -> None:
         t.save()
     if errors:
         raise serializers.ValidationError({"targets": errors})
-
-
-class PostPagination(PageNumberPagination):
-    page_size = 50
-    page_size_query_param = "page_size"
-    max_page_size = 500
 
 
 @extend_schema_view(list=extend_schema(parameters=[

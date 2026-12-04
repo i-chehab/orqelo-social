@@ -31,6 +31,8 @@ export interface MediaAsset {
   height: number | null;
   duration_seconds: number | null;
   created_at: string;
+  /** Number of posts using the file (in list responses). */
+  used_in?: number;
 }
 
 export interface PostTarget {
@@ -190,6 +192,9 @@ export const api = {
   connect: (provider: Provider, returnUrl: string) =>
     request<{ authorize_url: string }>("POST", `/api/v1/connect/${provider}/`, { return_url: returnUrl }),
   media: {
+    list: (params: { kind?: "image" | "video"; unused?: boolean; page?: number; page_size?: number } = {}) =>
+      request<Page<MediaAsset>>("GET", `/api/v1/media/${qs(params)}`),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/media/${id}/`),
     upload: (file: File, meta: { width?: number; height?: number; duration_seconds?: number }) => {
       const form = new FormData();
       form.append("file", file);

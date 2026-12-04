@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { api, ApiError, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
+import MediaLibrary from "../components/MediaLibrary.vue";
 import PostPreview from "../components/PostPreview.vue";
 import { buildPostInput, defaultOptions, optionsFromTargets, type PlatformOptions } from "../lib/compose";
 import { fromLocalInput, toLocalInput } from "../lib/dates";
@@ -38,6 +39,7 @@ const aiLanguage = ref<CaptionLanguage>("auto");
 const aiBusy = ref(false);
 const showPerAccount = ref(false);
 const usage = ref<Usage | null>(null);
+const libraryOpen = ref(false);
 const when = ref(""); // datetime-local
 const busy = ref(false);
 const formError = ref("");
@@ -119,6 +121,17 @@ async function upload(item: Item, file: File) {
   } finally {
     item.uploading = false;
   }
+}
+
+function addFromLibrary(assets: MediaAsset[]) {
+  for (const a of assets) {
+    if (items.value.some((i) => i.asset?.id === a.id)) continue;
+    items.value.push({
+      key: nextKey++, kind: a.kind, preview: a.public_url, name: "", asset: a,
+      uploading: false, duration: a.duration_seconds,
+    });
+  }
+  libraryOpen.value = false;
 }
 
 function onDrop(e: DragEvent) {
@@ -389,6 +402,7 @@ const minWhen = toLocalInput(new Date().toISOString());
               <label v-if="!locked" class="pick">
                 <input type="file" :accept="ACCEPT" multiple hidden @change="onPick" />
                 <span class="btn sm">Add images or video</span>
+                <button type="button" class="btn sm" @click.prevent="libraryOpen = true">From library</button>
                 <span class="hint">or drop files here · JPEG, PNG, MP4, MOV</span>
               </label>
             </div>
@@ -498,6 +512,19 @@ const minWhen = toLocalInput(new Date().toISOString());
         />
       </aside>
     </div>
+    <div v-if="libraryOpen" class="modal-scrim" @click.self="libraryOpen = false">
+      <div class="modal card" role="dialog" aria-label="Pick from media library">
+        <div class="modal-head">
+          <h2>Media library</h2>
+          <button class="btn ghost sm" aria-label="Close" @click="libraryOpen = false">✕</button>
+        </div>
+        <MediaLibrary
+          mode="pick"
+          :exclude="items.filter((i) => i.asset).map((i) => i.asset!.id)"
+          @pick="addFromLibrary"
+        />
+      </div>
+    </div>
   </main>
 </template>
 
@@ -546,6 +573,9 @@ const minWhen = toLocalInput(new Date().toISOString());
 .per-account { display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #fafbfc; border: 1px solid var(--line); border-radius: var(--radius); }
 .pa { display: flex; flex-direction: column; gap: 6px; }
 textarea.input.small { min-height: 90px; font-size: 13px; }
+.modal-scrim { position: fixed; inset: 0; background: rgb(17 24 39 / 35%); z-index: 60; display: grid; place-items: center; padding: 20px; }
+.modal { width: min(920px, 100%); max-height: 86vh; overflow-y: auto; padding: 18px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .opt { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
 .opt:first-of-type { border-top: 0; padding-top: 0; }
 .two { display: grid; grid-template-columns: 1fr 160px; gap: 10px; }
