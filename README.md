@@ -320,6 +320,11 @@ after publishing (`PostMetric`, kinds `d1`/`d7`). Collected today:
 - LinkedIn and TikTok: not yet (each needs another permission).
 Metrics a platform doesn't report are left out (shown as "—"), not counted as 0.
 
+## Platform reviews
+[docs/APP_REVIEW.md](docs/APP_REVIEW.md): per platform, what works before
+review, what to submit (permissions with justifications, screencast scripts),
+what's still missing here (TikTok direct-post UI), and a suggested order.
+
 ## Deploying next to Orqelo
 [deploy/RUNBOOK.md](deploy/RUNBOOK.md): compose file for the Orqelo host (own
 Postgres and Redis, private network, nothing published), nginx block exposing

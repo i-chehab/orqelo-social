@@ -190,16 +190,21 @@ META_OAUTH_REDIRECT_URI = env("META_OAUTH_REDIRECT_URI", default="http://localho
 # Facebook Login for Business: if set, the dialog uses this configuration ID
 # instead of the scope list below.
 META_LOGIN_CONFIG_ID = env("META_LOGIN_CONFIG_ID", default="")
+# Only what publishing uses: Meta's App Review rejects unneeded permissions.
+# Pages posts, photos, videos, reels and stories: pages_show_list,
+# pages_read_engagement, pages_manage_posts (Video API / Reels / Stories docs).
+# Instagram (Facebook Login): instagram_basic, instagram_content_publish,
+# pages_read_engagement, plus business_management for Pages in a business portfolio.
+# Analytics (ANALYTICS_META) adds the read permissions it needs.
 META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
-    *(["instagram_manage_insights"] if env.bool("ANALYTICS_META", default=False) else []),
     "pages_show_list",
     "pages_read_engagement",
     "pages_manage_posts",
-    "pages_manage_engagement",
-    "pages_read_user_engagement",
     "business_management",
     "instagram_basic",
     "instagram_content_publish",
+    *(["instagram_manage_insights", "pages_read_user_engagement"]
+      if env.bool("ANALYTICS_META", default=False) else []),
 ])
 # LinkedIn app (linkedin.com/developers): products "Sign In with LinkedIn using
 # OpenID Connect" + "Share on LinkedIn". Tokens last 60 days; refresh tokens are

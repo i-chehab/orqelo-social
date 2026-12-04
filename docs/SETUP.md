@@ -39,9 +39,12 @@ You need: a Facebook Page you manage, and an Instagram professional
    - With Login for Business, create a configuration with the permissions below
      and put its ID in `META_LOGIN_CONFIG_ID`.
 3. Permissions requested (see `META_OAUTH_SCOPES`): `pages_show_list`,
-   `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`,
-   `pages_read_user_engagement`, `business_management`, `instagram_basic`,
-   `instagram_content_publish`.
+   `pages_read_engagement`, `pages_manage_posts`, `business_management`,
+   `instagram_basic`, `instagram_content_publish`; with `ANALYTICS_META` also
+   `instagram_manage_insights` and `pages_read_user_engagement`. If a Page is
+   managed through a business portfolio and Instagram publishing is refused,
+   Meta's docs say `ads_management` and `ads_read` are needed too: add them via
+   `META_OAUTH_SCOPES` only if that happens.
    In development mode, app admins/testers can use them without App Review.
 4. `.env`: `META_APP_ID`, `META_APP_SECRET`, `META_OAUTH_REDIRECT_URI`.
    App settings → Basic → **Data Deletion Request URL**:
