@@ -85,6 +85,12 @@ export interface Usage {
   ai_captions_per_month: UsageItem;
 }
 
+export interface QueueSlot {
+  weekday: number; // 0 = Monday … 6 = Sunday
+  time: string; // "HH:MM" or "HH:MM:SS"
+  timezone: string;
+}
+
 export interface Page<T> {
   count: number;
   next: string | null;
@@ -196,6 +202,14 @@ export const api = {
       request<{ variants: CaptionVariants }>("POST", "/api/v1/ai/captions/", input),
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
+  queue: {
+    slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),
+    saveSlots: (slots: QueueSlot[]) => request<QueueSlot[]>("PUT", "/api/v1/queue/slots/", slots),
+    next: (accountIds: number[], excludePost?: number | null) =>
+      request<{ scheduled_at: string | null }>(
+        "GET", `/api/v1/queue/next/${qs({ account_ids: accountIds.join(","), exclude_post: excludePost ?? undefined })}`,
+      ),
+  },
   posts: {
     list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; page_size?: number; page?: number } = {}) =>
       request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),

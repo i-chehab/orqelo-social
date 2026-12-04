@@ -1,0 +1,53 @@
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
+
+from apps.posts.models import PostTarget
+
+from .models import QueueSlot
+
+LOOKAHEAD_DAYS = 8 * 7
+MIN_LEAD = timedelta(minutes=2)
+TAKEN_STATUSES = ("scheduled", "queued", "publishing", "processing", "published", "in_inbox")
+
+
+def candidates(slots: list[QueueSlot], start: datetime, days: int = LOOKAHEAD_DAYS):
+    """Yield aware datetimes for every slot occurrence from `start`, in order."""
+    found = []
+    for slot in slots:
+        tz = ZoneInfo(slot.timezone)
+        local_start: date = start.astimezone(tz).date()
+        for i in range(days + 1):
+            d = local_start + timedelta(days=i)
+            if d.weekday() != slot.weekday:
+                continue
+            when = datetime.combine(d, slot.time, tzinfo=tz)
+            if when >= start:
+                found.append(when)
+    yield from sorted(set(found))
+
+
+def next_free_slot(tenant, account_ids: list[int], exclude_post_id: int | None = None,
+                   now: datetime | None = None) -> datetime | None:
+    """Earliest slot occurrence where none of `account_ids` already has a post."""
+    slots = list(QueueSlot.objects.filter(tenant=tenant))
+    if not slots:
+        return None
+    start = (now or timezone.now()) + MIN_LEAD
+    taken_qs = PostTarget.objects.filter(
+        account_id__in=account_ids, status__in=TAKEN_STATUSES,
+        publish_at__gte=start, publish_at__lt=start + timedelta(days=LOOKAHEAD_DAYS + 1),
+    )
+    if exclude_post_id:
+        taken_qs = taken_qs.exclude(post_id=exclude_post_id)
+    utc = ZoneInfo("UTC")
+
+    def minute(dt: datetime) -> datetime:
+        return dt.astimezone(utc).replace(second=0, microsecond=0)
+
+    taken = {minute(t) for t in taken_qs.values_list("publish_at", flat=True)}
+    for when in candidates(slots, start):
+        if minute(when) not in taken:
+            return when
+    return None

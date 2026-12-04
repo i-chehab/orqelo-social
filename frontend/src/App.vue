@@ -42,6 +42,7 @@ function signOut() {
       <nav>
         <RouterLink to="/posts">Posts</RouterLink>
         <RouterLink to="/accounts">Accounts</RouterLink>
+        <RouterLink to="/settings">Settings</RouterLink>
       </nav>
       <div class="spacer" />
       <RouterLink to="/compose" class="btn primary">New post</RouterLink>

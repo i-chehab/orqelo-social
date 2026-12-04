@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.publishing",
     "apps.events",
     "apps.ai",
+    "apps.slots",
 ]
 
 MIDDLEWARE = [

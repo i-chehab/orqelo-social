@@ -171,6 +171,21 @@ function resetCaption(id: number) {
   delete captions[id];
 }
 
+// ------------------------------------------------------------------ queue
+async function addToQueue() {
+  try {
+    const { scheduled_at } = await api.queue.next(chosen.value.map((a) => a.id), editingId.value);
+    if (!scheduled_at) {
+      toast("No free posting time. Set posting times in Settings first.", "bad", 7000);
+      return;
+    }
+    when.value = toLocalInput(scheduled_at);
+    await save("schedule");
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
+}
+
 // ----------------------------------------------------------------- submit
 function input(scheduledAt: string | null) {
   return buildPostInput({
@@ -463,6 +478,7 @@ const minWhen = toLocalInput(new Date().toISOString());
           <button class="btn primary" :disabled="!canSend || !when" @click="save('schedule')">
             {{ busy ? "Saving…" : "Schedule" }}
           </button>
+          <button class="btn" :disabled="!canSend" title="Next free posting time from Settings" @click="addToQueue">Add to queue</button>
           <div class="row">
             <button class="btn grow" :disabled="!canSend" @click="save('now')">Publish now</button>
             <button class="btn grow" :disabled="!canDraft" @click="save('draft')">Save draft</button>

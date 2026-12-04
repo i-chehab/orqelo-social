@@ -38,7 +38,8 @@ Vue 3 + Vite + TypeScript. Pages: **Posts** (month calendar and list with
 Scheduled / Drafts / Failed / In app inbox / Published), **New post** (pick
 accounts, format, caption, media upload, per-platform options, live checks per
 account, AI captions per platform, an approximate preview per account,
-schedule / publish now / draft, duplicate an existing post), **Accounts** (connect, reconnect,
+schedule / add to queue / publish now / draft, duplicate an existing post),
+**Settings** (weekly posting times for the queue), **Accounts** (connect, reconnect,
 disconnect, expiry warnings).
 
 ```bash
@@ -218,6 +219,8 @@ through App Review before going live.
 | POST | `/api/v1/connect/{provider}/` | `meta`, `linkedin`, `youtube`, `tiktok`; returns the consent URL |
 | GET | `/oauth/{provider}/callback` | public; the provider redirects here |
 | GET/POST/DELETE | `/api/v1/accounts/` | POST is a manual token register for testing |
+| GET/PUT | `/api/v1/queue/slots/` | weekly posting times (PUT replaces all) |
+| GET | `/api/v1/queue/next/?account_ids=1,2` | next free posting time for those accounts |
 | GET/POST | `/api/v1/media/` | multipart upload (jpeg, png, mp4, mov) |
 | CRUD | `/api/v1/posts/` | `account_ids`, `media_ids`, `format`, `caption`, `scheduled_at` |
 | POST | `/api/v1/posts/{id}/cancel/` | |

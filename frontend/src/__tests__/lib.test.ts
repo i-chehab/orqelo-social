@@ -111,3 +111,17 @@ describe("per-account captions", () => {
     expect(input.target_captions).toEqual({ "1": "IG text" });
   });
 });
+
+describe("posting time slots", () => {
+  it("groups by weekday and round-trips", async () => {
+    const { byWeekday, toSlots } = await import("../lib/slots");
+    const grid = byWeekday([
+      { weekday: 0, time: "18:00:00", timezone: "Asia/Beirut" },
+      { weekday: 0, time: "09:30:00", timezone: "Asia/Beirut" },
+      { weekday: 0, time: "09:30", timezone: "Asia/Beirut" },
+    ]);
+    expect(grid[0]).toEqual(["09:30", "18:00"]);
+    expect(grid[3]).toEqual([]);
+    expect(toSlots(grid, "Asia/Beirut")).toHaveLength(2);
+  });
+});
