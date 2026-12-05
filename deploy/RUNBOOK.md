@@ -80,10 +80,13 @@ duration from the bucket (a few ranged reads) and deletes anything that isn't
 what was announced. Uploads that never complete are deleted by the daily
 media cleanup after their 1-hour ticket expires.
 
-The bucket needs CORS for the dashboard's origin, for example (S3 / R2 JSON):
+The bucket needs CORS for the dashboard's origin, for example (S3 / R2 JSON).
+GET is for the browser to read library images and videos into a canvas
+(cropping an image, making a video thumbnail); without it those two features
+only work on files just picked from the computer.
 
 ```json
-[{"AllowedOrigins": ["https://app.orqelo.com"], "AllowedMethods": ["PUT"],
+[{"AllowedOrigins": ["https://app.orqelo.com"], "AllowedMethods": ["PUT", "GET"],
   "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600}]
 ```
 

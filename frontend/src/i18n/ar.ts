@@ -718,6 +718,28 @@ const ar: Record<string, string> = {
   "Up to 4 images": "حتى 4 صور",
   "X allows {limit} characters; this is {n} (links count as 23)": "يسمح X بـ{limit} حرفاً؛ هذا {n} (الرابط يُحسب 23)",
   "Links aren't allowed in X posts on this server": "الروابط غير مسموحة في منشورات X على هذا الخادم",
+  // crop
+  "Crop": "قص",
+  "Crop image": "قص الصورة",
+  "Shape": "الشكل",
+  "Zoom": "تكبير",
+  "Left / right": "يمين / يسار",
+  "Up / down": "أعلى / أسفل",
+  "Use this crop": "استخدم هذا القص",
+  "The crop is saved as a new JPEG ({w}×{h}). The original stays in your library.": "يُحفظ القص كصورة JPEG جديدة ({w}×{h}). تبقى الصورة الأصلية في مكتبتك.",
+  "Square 1:1": "مربع 1:1",
+  "Portrait 4:5": "طولي 4:5",
+  "Tall 9:16": "طولي 9:16",
+  "Wide 16:9": "عريض 16:9",
+  "Link 1.91:1": "رابط 1.91:1",
+  "Every feed": "كل المنصات",
+  "Instagram and Facebook feed": "خلاصة Instagram وFacebook",
+  "Stories, reels, TikTok": "القصص والريلز وTikTok",
+  "X, LinkedIn, YouTube": "X وLinkedIn وYouTube",
+  "Link previews, LinkedIn": "معاينة الروابط وLinkedIn",
+  "Couldn't open the image for editing. If it's from the library, the storage must allow it (CORS GET).": "تعذّر فتح الصورة للتعديل. إن كانت من المكتبة، يجب أن يسمح التخزين بذلك (CORS GET).",
+  "Couldn't save the crop.": "تعذّر حفظ القص.",
+  "Couldn't save the crop: the storage doesn't allow editing this file (CORS).": "تعذّر حفظ القص: التخزين لا يسمح بتعديل هذا الملف (CORS).",
 };
 
 export default ar;

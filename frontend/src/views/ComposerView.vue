@@ -11,6 +11,7 @@ import { grabFrame } from "../lib/thumbnail";
 import { hasLink, xLength } from "../lib/x";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
+import CropDialog from "../components/CropDialog.vue";
 import { vDialog } from "../lib/dialog";
 import PostPreview from "../components/PostPreview.vue";
 import { AI_LABEL_PLATFORMS, buildPostInput, defaultOptions, linkProblem, optionsFromTargets, type PlatformOptions } from "../lib/compose";
@@ -309,6 +310,24 @@ async function upload(item: Item, file: File) {
   } finally {
     item.uploading = false;
   }
+}
+
+// Crop: the result is uploaded as a new image and takes the old one's place.
+const cropping = ref<Item | null>(null);
+function onCropped(file: File) {
+  const old = cropping.value;
+  cropping.value = null;
+  if (!old) return;
+  const i = items.value.indexOf(old);
+  const preview = URL.createObjectURL(file);
+  objectUrls.push(preview);
+  const item = reactive<Item>({
+    key: nextKey++, kind: "image", preview, name: file.name, uploading: true,
+    mime: file.type, size: file.size, alt: old.alt,
+  });
+  if (i >= 0) items.value.splice(i, 1, item);
+  else items.value.push(item);
+  upload(item, file);
 }
 
 function addFromLibrary(assets: MediaAsset[]) {
@@ -708,6 +727,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
                          :disabled="locked" :placeholder="$t('Alt text')" :aria-label="$t('Describe this image for people using screen readers')" />
                   <div v-if="!locked" class="thumb-actions">
                     <button type="button" :title="$t('Move earlier')" :disabled="i === 0" @click="move(i, -1)"><span class="flip">‹</span></button>
+                    <button v-if="it.kind === 'image' && !it.uploading && !it.error" type="button" :title="$t('Crop')" :aria-label="$t('Crop')" @click="cropping = it">⧉</button>
                     <button type="button" :title="$t('Remove')" @click="removeItem(i)">✕</button>
                     <button type="button" :title="$t('Move later')" :disabled="i === items.length - 1" @click="move(i, 1)"><span class="flip">›</span></button>
                   </div>
@@ -956,6 +976,8 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
         />
       </div>
     </div>
+    <CropDialog v-if="cropping" :src="cropping.preview" :name="cropping.name || cropping.asset?.original_name || 'image'"
+      @close="cropping = null" @done="onCropped" />
   </main>
 </template>
 
