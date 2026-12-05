@@ -121,13 +121,19 @@ export interface Post {
   approval_at: string | null;
   /** Why it was sent back (or the approver's note). */
   approval_note: string;
+  /** Repeat every N weeks after it goes out; null = once. */
+  repeat_weeks: number | null;
+  /** Last day (YYYY-MM-DD, business time zone) a copy may be scheduled. */
+  repeat_until: string | null;
+  /** The post this one is a repeat of. */
+  repeated_from: number | null;
 }
 
 export type Approval = "" | "pending" | "approved" | "rejected";
 
 export type ActivityAction =
   | "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed"
-  | "submitted" | "approved" | "rejected";
+  | "submitted" | "approved" | "rejected" | "repeated" | "repeat_stopped";
 
 export interface PostActivity {
   id: number;
@@ -142,7 +148,7 @@ export interface PostActivity {
   detail: {
     scheduled_at?: string | null;
     source?: "csv";
-    changes?: ("caption" | "format" | "media" | "alt_text" | "account_captions" | "options")[];
+    changes?: ("caption" | "format" | "media" | "alt_text" | "account_captions" | "options" | "repeat")[];
     added?: string[];
     removed?: string[];
     schedule?: "scheduled" | "rescheduled" | "draft";
@@ -152,6 +158,10 @@ export interface PostActivity {
     error?: string;
     note?: string;
     late?: boolean;
+    post_id?: number;
+    reason?: "user" | "until" | "limit" | "accounts" | "invalid" | "deleted";
+    message?: string;
+    skipped?: string[];
   };
 }
 
@@ -213,6 +223,8 @@ export interface PostInput {
   target_captions: Record<string, string>;
   /** Alt text per image, keyed by media id. */
   media_alt: Record<string, string>;
+  repeat_weeks?: number | null;
+  repeat_until?: string | null;
 }
 
 export type CaptionLanguage = "auto" | "en" | "ar" | "ar+en";
@@ -433,6 +445,7 @@ export const api = {
       request<Post>("POST", `/api/v1/posts/${id}/retry/`, targetIds ? { target_ids: targetIds } : {}),
     activity: (id: number) => request<PostActivity[]>("GET", `/api/v1/posts/${id}/activity/`),
     approve: (id: number, note = "") => request<Post>("POST", `/api/v1/posts/${id}/approve/`, { note }),
+    stopRepeat: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/stop-repeat/`),
     reject: (id: number, note: string) => request<Post>("POST", `/api/v1/posts/${id}/reject/`, { note }),
   },
 };

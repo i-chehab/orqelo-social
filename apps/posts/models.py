@@ -53,6 +53,13 @@ class Post(models.Model):
     approval_by_name = models.CharField(max_length=150, blank=True)
     approval_at = models.DateTimeField(null=True, blank=True)
     approval_note = models.CharField(max_length=1000, blank=True)
+    # Evergreen: after this post has gone out, a copy is scheduled the same
+    # weekday and time (business time zone) this many weeks later, until
+    # repeat_until (a date in the business time zone). Copies carry it on.
+    repeat_weeks = models.PositiveSmallIntegerField(null=True, blank=True)
+    repeat_until = models.DateField(null=True, blank=True)
+    repeated_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="repeats")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -129,6 +136,8 @@ class PostActivity(models.Model):
         SUBMITTED = "submitted"      # sent for approval; detail: scheduled_at
         APPROVED = "approved"        # detail: note?, late? (time had passed: goes out now)
         REJECTED = "rejected"        # detail: note
+        REPEATED = "repeated"        # on the original; detail: post_id, scheduled_at
+        REPEAT_STOPPED = "repeat_stopped"  # detail: reason (user/until/limit/accounts/invalid), message?
 
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="activity")
     at = models.DateTimeField(auto_now_add=True, db_index=True)

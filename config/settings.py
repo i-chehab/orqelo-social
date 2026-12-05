@@ -174,6 +174,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.analytics.tasks.collect_metrics",
         "schedule": 60 * 60.0,
     },
+    "repeat-posts": {
+        "task": "apps.posts.tasks.spawn_repeats",
+        "schedule": 10 * 60.0,
+    },
     "media-cleanup": {
         "task": "apps.publishing.tasks.cleanup_orphan_media",
         "schedule": 24 * 60 * 60.0,

@@ -45,6 +45,7 @@ def snapshot(post: Post) -> dict:
         "accounts": {t.account_id: t.account.display_name for t in targets},
         "captions": {t.account_id: t.caption_override for t in targets},
         "options": {t.account_id: t.options for t in targets},
+        "repeat": (post.repeat_weeks, post.repeat_until),
     }
 
 
@@ -58,6 +59,8 @@ def diff(before: dict, after: dict) -> dict:
         changes.append("account_captions")
     if any(before["options"][i] != after["options"][i] for i in shared):
         changes.append("options")
+    if before.get("repeat") != after.get("repeat"):
+        changes.append("repeat")
     added = sorted(n for i, n in after["accounts"].items() if i not in before["accounts"])
     removed = sorted(n for i, n in before["accounts"].items() if i not in after["accounts"])
     out = {"changes": changes, "added": added, "removed": removed}

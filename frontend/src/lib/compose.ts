@@ -96,6 +96,8 @@ export function buildPostInput(args: {
   captions?: Record<number, string>;
   /** Alt text per image, keyed by media id. */
   alts?: Record<number, string>;
+  repeatWeeks?: number | null;
+  repeatUntil?: string | null;
 }): PostInput {
   const target_options: PostInput["target_options"] = {};
   for (const a of args.accounts) {
@@ -117,6 +119,8 @@ export function buildPostInput(args: {
     target_captions,
     media_alt: Object.fromEntries(
       args.mediaIds.map((id) => [String(id), (args.alts?.[id] ?? "").trim()]).filter(([, v]) => v)),
+    repeat_weeks: args.repeatWeeks || null,
+    repeat_until: args.repeatWeeks ? args.repeatUntil || null : null,
   };
 }
 

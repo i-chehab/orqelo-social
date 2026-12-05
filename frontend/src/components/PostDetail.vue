@@ -6,7 +6,7 @@ import { actorLabel, describe } from "../lib/activity";
 import { fmtDateTime } from "../lib/dates";
 import { fmtNum } from "../lib/numbers";
 import { FORMAT_LABELS } from "../lib/platforms";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import { toast } from "../lib/toast";
 import PlatformLabel from "./PlatformLabel.vue";
 import StatusBadge from "./StatusBadge.vue";
@@ -73,6 +73,12 @@ function retry(targets: Post["targets"]) {
   run(() => api.posts.retry(props.post.id, ids), t("Sending again."));
 }
 const cancel = () => run(() => api.posts.cancel(props.post.id), t("Cancelled."));
+const stopRepeat = () => run(() => api.posts.stopRepeat(props.post.id), t("It won't repeat any more."));
+/** "2027-04-03" -> a local date label, without time-zone shifting. */
+function fmtDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(locale.value === "ar" ? "ar" : undefined, { dateStyle: "medium" });
+}
 function remove() {
   if (!window.confirm(t("Delete this post? This can't be undone."))) return;
   run(() => api.posts.remove(props.post.id), t("Deleted."));
@@ -125,6 +131,12 @@ function remove() {
         <p v-else-if="post.approval === 'approved' && post.approval_by_name" class="muted small">
           {{ $t("Approved by {name}", { name: post.approval_by_name }) }}
         </p>
+        <div v-if="post.repeat_weeks || post.repeated_from" class="repeat-line">
+          <span v-if="post.repeat_weeks">↻ {{ $tn(post.repeat_weeks, "Repeats every week", "Repeats every {n} weeks") }}<template v-if="post.repeat_until">{{ " " + $t("until {day}", { day: fmtDay(post.repeat_until) }) }}</template></span>
+          <RouterLink v-if="post.repeated_from" :to="{ name: 'posts', query: { ...$route.query, open: String(post.repeated_from) } }">{{ $t("Earlier copy") }}</RouterLink>
+          <span class="spacer" />
+          <button v-if="post.repeat_weeks" class="btn ghost sm" :disabled="busy" @click="stopRepeat">{{ $t("Stop repeating") }}</button>
+        </div>
         <div v-if="post.media.length" class="media">
           <template v-for="m in post.media" :key="m.id">
             <video v-if="m.kind === 'video'" :src="m.public_url" muted preload="metadata" />
@@ -236,4 +248,5 @@ function remove() {
 .approval.warn { background: var(--warn-soft); }
 .approval.bad { background: var(--bad-soft); }
 .small { font-size: 12.5px; }
+.repeat-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
 </style>

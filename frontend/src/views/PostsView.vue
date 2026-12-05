@@ -307,6 +307,7 @@ onMounted(async () => {
               <span v-for="t in p.targets" :key="t.id" class="dot" :style="{ background: PLATFORMS[t.platform].color }" />
             </span>
             <span class="c" dir="auto">{{ p.caption || $t(FORMAT_LABELS[p.format]) }}</span>
+            <span v-if="p.repeat_weeks" class="rep" :title="$tn(p.repeat_weeks, 'Repeats every week', 'Repeats every {n} weeks')" aria-hidden="true">↻</span>
           </button>
         </div>
       </div>
@@ -434,4 +435,5 @@ onMounted(async () => {
 .badge-ap { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .badge-ap.pending { background: var(--warn-soft); color: var(--warn); }
 .badge-ap.rejected { background: var(--bad-soft); color: var(--bad); }
+.ev .rep { flex: none; color: var(--ink-2); }
 </style>

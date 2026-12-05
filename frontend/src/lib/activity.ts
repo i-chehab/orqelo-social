@@ -17,6 +17,7 @@ function changeLabel(c: string): string {
     case "account_captions": return t("per-account captions");
     case "options": return t("platform options");
     case "alt_text": return t("alt text");
+    case "repeat": return t("repeat");
     default: return c;
   }
 }
@@ -32,6 +33,11 @@ export function describe(a: PostActivity): string[] {
   switch (a.action) {
     case "created":
       if (d.source === "csv") return [t("Imported from CSV, scheduled for {when}", { when })];
+      if (d.source === "repeat") {
+        const lines = [t("Scheduled as a repeat for {when}", { when })];
+        if (d.skipped?.length) lines.push(t("Left out: {list}", { list: list(d.skipped) }));
+        return lines;
+      }
       return [when ? t("Created and scheduled for {when}", { when }) : t("Created as a draft")];
     case "edited": {
       const lines: string[] = [];
@@ -64,6 +70,21 @@ export function describe(a: PostActivity): string[] {
     }
     case "rejected":
       return [t("Sent back: {note}", { note: d.note ?? "" })];
+    case "repeated":
+      return [t("Next repeat scheduled for {when}", { when })];
+    case "repeat_stopped": {
+      const why: Record<string, string> = {
+        user: t("Stopped repeating"),
+        deleted: t("Stopped repeating: the next copy was deleted"),
+        until: t("Finished repeating (end date reached)"),
+        limit: t("Stopped repeating: plan limit reached"),
+        accounts: t("Stopped repeating: the accounts need reconnecting"),
+        invalid: t("Stopped repeating: no account can take this post any more"),
+      };
+      const lines = [why[d.reason ?? ""] ?? t("Stopped repeating")];
+      if (d.message) lines.push(d.message);
+      return lines;
+    }
     default:
       return [a.action];
   }

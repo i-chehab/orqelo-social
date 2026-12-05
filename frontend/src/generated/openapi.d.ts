@@ -446,6 +446,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/{id}/stop-repeat/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Stop repeating this post (and its next copy, if one is scheduled).
+         *     Works on posts that already went out, which can't be edited.
+         */
+        post: operations["v1_posts_stop_repeat_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/posts/bulk/": {
         parameters: {
             query?: never;
@@ -572,9 +592,11 @@ export interface components {
          *     * `submitted` - Submitted
          *     * `approved` - Approved
          *     * `rejected` - Rejected
+         *     * `repeated` - Repeated
+         *     * `repeat_stopped` - Repeat Stopped
          * @enum {string}
          */
-        ActivityActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed" | "submitted" | "approved" | "rejected";
+        ActivityActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed" | "submitted" | "approved" | "rejected" | "repeated" | "repeat_stopped";
         Analytics: {
             /** Format: date-time */
             from: string;
@@ -797,6 +819,14 @@ export interface components {
             /** Format: date-time */
             readonly approval_at?: string | null;
             readonly approval_note?: string;
+            /** @description Repeat every N weeks after it goes out; null = once */
+            repeat_weeks?: number | null;
+            /**
+             * Format: date
+             * @description Last day (business time zone) a copy may be scheduled
+             */
+            repeat_until?: string | null;
+            readonly repeated_from?: number | null;
             account_ids?: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -862,6 +892,14 @@ export interface components {
             /** Format: date-time */
             readonly approval_at: string | null;
             readonly approval_note: string;
+            /** @description Repeat every N weeks after it goes out; null = once */
+            repeat_weeks?: number | null;
+            /**
+             * Format: date
+             * @description Last day (business time zone) a copy may be scheduled
+             */
+            repeat_until?: string | null;
+            readonly repeated_from: number | null;
             account_ids: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -1821,6 +1859,28 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["RetryInput"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+        };
+    };
+    v1_posts_stop_repeat_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

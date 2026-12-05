@@ -53,6 +53,9 @@ const showPerAccount = ref(false);
 const usage = ref<Usage | null>(null);
 const libraryOpen = ref(false);
 const when = ref(""); // datetime-local
+const REPEAT_CHOICES = [1, 2, 4, 8, 12, 26];
+const repeatWeeks = ref<number | null>(null);
+const repeatUntil = ref("");
 const busy = ref(false);
 const formError = ref("");
 const targetErrors = ref<Record<string, string>>({});
@@ -359,6 +362,8 @@ function input(scheduledAt: string | null) {
     options,
     captions,
     alts: Object.fromEntries(items.value.filter((i) => i.asset && i.alt).map((i) => [i.asset!.id, i.alt!])),
+    repeatWeeks: repeatWeeks.value,
+    repeatUntil: repeatUntil.value,
   });
 }
 
@@ -412,7 +417,11 @@ onMounted(async () => {
       format.value = post.format;
       caption.value = post.caption;
       selected.value = post.targets.map((t) => t.account);
-      if (editingId.value) when.value = toLocalInput(post.scheduled_at); // duplicates start unscheduled
+      if (editingId.value) {
+        when.value = toLocalInput(post.scheduled_at); // duplicates start unscheduled
+        repeatWeeks.value = post.repeat_weeks;
+        repeatUntil.value = post.repeat_until ?? "";
+      }
       Object.assign(options, optionsFromTargets(post.targets));
       for (const t of post.targets) if (t.caption_override) captions[t.account] = t.caption_override;
       showPerAccount.value = post.targets.some((t) => t.caption_override);
@@ -750,6 +759,20 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <input v-model="when" class="input" type="datetime-local" :min="minWhen" :disabled="locked" />
             <span class="hint">{{ hasBusinessTimeZone ? $t("Business time ({tz})", { tz: timeZone }) : $t("Your local time ({tz})", { tz: timeZone }) }}</span>
           </label>
+          <div class="repeat">
+            <label class="field">
+              <span>{{ $t("Repeat") }}</span>
+              <select v-model="repeatWeeks" class="input" :disabled="locked">
+                <option :value="null">{{ $t("Don't repeat") }}</option>
+                <option v-for="n in REPEAT_CHOICES" :key="n" :value="n">{{ $tn(n, "Every week", "Every {n} weeks") }}</option>
+              </select>
+            </label>
+            <label v-if="repeatWeeks" class="field">
+              <span>{{ $t("Until (optional)") }}</span>
+              <input v-model="repeatUntil" class="input" type="date" :disabled="locked" />
+            </label>
+          </div>
+          <p v-if="repeatWeeks" class="hint">{{ $t("After it goes out, a copy is scheduled for the same day and time. Some platforms limit identical posts, so vary the caption now and then.") }}</p>
           <p v-if="formError" class="error-text">{{ formError }}</p>
           <p v-if="directPost" class="consent">
             <template v-if="options.tiktok.commercial && options.tiktok.brand_content">
@@ -881,4 +904,5 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .cover video { width: 72px; height: 128px; object-fit: cover; border-radius: 6px; background: #111; flex: none; }
 .cover .field { flex: 1; }
 .approval-hint { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 6px; margin: 0; }
+.repeat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 </style>

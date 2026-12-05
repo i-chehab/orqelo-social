@@ -185,10 +185,17 @@ class PostSerializer(serializers.ModelSerializer):
             "id", "format", "caption", "scheduled_at", "media", "targets",
             "created_by", "created_by_name", "created_at", "updated_at",
             "approval", "approval_by_name", "approval_at", "approval_note",
+            "repeat_weeks", "repeat_until", "repeated_from",
             "account_ids", "media_ids", "target_options", "target_captions", "media_alt",
         ]
         read_only_fields = ["id", "created_by", "created_by_name", "created_at", "updated_at",
-                            "approval", "approval_by_name", "approval_at", "approval_note"]
+                            "approval", "approval_by_name", "approval_at", "approval_note",
+                            "repeated_from"]
+        extra_kwargs = {
+            "repeat_weeks": {"min_value": 1, "max_value": 52,
+                             "help_text": "Repeat every N weeks after it goes out; null = once"},
+            "repeat_until": {"help_text": "Last day (business time zone) a copy may be scheduled"},
+        }
 
     def to_representation(self, post):
         data = super().to_representation(post)
@@ -202,6 +209,9 @@ class PostSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         tenant = self.context["request"].user.tenant
+        until = attrs.get("repeat_until")
+        if until and until < timezone.localdate():
+            raise serializers.ValidationError({"repeat_until": "That day has passed."})
         if "account_ids" in attrs:
             ids = attrs["account_ids"]
             accounts = list(SocialAccount.objects.for_tenant(tenant).filter(id__in=ids))
@@ -367,6 +377,8 @@ class PostViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, post):
         if post.targets.exclude(status__in=EDITABLE).exists():
             raise serializers.ValidationError("Can't delete a post that is publishing or published.")
+        from . import repeat
+        repeat.before_delete(post, self.request.user)
         post.delete()
 
     @extend_schema(request=None, responses=PostSerializer)
@@ -405,6 +417,20 @@ class PostViewSet(viewsets.ModelViewSet):
             if approved_now:
                 approval.notify_approved(post, request.user, late=False)
             activity.record(post, activity.A.PUBLISH_NOW, request.user)
+        return Response(self.get_serializer(post).data)
+
+    @extend_schema(request=None, responses=PostSerializer)
+    @action(detail=True, methods=["post"], url_path="stop-repeat")
+    def stop_repeat(self, request, pk=None):
+        """Stop repeating this post (and its next copy, if one is scheduled).
+        Works on posts that already went out, which can't be edited."""
+        from . import repeat
+
+        post = self.get_object()
+        if not repeat.stop_by_user(post, request.user):
+            return Response({"detail": "This post doesn't repeat.", "code": "not_repeating"},
+                            status=status.HTTP_409_CONFLICT)
+        post.refresh_from_db()
         return Response(self.get_serializer(post).data)
 
     def _approver_or_403(self, request):
@@ -492,6 +518,8 @@ class PostViewSet(viewsets.ModelViewSet):
                     if post.targets.exclude(status__in=EDITABLE).exists():
                         skipped[str(pid)] = "Publishing or published; can't be deleted."
                         continue
+                    from . import repeat
+                    repeat.before_delete(post, request.user)
                     post.delete()
                 else:
                     n = post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(

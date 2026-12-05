@@ -220,3 +220,11 @@ describe("instagram cover frame", () => {
     expect(o.instagram).toEqual({ share_to_feed: false, cover_ms: 1200 });
   });
 });
+
+describe("repeat in post input", () => {
+  it("sends repeat only with a week count", () => {
+    const base = { format: "feed" as const, caption: "x", scheduledAt: null, accounts: [], mediaIds: [], options: defaultOptions() };
+    expect(buildPostInput({ ...base, repeatWeeks: 2, repeatUntil: "2027-01-31" })).toMatchObject({ repeat_weeks: 2, repeat_until: "2027-01-31" });
+    expect(buildPostInput({ ...base, repeatWeeks: null, repeatUntil: "2027-01-31" })).toMatchObject({ repeat_weeks: null, repeat_until: null });
+  });
+});

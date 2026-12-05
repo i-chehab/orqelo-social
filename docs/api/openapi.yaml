@@ -994,6 +994,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/Post'
           description: ''
+  /api/v1/posts/{id}/stop-repeat/:
+    post:
+      operationId: v1_posts_stop_repeat_create
+      description: |-
+        Stop repeating this post (and its next copy, if one is scheduled).
+        Works on posts that already went out, which can't be edited.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
   /api/v1/posts/bulk/:
     post:
       operationId: v1_posts_bulk_create
@@ -1285,6 +1309,8 @@ components:
       - submitted
       - approved
       - rejected
+      - repeated
+      - repeat_stopped
       type: string
       description: |-
         * `created` - Created
@@ -1298,6 +1324,8 @@ components:
         * `submitted` - Submitted
         * `approved` - Approved
         * `rejected` - Rejected
+        * `repeated` - Repeated
+        * `repeat_stopped` - Repeat Stopped
     Analytics:
       type: object
       properties:
@@ -1748,6 +1776,21 @@ components:
         approval_note:
           type: string
           readOnly: true
+        repeat_weeks:
+          type: integer
+          maximum: 52
+          minimum: 1
+          nullable: true
+          description: Repeat every N weeks after it goes out; null = once
+        repeat_until:
+          type: string
+          format: date
+          nullable: true
+          description: Last day (business time zone) a copy may be scheduled
+        repeated_from:
+          type: integer
+          readOnly: true
+          nullable: true
         account_ids:
           type: array
           items:
@@ -1886,6 +1929,21 @@ components:
         approval_note:
           type: string
           readOnly: true
+        repeat_weeks:
+          type: integer
+          maximum: 52
+          minimum: 1
+          nullable: true
+          description: Repeat every N weeks after it goes out; null = once
+        repeat_until:
+          type: string
+          format: date
+          nullable: true
+          description: Last day (business time zone) a copy may be scheduled
+        repeated_from:
+          type: integer
+          readOnly: true
+          nullable: true
         account_ids:
           type: array
           items:
@@ -1928,6 +1986,7 @@ components:
       - created_by_name
       - id
       - media
+      - repeated_from
       - targets
       - updated_at
     PostActivity:
