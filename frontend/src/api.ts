@@ -317,7 +317,18 @@ export interface Attention {
   rejected: number;
   /** Unanswered comments in the inbox (0 when it's off). */
   comments_open: number;
+  /** Plan limits at 80% or more (not counted in total). */
+  limits: LimitWarning[];
   total: number;
+}
+
+export interface LimitWarning {
+  key: "accounts" | "posts_per_month" | "ai_captions_per_month";
+  used: number;
+  limit: number;
+  level: "near" | "full";
+  /** "YYYY-MM" (UTC) for monthly limits, "" for accounts. */
+  period: string;
 }
 
 export interface Snippet {

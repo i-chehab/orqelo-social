@@ -128,6 +128,8 @@ def spawn(post_id: int) -> Post | None:
         activity.record(copy, activity.A.CREATED, None, scheduled_at=nxt.isoformat(), source="repeat",
                         **({"skipped": skipped} if skipped else {}))
         activity.record(post, activity.A.REPEATED, None, post_id=copy.id, scheduled_at=nxt.isoformat())
+        from apps.tenants.limits import notify_later
+        notify_later(post.tenant)
         return copy
 
 

@@ -34,3 +34,18 @@ class Tenant(models.Model):
 class TenantScopedQuerySet(models.QuerySet):
     def for_tenant(self, tenant):
         return self.filter(tenant=tenant)
+
+
+class LimitAlert(models.Model):
+    """A limit warning already sent to Orqelo, so each one goes out once.
+    period is "YYYY-MM" for monthly limits and "" for accounts."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="limit_alerts")
+    key = models.CharField(max_length=40)
+    period = models.CharField(max_length=7, blank=True)
+    level = models.CharField(max_length=4)  # near | full
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["tenant", "key", "period", "level"],
+                                               name="one_limit_alert")]

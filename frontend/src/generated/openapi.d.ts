@@ -1050,6 +1050,8 @@ export interface components {
             rejected: number;
             /** @description unanswered comments in the inbox (0 when it's off) */
             comments_open: number;
+            /** @description plan limits at 80% or more; not counted in total */
+            limits: components["schemas"]["LimitWarning"][];
             total: number;
         };
         AuditEntry: {
@@ -1310,6 +1312,13 @@ export interface components {
             return_url: string;
         };
         /**
+         * @description * `accounts` - accounts
+         *     * `posts_per_month` - posts_per_month
+         *     * `ai_captions_per_month` - ai_captions_per_month
+         * @enum {string}
+         */
+        KeyEnum: "accounts" | "posts_per_month" | "ai_captions_per_month";
+        /**
          * @description * `auto` - auto
          *     * `en` - en
          *     * `ar` - ar
@@ -1317,6 +1326,20 @@ export interface components {
          * @enum {string}
          */
         LanguageEnum: "auto" | "en" | "ar" | "ar+en";
+        /**
+         * @description * `near` - near
+         *     * `full` - full
+         * @enum {string}
+         */
+        LevelEnum: "near" | "full";
+        LimitWarning: {
+            key: components["schemas"]["KeyEnum"];
+            used: number;
+            limit: number;
+            level: components["schemas"]["LevelEnum"];
+            /** @description "YYYY-MM" (UTC) for monthly limits, "" for accounts */
+            period: string;
+        };
         Link: {
             id?: string;
             title: string;

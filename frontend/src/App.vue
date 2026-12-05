@@ -5,6 +5,7 @@ import { loadConfig, serverConfig } from "./lib/config";
 import { attention, watchAttention } from "./lib/attention";
 import { locale, setLocale } from "./i18n";
 import { dismiss, toasts } from "./lib/toast";
+import LimitBanner from "./components/LimitBanner.vue";
 
 const signedIn = ref(hasToken());
 // Sign-out only makes sense for the pasted dev token; inside Orqelo the host owns auth.
@@ -76,6 +77,7 @@ function signOut() {
       <button v-if="devMode" class="btn ghost sm"       :title="$t('Forget the dev token')" @click="signOut">{{ $t("Sign out") }}</button>
       <button class="btn ghost sm lang" :title="$t('Language')" @click="setLocale(locale === 'ar' ? 'en' : 'ar')">{{ locale === "ar" ? "English" : "العربية" }}</button>
     </header>
+    <LimitBanner />
     <RouterView :key="$route.path" />
   </template>
 

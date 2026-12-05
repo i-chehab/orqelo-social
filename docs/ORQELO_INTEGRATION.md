@@ -98,6 +98,10 @@ Two things must still be public on the Social Studio side:
   `post_target.published`, `post_target.failed`, `post_target.in_inbox`,
   `account.needs_reauth`, `account.removed` (`data.reason`:
   `platform_data_deletion`, when the person asked Meta to delete their data).
+  Also `plan.limit_near` / `plan.limit_reached` (`data`: `key` = accounts |
+  posts_per_month | ai_captions_per_month, `used`, `limit`, `period` "YYYY-MM"
+  UTC or "" for accounts). Sent once per key, level and month, only when the
+  `limits` claim sets that key. Good place for an upgrade nudge.
 - Notify the tenant admins by copying `AIBudgetAlertService.sendAlert`
   (`SB/internal/services/ai_budget_alert_service.go:171-240`): email + in-app,
   `DedupKey` = event ID. Suggested rules: always for `failed` and

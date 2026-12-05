@@ -60,6 +60,8 @@ class SocialAccountViewSet(
                 {"detail": f"Your plan allows {limit} connected accounts.", "code": "account_limit"}
             )
         serializer.save(tenant=tenant)
+        from apps.tenants.limits import notify_later
+        notify_later(tenant)
 
     def perform_destroy(self, account):
         from apps.posts.models import PostTarget
@@ -76,6 +78,8 @@ class SocialAccountViewSet(
         record(account.tenant, A.ACCOUNT_DISCONNECTED, self.request.user, platform=account.platform,
                account=account.display_name or account.external_id)
         disconnect(account)
+        from apps.tenants.limits import notify_later
+        notify_later(account.tenant)
 
 
     @extend_schema(request=None, responses=inline_serializer("TikTokCreatorInfo", {

@@ -69,6 +69,8 @@ def save_account(state: dict, tenant: Tenant, platform: str, external_id: str, d
         acc = SocialAccount.objects.create(tenant=tenant, platform=platform, external_id=external_id,
                                            **defaults)
         from apps.audit.log import A, record
+        from apps.tenants.limits import notify_later
+        notify_later(tenant)
         record(tenant, A.ACCOUNT_CONNECTED, actor=str(state.get("uid") or ""), platform=platform,
                account=acc.display_name or external_id)
         return True

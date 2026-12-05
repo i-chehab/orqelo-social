@@ -2311,12 +2311,18 @@ components:
         comments_open:
           type: integer
           description: unanswered comments in the inbox (0 when it's off)
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/LimitWarning'
+          description: plan limits at 80% or more; not counted in total
         total:
           type: integer
       required:
       - approvals
       - comments_open
       - failed_posts
+      - limits
       - reconnect
       - rejected
       - total
@@ -2886,6 +2892,16 @@ components:
           format: uri
       required:
       - return_url
+    KeyEnum:
+      enum:
+      - accounts
+      - posts_per_month
+      - ai_captions_per_month
+      type: string
+      description: |-
+        * `accounts` - accounts
+        * `posts_per_month` - posts_per_month
+        * `ai_captions_per_month` - ai_captions_per_month
     LanguageEnum:
       enum:
       - auto
@@ -2898,6 +2914,34 @@ components:
         * `en` - en
         * `ar` - ar
         * `ar+en` - ar+en
+    LevelEnum:
+      enum:
+      - near
+      - full
+      type: string
+      description: |-
+        * `near` - near
+        * `full` - full
+    LimitWarning:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/KeyEnum'
+        used:
+          type: integer
+        limit:
+          type: integer
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        period:
+          type: string
+          description: '"YYYY-MM" (UTC) for monthly limits, "" for accounts'
+      required:
+      - key
+      - level
+      - limit
+      - period
+      - used
     Link:
       type: object
       properties:

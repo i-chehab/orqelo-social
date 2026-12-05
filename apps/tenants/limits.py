@@ -65,3 +65,72 @@ def usage(tenant: Tenant) -> dict:
         "posts_per_month": {"used": posts_used(tenant, now), "limit": tenant.limit("posts_per_month")},
         "ai_captions_per_month": {"used": ai_used(tenant, now), "limit": tenant.limit("ai_captions_per_month")},
     }
+
+
+# ----------------------------------------------------------- warnings
+NEAR = 0.8  # warn at 80%
+LIMIT_NEAR = "plan.limit_near"
+LIMIT_REACHED = "plan.limit_reached"
+MONTHLY = ("posts_per_month", "ai_captions_per_month")
+
+
+def level(used: int, limit: int | None) -> str:
+    """"" (fine or unlimited), "near" (>= 80%) or "full" (at or over)."""
+    if limit is None:
+        return ""
+    if used >= limit:
+        return "full"
+    return "near" if used >= limit * NEAR else ""
+
+
+def warnings(tenant: Tenant, u: dict | None = None) -> list[dict]:
+    """Limits at 80% or more, for banners. Months are UTC."""
+    if u is None:
+        if not any(tenant.limit(k) is not None for k in ("accounts", *MONTHLY)):
+            return []
+        u = usage(tenant)
+    period = timezone.now().astimezone(dt_timezone.utc).strftime("%Y-%m")
+    out = []
+    for key, v in u.items():
+        lv = level(v["used"], v["limit"])
+        if lv:
+            out.append({"key": key, "used": v["used"], "limit": v["limit"], "level": lv,
+                        "period": period if key in MONTHLY else ""})
+    return out
+
+
+def notify(tenant: Tenant) -> None:
+    """Tell Orqelo once per limit, level and month when a limit hits 80% or 100%.
+    For accounts, dropping back under 80% clears the record so the next
+    crossing warns again."""
+    from apps.events.webhooks import emit
+
+    from .models import LimitAlert
+
+    if not any(tenant.limit(k) is not None for k in ("accounts", *MONTHLY)):
+        return
+    now = warnings(tenant)
+    if not any(w["key"] == "accounts" for w in now):
+        LimitAlert.objects.filter(tenant=tenant, key="accounts").delete()
+    for w in now:
+        levels = ["near", "full"] if w["level"] == "full" else ["near"]
+        for lv in levels:
+            _, created = LimitAlert.objects.get_or_create(tenant=tenant, key=w["key"], period=w["period"], level=lv)
+            # Jumping straight past 100% sends only "reached".
+            if created and (lv == w["level"]):
+                emit(tenant, LIMIT_REACHED if lv == "full" else LIMIT_NEAR,
+                     {k: w[k] for k in ("key", "used", "limit", "period")})
+
+
+def notify_later(tenant: Tenant) -> None:
+    """notify() after the current transaction commits; never breaks the caller."""
+    from django.db import transaction
+    import logging
+
+    def run():
+        try:
+            notify(tenant)
+        except Exception:
+            logging.getLogger(__name__).exception("Limit warning check failed")
+
+    transaction.on_commit(run)

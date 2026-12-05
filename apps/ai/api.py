@@ -59,6 +59,8 @@ class CaptionsView(APIView):
         except captions.CaptionError as exc:
             return Response({"detail": f"{exc} Try again."}, status=status.HTTP_502_BAD_GATEWAY)
 
+        from apps.tenants.limits import notify_later
+        notify_later(tenant)
         AIUsage.objects.create(
             tenant=tenant, user_id=request.user.user_id, kind="captions",
             model=completion.model, input_tokens=completion.input_tokens,

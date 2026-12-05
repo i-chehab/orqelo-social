@@ -376,6 +376,27 @@ who can approve, and alert people. Commits need my OK.
 Run the usual gates (RBAC-001/002/007, census, secret inventory, i18n coverage).
 ```
 
+## Follow-up B — plan limit alerts (servers-backend), with Prompt 5
+
+Only useful once Orqelo sends the `limits` claim (Prompt 5). The app already
+shows a banner at 80% and 100%; this lets Orqelo email the owner too.
+
+```
+Social Studio now sends two more webhook types. Commits need my OK.
+
+In the Social Studio webhook receiver, handle:
+  plan.limit_near     data: key, used, limit, period
+  plan.limit_reached  data: key, used, limit, period
+key is accounts | posts_per_month | ai_captions_per_month; period is "YYYY-MM"
+(UTC) or "" for accounts. Each is sent once per key, level and month.
+Send in-app + email to tenant admins (same DedupKey scheme as the other types,
+en + ar strings), with a link to the tenant's plan / billing page:
+  near:    "Social Studio: <used> of <limit> <thing> used this month"
+  reached: "Social Studio: your plan's <limit> <thing> are used up"
+Tests for both types and for an unknown key (log, 200, no alert).
+Run the usual gates.
+```
+
 ## Later (after the replace-vs-add-on decision)
 - **Prompt 5 — Plan limits, billing and tenant lifecycle**: map plans to the
   `limits` claim; if it's a paid add-on, the Stripe item + the missing webhook

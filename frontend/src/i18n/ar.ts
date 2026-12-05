@@ -695,6 +695,17 @@ const ar: Record<string, string> = {
   "link tracking campaign": "حملة تتبع الروابط",
   "monthly report language": "لغة التقرير الشهري",
   "time zone": "المنطقة الزمنية",
+  // plan limit warnings
+  "Dismiss": "إخفاء",
+  "All {limit} accounts on your plan are connected. To add another, disconnect one or upgrade the plan in Orqelo.":
+    "كل الحسابات المسموح بها في خطتك ({limit}) مربوطة. لإضافة حساب آخر، افصل حساباً أو رقِّ الخطة في Orqelo.",
+  "This month's {limit} posts are used up. New posts for this month won't schedule until next month or a plan upgrade.":
+    "استُهلكت منشورات هذا الشهر ({limit}). لن تُجدوَل منشورات جديدة لهذا الشهر حتى الشهر القادم أو ترقية الخطة.",
+  "This month's {limit} AI captions are used up. They come back next month, or upgrade the plan in Orqelo.":
+    "استُهلكت نصوص الذكاء الاصطناعي لهذا الشهر ({limit}). تتجدد الشهر القادم، أو رقِّ الخطة في Orqelo.",
+  "{used} of {limit} accounts on your plan are connected ({pct}%).": "{used} من {limit} حسابات في خطتك مربوطة ({pct}%).",
+  "{used} of {limit} posts this month are used ({pct}%).": "استُخدم {used} من {limit} منشوراً هذا الشهر ({pct}%).",
+  "{used} of {limit} AI captions this month are used ({pct}%).": "استُخدم {used} من {limit} نصاً بالذكاء الاصطناعي هذا الشهر ({pct}%).",
 };
 
 export default ar;

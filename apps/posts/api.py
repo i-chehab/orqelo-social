@@ -20,7 +20,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import SocialAccount
 from apps.publishing.adapters import PermanentError, get_adapter
-from apps.tenants.limits import LimitReached, check_posts
+from apps.tenants.limits import LimitReached, check_posts, notify_later
+from apps.tenants.limits import warnings as limit_warnings
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import activity, approval, bulk, media_tags, probe, storage
@@ -536,6 +537,7 @@ def _apply_schedule(post: Post, user=None, *, is_new: bool = False) -> bool:
             check_posts(post.tenant, post.scheduled_at, post.targets.count(), exclude_post_id=post.id)
         except LimitReached as exc:
             raise serializers.ValidationError({"detail": str(exc), "code": exc.key})
+        notify_later(post.tenant)
     errors = {}
     for t in post.targets.select_related("account"):
         if post.scheduled_at:
@@ -1173,6 +1175,12 @@ class AttentionView(APIView):
         "approvals": serializers.IntegerField(help_text="posts waiting for approval (0 for people who can't approve)"),
         "rejected": serializers.IntegerField(help_text="this user's posts sent back, last 7 days"),
         "comments_open": serializers.IntegerField(help_text="unanswered comments in the inbox (0 when it's off)"),
+        "limits": serializers.ListField(child=inline_serializer("LimitWarning", {
+            "key": serializers.ChoiceField(choices=["accounts", "posts_per_month", "ai_captions_per_month"]),
+            "used": serializers.IntegerField(), "limit": serializers.IntegerField(),
+            "level": serializers.ChoiceField(choices=["near", "full"]),
+            "period": serializers.CharField(help_text='"YYYY-MM" (UTC) for monthly limits, "" for accounts'),
+        }), help_text="plan limits at 80% or more; not counted in total"),
         "total": serializers.IntegerField(),
     }))
     def get(self, request):
@@ -1195,4 +1203,5 @@ class AttentionView(APIView):
             comments_open = Comment.objects.for_tenant(tenant).filter(state=Comment.State.OPEN, from_us=False).count()
         return Response({"failed_posts": failed, "reconnect": reconnect, "approvals": approvals,
                          "rejected": rejected, "comments_open": comments_open,
+                         "limits": limit_warnings(tenant),
                          "total": failed + len(reconnect) + approvals + rejected})
