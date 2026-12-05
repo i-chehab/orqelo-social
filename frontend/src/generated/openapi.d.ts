@@ -150,6 +150,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_activity_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_activity_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/captions/": {
         parameters: {
             query?: never;
@@ -1019,6 +1051,32 @@ export interface components {
             /** @description unanswered comments in the inbox (0 when it's off) */
             comments_open: number;
             total: number;
+        };
+        AuditEntry: {
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["AuditEntryKindEnum"];
+            action: string;
+            actor: string;
+            actor_name: string;
+            post_id: number | null;
+            caption_preview: string;
+            account_name: string;
+            platform: string;
+            detail: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `post` - post
+         *     * `workspace` - workspace
+         * @enum {string}
+         */
+        AuditEntryKindEnum: "post" | "workspace";
+        AuditPage: {
+            results: components["schemas"]["AuditEntry"][];
+            /** Format: date-time */
+            next_before: string | null;
         };
         BestTime: {
             /** @description 0 = Monday */
@@ -2011,6 +2069,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TikTokCreatorInfo"];
+                };
+            };
+        };
+    };
+    v1_activity_retrieve: {
+        parameters: {
+            query?: {
+                /** @description one action (post or workspace) */
+                action?: string;
+                /** @description Orqelo user ID */
+                actor?: string;
+                /** @description older than this (use next_before to page) */
+                before?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+        };
+    };
+    v1_activity_export_retrieve: {
+        parameters: {
+            query?: {
+                /** @description one action (post or workspace) */
+                action?: string;
+                /** @description Orqelo user ID */
+                actor?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

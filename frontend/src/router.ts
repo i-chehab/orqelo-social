@@ -13,6 +13,7 @@ export const router = createRouter({
     { path: "/media", name: "media", component: () => import("./views/MediaView.vue") },
     { path: "/inbox", name: "inbox", component: () => import("./views/InboxView.vue") },
     { path: "/problems", name: "problems", component: () => import("./views/ProblemsView.vue") },
+    { path: "/activity", name: "activity", component: () => import("./views/ActivityView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],
 });

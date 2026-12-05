@@ -330,6 +330,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/TikTokCreatorInfo'
           description: ''
+  /api/v1/activity/:
+    get:
+      operationId: v1_activity_retrieve
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+        description: one action (post or workspace)
+      - in: query
+        name: actor
+        schema:
+          type: string
+        description: Orqelo user ID
+      - in: query
+        name: before
+        schema:
+          type: string
+          format: date-time
+        description: older than this (use next_before to page)
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+          description: ''
+  /api/v1/activity/export/:
+    get:
+      operationId: v1_activity_export_retrieve
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+        description: one action (post or workspace)
+      - in: query
+        name: actor
+        schema:
+          type: string
+        description: Orqelo user ID
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: ''
   /api/v1/ai/captions/:
     post:
       operationId: v1_ai_captions_create
@@ -2244,6 +2320,65 @@ components:
       - reconnect
       - rejected
       - total
+    AuditEntry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        kind:
+          $ref: '#/components/schemas/AuditEntryKindEnum'
+        action:
+          type: string
+        actor:
+          type: string
+        actor_name:
+          type: string
+        post_id:
+          type: integer
+          nullable: true
+        caption_preview:
+          type: string
+        account_name:
+          type: string
+        platform:
+          type: string
+        detail:
+          type: object
+          additionalProperties: {}
+      required:
+      - account_name
+      - action
+      - actor
+      - actor_name
+      - at
+      - caption_preview
+      - detail
+      - kind
+      - platform
+      - post_id
+    AuditEntryKindEnum:
+      enum:
+      - post
+      - workspace
+      type: string
+      description: |-
+        * `post` - post
+        * `workspace` - workspace
+    AuditPage:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        next_before:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - next_before
+      - results
     BestTime:
       type: object
       properties:

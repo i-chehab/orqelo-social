@@ -66,8 +66,11 @@ def save_account(state: dict, tenant: Tenant, platform: str, external_id: str, d
         if limit is not None and accounts_used(tenant) >= limit:
             state["skipped"] = state.get("skipped", 0) + 1
             return False
-        SocialAccount.objects.create(tenant=tenant, platform=platform, external_id=external_id,
-                                     **defaults)
+        acc = SocialAccount.objects.create(tenant=tenant, platform=platform, external_id=external_id,
+                                           **defaults)
+        from apps.audit.log import A, record
+        record(tenant, A.ACCOUNT_CONNECTED, actor=str(state.get("uid") or ""), platform=platform,
+               account=acc.display_name or external_id)
         return True
     for k, v in defaults.items():
         setattr(existing, k, v)

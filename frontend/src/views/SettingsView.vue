@@ -192,6 +192,7 @@ async function save() {
         <h1>{{ $t("Settings") }}</h1>
         <p>{{ $t("Workspace preferences for posting.") }}</p>
       </div>
+      <RouterLink class="btn" to="/activity">{{ $t("Activity log") }}</RouterLink>
     </div>
 
     <section class="card block stack">

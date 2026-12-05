@@ -313,6 +313,8 @@ class ReportsView(APIView):
             return Response({"month": ["That month hasn't started."]}, status=400)
         language = request.data.get("language") if request.data.get("language") in ("en", "ar") else "en"
         report = reports.create(request.user.tenant, month, language, created_by=request.user.user_id)
+        from apps.audit.log import A, record
+        record(request.user.tenant, A.REPORT_CREATED, request.user, month=f"{month:%Y-%m}", language=language)
         return Response(ReportSerializer(report).data, status=201)
 
 

@@ -72,6 +72,9 @@ class SocialAccountViewSet(
             raise serializers.ValidationError(
                 {"detail": "A post is being published to this account right now. Try again in a few minutes.",
                  "code": "account_busy"})
+        from apps.audit.log import A, record
+        record(account.tenant, A.ACCOUNT_DISCONNECTED, self.request.user, platform=account.platform,
+               account=account.display_name or account.external_id)
         disconnect(account)
 
 

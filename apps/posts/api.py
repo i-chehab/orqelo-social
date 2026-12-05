@@ -344,6 +344,9 @@ class MediaAssetViewSet(
                 storage.delete(asset.thumbnail_key)
         except Exception as exc:
             raise serializers.ValidationError({"detail": f"Couldn't delete the file: {exc}"})
+        from apps.audit.log import A, record
+        record(asset.tenant, A.MEDIA_DELETED, self.request.user, name=asset.original_name or asset.storage_key,
+               kind=asset.kind)
         asset.delete()
 
 
@@ -596,8 +599,11 @@ class PostViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, post):
         if post.targets.exclude(status__in=EDITABLE).exists():
             raise serializers.ValidationError("Can't delete a post that is publishing or published.")
+        from apps.audit.log import A, record
+
         from . import repeat
         repeat.before_delete(post, self.request.user)
+        record(post.tenant, A.POST_DELETED, self.request.user, post_id=post.id, caption=(post.caption or "")[:100])
         post.delete()
 
     @extend_schema(request=None, responses=PostSerializer)
@@ -817,8 +823,12 @@ class PostViewSet(viewsets.ModelViewSet):
                     if post.targets.exclude(status__in=EDITABLE).exists():
                         skipped[str(pid)] = "Publishing or published; can't be deleted."
                         continue
+                    from apps.audit.log import A, record
+
                     from . import repeat
                     repeat.before_delete(post, request.user)
+                    record(post.tenant, A.POST_DELETED, request.user, post_id=post.id,
+                           caption=(post.caption or "")[:100], source="bulk")
                     post.delete()
                 else:
                     n = post.targets.filter(status__in=[S.SCHEDULED, S.QUEUED, S.DRAFT]).update(

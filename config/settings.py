@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.analytics",
     "apps.comments",
     "apps.bio",
+    "apps.audit",
 ]
 
 MIDDLEWARE = [

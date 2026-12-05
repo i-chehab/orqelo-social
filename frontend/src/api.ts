@@ -200,6 +200,27 @@ export interface MonthlyReport {
   created_at: string;
 }
 
+export type AuditAction =
+  | "account_connected" | "account_disconnected" | "post_deleted" | "media_deleted"
+  | "settings_changed" | "report_created";
+
+/** One line of the workspace activity log: a post event or a workspace event. */
+export interface AuditEntry {
+  at: string;
+  kind: "post" | "workspace";
+  action: ActivityAction | AuditAction;
+  /** Orqelo user ID; "" = the system. */
+  actor: string;
+  actor_name: string;
+  post_id: number | null;
+  caption_preview: string;
+  account_name: string;
+  platform: Platform | "";
+  detail: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+export interface AuditFilters { actor?: string; action?: string; from?: string; to?: string }
+
 export interface BioLink { id?: string; title: string; url: string }
 
 export interface BioPage {
@@ -622,6 +643,11 @@ export const api = {
     create: (month: string, language: "en" | "ar") => request<MonthlyReport>("POST", "/api/v1/reports/", { month, language }),
     download: (id: number) => download(`/api/v1/reports/${id}/`),
     remove: (id: number) => request<void>("DELETE", `/api/v1/reports/${id}/`),
+  },
+  activity: {
+    list: (f: AuditFilters & { before?: string } = {}) =>
+      request<{ results: AuditEntry[]; next_before: string | null }>("GET", `/api/v1/activity/${qs({ ...f })}`),
+    csv: (f: AuditFilters = {}) => download(`/api/v1/activity/export/${qs({ ...f })}`),
   },
   hashtags: (params: { platform?: Platform; days?: number } = {}) =>
     request<{ hashtags: { tag: string; posts: number; avg_engagement: number }[]; basis: number }>(

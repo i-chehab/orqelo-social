@@ -70,6 +70,8 @@ class ConfigView(APIView):
             fields.append("monthly_report_language")
         if fields:
             tenant.save(update_fields=fields)
+            from apps.audit.log import A, record
+            record(tenant, A.SETTINGS_CHANGED, user, fields=fields)
         if "require_approval" not in request.data:
             return Response(self._data(request))
         value = request.data.get("require_approval")
@@ -83,6 +85,8 @@ class ConfigView(APIView):
                              "code": "not_approver"}, status=403)
         user.tenant.require_approval = value
         user.tenant.save(update_fields=["require_approval"])
+        from apps.audit.log import A, record
+        record(user.tenant, A.SETTINGS_CHANGED, user, fields=["require_approval"], require_approval=value)
         return Response(self._data(request))
 
     @staticmethod
