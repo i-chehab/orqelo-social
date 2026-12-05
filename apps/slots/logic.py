@@ -31,9 +31,17 @@ def candidates(slots: list[QueueSlot], start: datetime, days: int = LOOKAHEAD_DA
 def next_free_slot(tenant, account_ids: list[int], exclude_post_id: int | None = None,
                    now: datetime | None = None) -> datetime | None:
     """Earliest slot occurrence where none of `account_ids` already has a post."""
+    found = next_free_slots(tenant, account_ids, 1, exclude_post_id=exclude_post_id, now=now)
+    return found[0] if found else None
+
+
+def next_free_slots(tenant, account_ids: list[int], n: int, exclude_post_id: int | None = None,
+                    now: datetime | None = None) -> list[datetime]:
+    """The next `n` free slot occurrences (fewer if the queue runs out within
+    LOOKAHEAD_DAYS), in order."""
     slots = list(QueueSlot.objects.filter(tenant=tenant))
-    if not slots:
-        return None
+    if not slots or n <= 0:
+        return []
     start = (now or timezone.now()) + MIN_LEAD
     taken_qs = PostTarget.objects.filter(
         account_id__in=account_ids, status__in=TAKEN_STATUSES,
@@ -47,7 +55,10 @@ def next_free_slot(tenant, account_ids: list[int], exclude_post_id: int | None =
         return dt.astimezone(utc).replace(second=0, microsecond=0)
 
     taken = {minute(t) for t in taken_qs.values_list("publish_at", flat=True)}
+    out: list[datetime] = []
     for when in candidates(slots, start):
         if minute(when) not in taken:
-            return when
-    return None
+            out.append(when)
+            if len(out) == n:
+                break
+    return out

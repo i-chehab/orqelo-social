@@ -28,6 +28,9 @@ S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
 
 
+BULK_CREATE_MAX = 50
+
+
 class PostPagination(PageNumberPagination):
     page_size = 50
     page_size_query_param = "page_size"
@@ -527,6 +530,86 @@ class PostViewSet(viewsets.ModelViewSet):
                             status=status.HTTP_409_CONFLICT)
         post.refresh_from_db()
         return Response(self.get_serializer(post).data)
+
+    @extend_schema(request=inline_serializer("BulkCreateInput", {
+        "account_ids": serializers.ListField(child=serializers.IntegerField()),
+        "format": serializers.ChoiceField(choices=Post.Format.choices, default="feed"),
+        "items": serializers.ListField(child=inline_serializer("BulkCreateItem", {
+            "media_ids": serializers.ListField(child=serializers.IntegerField()),
+            "caption": serializers.CharField(allow_blank=True, required=False),
+            "media_alt": serializers.DictField(child=serializers.CharField(allow_blank=True), required=False),
+        }), max_length=BULK_CREATE_MAX),
+        "mode": serializers.ChoiceField(choices=["queue", "interval", "draft"],
+                                        help_text="queue = next free queue slots; interval = start + every N hours"),
+        "start": serializers.DateTimeField(required=False),
+        "every_hours": serializers.IntegerField(required=False, min_value=1, max_value=24 * 30),
+        "dry_run": serializers.BooleanField(required=False, default=False),
+    }), responses=inline_serializer("BulkCreateResult", {
+        "times": serializers.ListField(child=serializers.DateTimeField(allow_null=True)),
+        "created": serializers.ListField(child=serializers.IntegerField()),
+    }))
+    @action(detail=False, methods=["post"], url_path="bulk-create")
+    def bulk_create(self, request):
+        """One post per item (usually one file each), all for the same accounts,
+        spread over the next free queue slots or at a fixed interval. All or
+        nothing: if any item is invalid, nothing is created and errors are
+        listed per item. dry_run only returns the times."""
+        from apps.slots.logic import next_free_slots
+
+        d = request.data if isinstance(request.data, dict) else {}
+        items = d.get("items")
+        if not isinstance(items, list) or not 1 <= len(items) <= BULK_CREATE_MAX:
+            return Response({"items": [f"1 to {BULK_CREATE_MAX} posts."]}, status=400)
+        account_ids = d.get("account_ids") or []
+        mode = d.get("mode")
+        tenant = request.user.tenant
+        if mode == "queue":
+            times = next_free_slots(tenant, [i for i in account_ids if isinstance(i, int)], len(items))
+            if len(times) < len(items):
+                return Response({"detail": f"The posting queue only has {len(times)} free times in the next "
+                                           f"8 weeks for {len(items)} posts. Add times in Settings or use an interval.",
+                                 "code": "queue_full"}, status=400)
+        elif mode == "interval":
+            start = parse_datetime(str(d.get("start") or ""))
+            every = d.get("every_hours")
+            if start is None or timezone.is_naive(start):
+                return Response({"start": ["A date and time with a time zone."]}, status=400)
+            if not isinstance(every, int) or not 1 <= every <= 24 * 30:
+                return Response({"every_hours": ["1 to 720 hours."]}, status=400)
+            if start < timezone.now():
+                return Response({"start": ["That time has passed."]}, status=400)
+            times = [start + timedelta(hours=every * i) for i in range(len(items))]
+        elif mode == "draft":
+            times = [None] * len(items)
+        else:
+            return Response({"mode": ["queue, interval or draft."]}, status=400)
+        if d.get("dry_run"):
+            return Response({"times": times, "created": []})
+
+        errors, created = {}, []
+        with transaction.atomic():
+            for i, (item, when) in enumerate(zip(items, times)):
+                if not isinstance(item, dict):
+                    errors[str(i)] = {"item": "An object."}
+                    continue
+                ser = PostSerializer(data={
+                    "format": d.get("format", "feed"), "caption": item.get("caption", ""),
+                    "account_ids": account_ids, "media_ids": item.get("media_ids") or [],
+                    "media_alt": item.get("media_alt") or {},
+                    "scheduled_at": when.isoformat() if when else None,
+                }, context={**self.get_serializer_context(), "source": "bulk"})
+                try:
+                    if ser.is_valid():
+                        with transaction.atomic():
+                            created.append(ser.save().id)
+                    else:
+                        errors[str(i)] = ser.errors
+                except serializers.ValidationError as exc:
+                    errors[str(i)] = exc.detail
+            if errors:
+                transaction.set_rollback(True)
+                return Response({"items": errors}, status=400)
+        return Response({"times": times, "created": created}, status=201)
 
     def _approver_or_403(self, request):
         if not request.user.can_approve:

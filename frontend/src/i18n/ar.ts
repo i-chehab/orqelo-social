@@ -609,6 +609,23 @@ const ar: Record<string, string> = {
   "Move back to answer": "إعادتها للرد",
   "{n} comment to answer": "تعليق واحد بانتظار الرد",
   "{n} comments to answer": "{n} تعليقات بانتظار الرد",
+  "Schedule as 1 post": "جدولته كمنشور واحد",
+  "Schedule as {n} posts": "جدولتها كـ{n} منشورات",
+  "1 post created.": "تم إنشاء منشور واحد.",
+  "{n} posts created.": "تم إنشاء {n} منشورات.",
+  "Schedule several posts": "جدولة عدة منشورات",
+  "Schedule 1 file as a post": "جدولة ملف واحد كمنشور",
+  "Schedule {n} files as {n} posts": "جدولة {n} ملفات كـ{n} منشورات",
+  "Format": "الشكل",
+  "Next free times in my queue": "الأوقات الفارغة التالية في جدولي",
+  "Start at a time, then every few hours": "ابدأ في وقت معيّن، ثم كل بضع ساعات",
+  "Save as drafts": "حفظ كمسودات",
+  "First post": "أول منشور",
+  "Then every (hours)": "ثم كل (ساعات)",
+  "Caption for all (optional)": "نص للجميع (اختياري)",
+  "Own caption (optional)": "نص خاص (اختياري)",
+  "Caption for file {n}": "نص الملف {n}",
+  "Save drafts": "حفظ المسودات",
 };
 
 export default ar;

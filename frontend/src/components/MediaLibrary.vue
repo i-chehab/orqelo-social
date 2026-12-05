@@ -8,7 +8,7 @@ import { toast } from "../lib/toast";
 
 /** Grid of uploaded files. "manage" mode deletes; "pick" mode selects. */
 const props = defineProps<{ mode: "manage" | "pick"; exclude?: number[] }>();
-const emit = defineEmits<{ pick: [assets: MediaAsset[]] }>();
+const emit = defineEmits<{ pick: [assets: MediaAsset[]]; schedule: [assets: MediaAsset[]] }>();
 
 const PAGE = 48;
 const assets = ref<MediaAsset[]>([]);
@@ -151,6 +151,10 @@ onMounted(() => {
       <input v-model="bulkTagText" class="input" dir="auto" :placeholder="$t('Tags to add, separated by commas')" :aria-label="$t('Tags to add')" @keydown.enter="bulkTag" />
       <button class="btn sm primary" :disabled="!bulkTagText.trim()" @click="bulkTag">{{ $t("Add tags") }}</button>
       <button class="btn ghost sm" @click="chosen = []">{{ $t("Clear") }}</button>
+      <span class="spacer" />
+      <button class="btn sm primary" @click="emit('schedule', chosen.map((id) => assets.find((a) => a.id === id)!).filter(Boolean))">
+        {{ $tn(chosen.length, "Schedule as 1 post", "Schedule as {n} posts") }}
+      </button>
     </div>
     <p v-if="!loading && !assets.length && (q || tag)" class="empty">{{ $t("No files match.") }}</p>
     <p v-else-if="!loading && !assets.length" class="empty">{{ $t("No files yet. Uploads from the composer show up here.") }}</p>

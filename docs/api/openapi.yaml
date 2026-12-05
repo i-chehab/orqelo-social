@@ -1443,6 +1443,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkResult'
           description: ''
+  /api/v1/posts/bulk-create/:
+    post:
+      operationId: v1_posts_bulk_create_create
+      description: |-
+        One post per item (usually one file each), all for the same accounts,
+        spread over the next free queue slots or at a fixed interval. All or
+        nothing: if any item is invalid, nothing is created and errors are
+        listed per item. dry_run only returns the times.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkCreateInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkCreateInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkCreateInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCreateResult'
+          description: ''
   /api/v1/problems/:
     get:
       operationId: v1_problems_retrieve
@@ -2008,6 +2039,76 @@ components:
       description: |-
         * `cancel` - cancel
         * `delete` - delete
+    BulkCreateInput:
+      type: object
+      properties:
+        account_ids:
+          type: array
+          items:
+            type: integer
+        format:
+          allOf:
+          - $ref: '#/components/schemas/PostFormatEnum'
+          default: feed
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkCreateItem'
+          maxItems: 50
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          description: |-
+            queue = next free queue slots; interval = start + every N hours
+
+            * `queue` - queue
+            * `interval` - interval
+            * `draft` - draft
+        start:
+          type: string
+          format: date-time
+        every_hours:
+          type: integer
+          maximum: 720
+          minimum: 1
+        dry_run:
+          type: boolean
+          default: false
+      required:
+      - account_ids
+      - items
+      - mode
+    BulkCreateItem:
+      type: object
+      properties:
+        media_ids:
+          type: array
+          items:
+            type: integer
+        caption:
+          type: string
+        media_alt:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - media_ids
+    BulkCreateResult:
+      type: object
+      properties:
+        times:
+          type: array
+          items:
+            type: string
+            format: date-time
+            nullable: true
+        created:
+          type: array
+          items:
+            type: integer
+      required:
+      - created
+      - times
     BulkImportInput:
       type: object
       properties:
@@ -2400,6 +2501,16 @@ components:
       required:
       - count
       - tag
+    ModeEnum:
+      enum:
+      - queue
+      - interval
+      - draft
+      type: string
+      description: |-
+        * `queue` - queue
+        * `interval` - interval
+        * `draft` - draft
     NextSlot:
       type: object
       properties:

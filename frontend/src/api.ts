@@ -568,6 +568,11 @@ export const api = {
     cancel: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/cancel/`),
     publishNow: (id: number) => request<Post>("POST", `/api/v1/posts/${id}/publish-now/`),
     /** Send failed accounts again (all failed, or just these target IDs). */
+    bulkCreate: (input: {
+      account_ids: number[]; format: PostFormat; mode: "queue" | "interval" | "draft";
+      items: { media_ids: number[]; caption?: string; media_alt?: Record<string, string> }[];
+      start?: string; every_hours?: number; dry_run?: boolean;
+    }) => request<{ times: (string | null)[]; created: number[] }>("POST", "/api/v1/posts/bulk-create/", input),
     retry: (id: number, targetIds?: number[]) =>
       request<Post>("POST", `/api/v1/posts/${id}/retry/`, targetIds ? { target_ids: targetIds } : {}),
     activity: (id: number) => request<PostActivity[]>("GET", `/api/v1/posts/${id}/activity/`),

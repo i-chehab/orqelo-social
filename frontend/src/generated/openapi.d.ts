@@ -629,6 +629,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/bulk-create/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description One post per item (usually one file each), all for the same accounts,
+         *     spread over the next free queue slots or at a fixed interval. All or
+         *     nothing: if any item is invalid, nothing is created and errors are
+         *     listed per item. dry_run only returns the times.
+         */
+        post: operations["v1_posts_bulk_create_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems/": {
         parameters: {
             query?: never;
@@ -881,6 +903,36 @@ export interface components {
          * @enum {string}
          */
         BulkActionEnum: "cancel" | "delete";
+        BulkCreateInput: {
+            account_ids: number[];
+            /** @default feed */
+            format: components["schemas"]["PostFormatEnum"];
+            items: components["schemas"]["BulkCreateItem"][];
+            /**
+             * @description queue = next free queue slots; interval = start + every N hours
+             *
+             *     * `queue` - queue
+             *     * `interval` - interval
+             *     * `draft` - draft
+             */
+            mode: components["schemas"]["ModeEnum"];
+            /** Format: date-time */
+            start?: string;
+            every_hours?: number;
+            /** @default false */
+            dry_run: boolean;
+        };
+        BulkCreateItem: {
+            media_ids: number[];
+            caption?: string;
+            media_alt?: {
+                [key: string]: string;
+            };
+        };
+        BulkCreateResult: {
+            times: (string | null)[];
+            created: number[];
+        };
         BulkImportInput: {
             /** Format: uri */
             file: string;
@@ -1057,6 +1109,13 @@ export interface components {
             tag: string;
             count: number;
         };
+        /**
+         * @description * `queue` - queue
+         *     * `interval` - interval
+         *     * `draft` - draft
+         * @enum {string}
+         */
+        ModeEnum: "queue" | "interval" | "draft";
         NextSlot: {
             /** Format: date-time */
             scheduled_at: string | null;
@@ -2664,6 +2723,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+        };
+    };
+    v1_posts_bulk_create_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCreateInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkCreateInput"];
+                "multipart/form-data": components["schemas"]["BulkCreateInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCreateResult"];
                 };
             };
         };

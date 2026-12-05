@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import type { MediaAsset } from "../api";
+import BulkScheduleDialog from "../components/BulkScheduleDialog.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
+
+const scheduling = ref<MediaAsset[] | null>(null);
 </script>
 
 <template>
@@ -11,8 +16,9 @@ import MediaLibrary from "../components/MediaLibrary.vue";
       </div>
     </div>
     <section class="card block">
-      <MediaLibrary mode="manage" />
+      <MediaLibrary mode="manage" @schedule="scheduling = $event" />
     </section>
+    <BulkScheduleDialog v-if="scheduling?.length" :assets="scheduling" @close="scheduling = null" />
   </main>
 </template>
 
