@@ -31,6 +31,7 @@ S = PostTarget.Status
 K = PostTarget.ErrorKind
 
 DISPATCH_BATCH = 200
+DISPATCH_MAX_BATCHES = 10  # up to 2000 targets per 30-second run
 STUCK_AFTER = timedelta(minutes=20)
 
 
@@ -53,17 +54,24 @@ def dispatch_due_targets() -> int:
     if n_stuck:
         log.warning("Marked %s stuck targets as failed", n_stuck)
 
-    with transaction.atomic():
-        ids = list(
-            PostTarget.objects.select_for_update(skip_locked=True)
-            .filter(status=S.SCHEDULED, publish_at__lte=now, post__tenant__is_active=True)
-            .order_by("publish_at")
-            .values_list("id", flat=True)[:DISPATCH_BATCH]
-        )
-        PostTarget.objects.filter(id__in=ids).update(status=S.QUEUED, updated_at=now)
-        for target_id in ids:
-            transaction.on_commit(lambda tid=target_id: publish_target.delay(tid))
-    return len(ids)
+    # Several batches per run, so a busy minute (hundreds of posts at 9:00)
+    # isn't spread over many 30-second beats. Each batch commits on its own.
+    total = 0
+    for _ in range(DISPATCH_MAX_BATCHES):
+        with transaction.atomic():
+            ids = list(
+                PostTarget.objects.select_for_update(skip_locked=True)
+                .filter(status=S.SCHEDULED, publish_at__lte=now, post__tenant__is_active=True)
+                .order_by("publish_at")
+                .values_list("id", flat=True)[:DISPATCH_BATCH]
+            )
+            PostTarget.objects.filter(id__in=ids).update(status=S.QUEUED, updated_at=now)
+            for target_id in ids:
+                transaction.on_commit(lambda tid=target_id: publish_target.delay(tid))
+        total += len(ids)
+        if len(ids) < DISPATCH_BATCH:
+            break
+    return total
 
 
 def _backoff(attempt: int) -> int:

@@ -77,6 +77,30 @@ example a bucket policy on that prefix) so they're private even if a key leaks.
 same host as the OAuth callbacks (see `deploy/nginx/social-studio.conf`).
 Nothing else under that host is public.
 
+## Publishing capacity
+
+`python manage.py loadtest_publish` runs the dispatcher and the publish task
+against a fake platform (each call sleeps `--latency-ms`) with `--workers`
+threads, on the real database, and checks every post went out exactly once
+even when each task is delivered twice. It cleans up after itself.
+
+Measured on the dev machine (local Postgres, 2026-12-05):
+
+| targets | workers | platform call | time | per minute |
+|---|---|---|---|---|
+| 300 | 8 | 200 ms | 8.3 s | ~2,170 |
+| 1,500 | 16 | 50 ms | 9.6 s | ~9,330 |
+| 2,000 | 16 | 0 ms | 14.1 s | ~8,520 (our overhead only) |
+| 1,000 | 4 | 500 ms | 129 s | ~465 |
+
+Our side costs ~7 queries per post and a few milliseconds; the limit is how
+long the platform calls take. Rough sizing: posts per minute ≈
+`WORKER_CONCURRENCY × 60 ÷ seconds per platform call`. Real calls vary a lot
+(an image post is about a second; video uploads take longer, and Instagram
+and TikTok processing is polled later instead of holding a worker), so raise
+`WORKER_CONCURRENCY` or add workers if posts at busy times (e.g. 9:00) start
+late. The dispatcher hands out up to 2,000 due posts per 30-second run.
+
 ## Smoke test (after every deploy)
 
 `scripts/orqelo_smoke.py` talks to Social Studio exactly the way Orqelo's proxy
