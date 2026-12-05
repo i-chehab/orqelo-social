@@ -129,6 +129,8 @@ export interface Post {
   repeat_until: string | null;
   /** The post this one is a repeat of. */
   repeated_from: number | null;
+  /** utm_campaign for this post's tracked links; "" = workspace default. */
+  utm_campaign: string;
 }
 
 export type Approval = "" | "pending" | "approved" | "rejected";
@@ -243,6 +245,10 @@ export interface ServerConfig {
   /** Orqelo sends permissions, so approval can be turned on. */
   approvals_supported: boolean;
   can_approve: boolean;
+  /** Links to these sites get UTM tags when published; empty = off. */
+  utm_domains: string[];
+  /** Default utm_campaign ("social" when blank). */
+  utm_campaign: string;
 }
 
 export interface PostInput {
@@ -258,6 +264,7 @@ export interface PostInput {
   media_alt: Record<string, string>;
   repeat_weeks?: number | null;
   repeat_until?: string | null;
+  utm_campaign?: string;
 }
 
 export type CaptionLanguage = "auto" | "en" | "ar" | "ar+en";
@@ -442,7 +449,7 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
-  updateConfig: (input: { require_approval: boolean }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
+  updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
   templates: {
     list: () => request<PostTemplate[]>("GET", "/api/v1/templates/"),

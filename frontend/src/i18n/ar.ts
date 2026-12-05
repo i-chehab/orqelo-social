@@ -544,6 +544,15 @@ const ar: Record<string, string> = {
   "{n} files": "{n} ملفات",
   "Use": "استخدام",
   "Rename": "إعادة تسمية",
+  "1 link to your site gets tracking tags (utm_source = the platform, utm_medium = social).": "رابط واحد إلى موقعك سيحصل على وسوم تتبّع: اسم المنصة كمصدر، وsocial كوسيط.",
+  "{n} links to your site get tracking tags (utm_source = the platform, utm_medium = social).": "{n} روابط إلى موقعك ستحصل على وسوم تتبّع: اسم المنصة كمصدر، وsocial كوسيط.",
+  "Campaign (utm_campaign)": "الحملة (utm_campaign)",
+  "Link tracking saved.": "حُفظت إعدادات تتبّع الروابط.",
+  "Link tracking is off.": "تتبّع الروابط متوقف.",
+  "Link tracking": "تتبّع الروابط",
+  "Links to your own sites get UTM tags when posts go out, so your website analytics shows which platform and campaign sent each visit. Other links are never changed, nor are links that already have UTM tags.": "تحصل الروابط إلى مواقعك على وسوم UTM عند النشر، فتُظهر تحليلات موقعك أي منصة وحملة جلبت كل زيارة. لا تتغير الروابط الأخرى، ولا الروابط التي فيها وسوم UTM أصلاً.",
+  "Your sites (leave empty to turn off)": "مواقعك (اتركها فارغة لإيقاف التتبّع)",
+  "Default campaign (utm_campaign)": "الحملة الافتراضية (utm_campaign)",
 };
 
 export default ar;

@@ -135,7 +135,7 @@ class FacebookPageAdapter(BaseAdapter):
         else:
             params = {"message": target.caption}
             if target.options.get("link"):
-                params["link"] = target.options["link"]
+                params["link"] = target.link
             post_id = self.graph.call("POST", f"{self.page_id}/feed", **params)["id"]
         return self._done(post_id, target.state)
 

@@ -278,7 +278,7 @@ class PostSerializer(serializers.ModelSerializer):
             "id", "format", "caption", "scheduled_at", "media", "targets",
             "created_by", "created_by_name", "created_at", "updated_at",
             "approval", "approval_by_name", "approval_at", "approval_note",
-            "repeat_weeks", "repeat_until", "repeated_from",
+            "repeat_weeks", "repeat_until", "repeated_from", "utm_campaign",
             "account_ids", "media_ids", "target_options", "target_captions", "media_alt",
         ]
         read_only_fields = ["id", "created_by", "created_by_name", "created_at", "updated_at",
@@ -288,6 +288,7 @@ class PostSerializer(serializers.ModelSerializer):
             "repeat_weeks": {"min_value": 1, "max_value": 52,
                              "help_text": "Repeat every N weeks after it goes out; null = once"},
             "repeat_until": {"help_text": "Last day (business time zone) a copy may be scheduled"},
+            "utm_campaign": {"help_text": "utm_campaign for tracked links; blank = workspace default"},
         }
 
     def to_representation(self, post):

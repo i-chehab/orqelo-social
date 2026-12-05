@@ -66,7 +66,7 @@ def row_for(t) -> dict:
     return {
         "target_id": t.id, "post_id": t.post_id, "platform": plat,
         "account_name": t.account.display_name, "format": t.post.format,
-        "caption_preview": (t.caption or "")[:120], "published_at": t.published_at,
+        "caption_preview": (t.raw_caption or "")[:120], "published_at": t.published_at,
         "external_url": t.external_url, "snapshot": kind, "metrics": m,
         "engagement": engagement(m), "collected": get_fetcher(plat) is not None,
     }
@@ -170,7 +170,7 @@ class AnalyticsExportView(APIView):
             m = r["metrics"]
             w.writerow([
                 r["published_at"].astimezone(tz).strftime("%Y-%m-%d %H:%M"), r["platform"],
-                _cell(r["account_name"]), r["format"], _cell(t.caption or ""), r["external_url"] or "",
+                _cell(r["account_name"]), r["format"], _cell(t.raw_caption or ""), r["external_url"] or "",
                 r["snapshot"] or "", *["" if m.get(k) is None else m[k] for k in METRIC_KEYS],
                 r["engagement"] if r["snapshot"] else "",
             ])

@@ -92,7 +92,7 @@ def target_data(target) -> dict:
         "platform": account.platform,
         "account_id": account.id,
         "account_name": account.display_name,
-        "caption_preview": (target.caption or "")[:140],
+        "caption_preview": (target.raw_caption or "")[:140],
         "scheduled_at": target.publish_at.isoformat() if target.publish_at else None,
         "published_at": target.published_at.isoformat() if target.published_at else None,
         "external_url": target.external_url,

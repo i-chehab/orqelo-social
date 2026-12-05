@@ -6,6 +6,7 @@ import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } 
 import { hasBusinessTimeZone, serverConfig, needsApproval } from "../lib/config";
 import { timeZone } from "../lib/tz";
 import { insertSnippet } from "../lib/snippets";
+import { trackedLinks } from "../lib/utm";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import { vDialog } from "../lib/dialog";
@@ -56,6 +57,10 @@ const when = ref(""); // datetime-local
 const REPEAT_CHOICES = [1, 2, 4, 8, 12, 26];
 const repeatWeeks = ref<number | null>(null);
 const repeatUntil = ref("");
+const utmCampaign = ref("");
+const tracked = computed(() => trackedLinks(
+  [caption.value, ...Object.values(captions)].join("\n"), serverConfig.value?.utm_domains ?? [],
+  [options.facebook.link, options.linkedin.link].filter(Boolean)));
 const busy = ref(false);
 const formError = ref("");
 const targetErrors = ref<Record<string, string>>({});
@@ -368,6 +373,7 @@ function input(scheduledAt: string | null) {
     alts: Object.fromEntries(items.value.filter((i) => i.asset && i.alt).map((i) => [i.asset!.id, i.alt!])),
     repeatWeeks: repeatWeeks.value,
     repeatUntil: repeatUntil.value,
+    utmCampaign: utmCampaign.value,
   });
 }
 
@@ -485,6 +491,7 @@ onMounted(async () => {
         when.value = toLocalInput(post.scheduled_at); // duplicates start unscheduled
         repeatWeeks.value = post.repeat_weeks;
         repeatUntil.value = post.repeat_until ?? "";
+        utmCampaign.value = post.utm_campaign ?? "";
       }
       Object.assign(options, optionsFromTargets(post.targets));
       for (const t of post.targets) if (t.caption_override) captions[t.account] = t.caption_override;
@@ -845,6 +852,13 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               <input v-model="repeatUntil" class="input" type="date" :disabled="locked" />
             </label>
           </div>
+          <div v-if="tracked.length" class="tracking">
+            <p class="hint">{{ $tn(tracked.length, "1 link to your site gets tracking tags (utm_source = the platform, utm_medium = social).", "{n} links to your site get tracking tags (utm_source = the platform, utm_medium = social).") }}</p>
+            <label class="field">
+              <span>{{ $t("Campaign (utm_campaign)") }}</span>
+              <input v-model="utmCampaign" class="input" maxlength="80" dir="auto" :placeholder="serverConfig?.utm_campaign || 'social'" :disabled="locked" />
+            </label>
+          </div>
           <p v-if="repeatWeeks" class="hint">{{ $t("After it goes out, a copy is scheduled for the same day and time. Some platforms limit identical posts, so vary the caption now and then.") }}</p>
           <p v-if="formError" class="error-text">{{ formError }}</p>
           <p v-if="directPost" class="consent">
@@ -986,4 +1000,5 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .repeat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tpl-pick { width: auto; min-width: 220px; }
 .grow { flex: 1; }
+.tracking { display: flex; flex-direction: column; gap: 6px; }
 </style>

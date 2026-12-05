@@ -133,7 +133,7 @@ class LinkedInAdapter(BaseAdapter):
         media = self.media_of(target.post)
 
         content = None
-        link = target.options.get("link") if target.post.format == Post.Format.FEED else None
+        link = target.link if target.post.format == Post.Format.FEED else None
         if link:
             article = {"source": link, "title": target.options["link_title"].strip()[:400]}
             if (target.options.get("link_description") or "").strip():

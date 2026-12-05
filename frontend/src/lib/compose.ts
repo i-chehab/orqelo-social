@@ -99,6 +99,7 @@ export function buildPostInput(args: {
   alts?: Record<number, string>;
   repeatWeeks?: number | null;
   repeatUntil?: string | null;
+  utmCampaign?: string;
 }): PostInput {
   const target_options: PostInput["target_options"] = {};
   for (const a of args.accounts) {
@@ -122,6 +123,7 @@ export function buildPostInput(args: {
       args.mediaIds.map((id) => [String(id), (args.alts?.[id] ?? "").trim()]).filter(([, v]) => v)),
     repeat_weeks: args.repeatWeeks || null,
     repeat_until: args.repeatWeeks ? args.repeatUntil || null : null,
+    utm_campaign: (args.utmCampaign ?? "").trim(),
   };
 }
 

@@ -17,6 +17,9 @@ CONFIG_FIELDS = {
     "approvals_supported": serializers.BooleanField(
         help_text="Orqelo sends the user's permissions, so approval can be required"),
     "can_approve": serializers.BooleanField(),
+    "utm_domains": serializers.ListField(child=serializers.CharField(),
+                                         help_text="Links to these sites get tracking tags; empty = off"),
+    "utm_campaign": serializers.CharField(help_text='Default utm_campaign ("social" when blank)'),
 }
 
 
@@ -32,11 +35,33 @@ class ConfigView(APIView):
         return Response(self._data(request))
 
     @extend_schema(request=inline_serializer("ConfigUpdate", {
-    "require_approval": serializers.BooleanField(),
+        "require_approval": serializers.BooleanField(required=False),
+        "utm_domains": serializers.ListField(child=serializers.CharField(), required=False),
+        "utm_campaign": serializers.CharField(required=False, allow_blank=True, max_length=80),
     }), responses=ServerConfigSerializer)
     def patch(self, request):
         """Workspace settings. Only approvers may change them."""
+        from apps.posts import utm
+
         user = request.user
+        if not user.can_approve:
+            return Response({"detail": "Only people who can approve posts can change this.",
+                             "code": "not_approver"}, status=403)
+        tenant = user.tenant
+        fields = []
+        if "utm_domains" in request.data:
+            try:
+                tenant.utm_domains = utm.clean_domains(request.data["utm_domains"])
+            except ValueError as exc:
+                return Response({"utm_domains": [str(exc)]}, status=400)
+            fields.append("utm_domains")
+        if "utm_campaign" in request.data:
+            tenant.utm_campaign = " ".join(str(request.data["utm_campaign"] or "").split())[:80]
+            fields.append("utm_campaign")
+        if fields:
+            tenant.save(update_fields=fields)
+        if "require_approval" not in request.data:
+            return Response(self._data(request))
         value = request.data.get("require_approval")
         if not isinstance(value, bool):
             return Response({"require_approval": ["true or false."]}, status=400)
@@ -66,4 +91,6 @@ class ConfigView(APIView):
             "require_approval": user.tenant.require_approval,
             "approvals_supported": user.perms is not None,
             "can_approve": user.can_approve,
+            "utm_domains": user.tenant.utm_domains or [],
+            "utm_campaign": user.tenant.utm_campaign,
         }

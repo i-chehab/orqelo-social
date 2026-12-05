@@ -109,7 +109,7 @@ def spawn(post_id: int) -> Post | None:
 
         copy = Post.objects.create(
             tenant=post.tenant, created_by=post.created_by, created_by_name=post.created_by_name,
-            format=post.format, caption=post.caption, scheduled_at=nxt,
+            format=post.format, caption=post.caption, scheduled_at=nxt, utm_campaign=post.utm_campaign,
             repeat_weeks=post.repeat_weeks, repeat_until=post.repeat_until, repeated_from=post,
             # Same content as what was approved (or didn't need approval).
             approval=post.approval if post.approval in (Post.Approval.NONE, Post.Approval.APPROVED) else "",

@@ -16,6 +16,9 @@ class Tenant(models.Model):
     # Posts scheduled by people without social_studio:approve wait for an
     # approver before they go out. Only works when Orqelo sends the perms claim.
     require_approval = models.BooleanField(default=False)
+    # Link tracking (apps/posts/utm.py): on when there's at least one domain.
+    utm_domains = models.JSONField(default=list, blank=True)
+    utm_campaign = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

@@ -66,6 +66,8 @@ class Post(models.Model):
     repeat_until = models.DateField(null=True, blank=True)
     repeated_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
                                       related_name="repeats")
+    # utm_campaign for this post's links (blank = the workspace default).
+    utm_campaign = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -122,8 +124,21 @@ class PostTarget(models.Model):
         indexes = [models.Index(fields=["status", "publish_at"])]
 
     @property
-    def caption(self):
+    def raw_caption(self):
         return self.caption_override or self.post.caption
+
+    @property
+    def caption(self):
+        """What gets published: the caption with tracking tags added to links
+        to the workspace's own sites (apps/posts/utm.py)."""
+        from . import utm
+        return utm.for_target(self, self.raw_caption)
+
+    @property
+    def link(self) -> str:
+        """The link option (Facebook/LinkedIn), with tracking tags if it's ours."""
+        from . import utm
+        return utm.link_for_target(self, (self.options or {}).get("link") or "")
 
 
 class PostActivity(models.Model):

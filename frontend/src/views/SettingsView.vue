@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { FORMAT_LABELS } from "../lib/platforms";
 import { api, type PostTemplate, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
@@ -18,6 +18,29 @@ const saving = ref(false);
 const dirty = ref(false);
 
 const total = computed(() => WEEKDAYS.reduce((n, d) => n + grid.value[d].length, 0));
+
+// --------------------------------------------------------- link tracking
+const utmDomains = ref((serverConfig.value?.utm_domains ?? []).join(", "));
+const utmCampaign = ref(serverConfig.value?.utm_campaign ?? "");
+watch(serverConfig, (c) => {
+  if (!c) return;
+  utmDomains.value = c.utm_domains.join(", ");
+  utmCampaign.value = c.utm_campaign;
+});
+const utmBusy = ref(false);
+async function saveTracking() {
+  utmBusy.value = true;
+  try {
+    serverConfig.value = await api.updateConfig({
+      utm_domains: utmDomains.value.split(/[\s,]+/).filter(Boolean), utm_campaign: utmCampaign.value,
+    });
+    toast(serverConfig.value.utm_domains.length ? t("Link tracking saved.") : t("Link tracking is off."), "good");
+  } catch (e) {
+    toast((e as Error).message, "bad", 7000);
+  } finally {
+    utmBusy.value = false;
+  }
+}
 
 // ------------------------------------------------------------ templates
 const templates = ref<PostTemplate[] | null>(null);
@@ -225,6 +248,26 @@ async function save() {
         <label class="check"><input type="radio" :checked="locale === 'en'" @change="setLocale('en')" /> English</label>
         <label class="check"><input type="radio" :checked="locale === 'ar'" @change="setLocale('ar')" /> العربية</label>
       </div>
+    </section>
+
+    <section id="tracking" class="card block stack">
+      <div>
+        <h2>{{ $t("Link tracking") }}</h2>
+        <p class="muted small">{{ $t("Links to your own sites get UTM tags when posts go out, so your website analytics shows which platform and campaign sent each visit. Other links are never changed, nor are links that already have UTM tags.") }}</p>
+      </div>
+      <form class="stack" @submit.prevent="saveTracking">
+        <label class="field">
+          <span>{{ $t("Your sites (leave empty to turn off)") }}</span>
+          <input v-model="utmDomains" class="input" dir="ltr" placeholder="acme.coffee, shop.acme.coffee" :disabled="!serverConfig?.can_approve" />
+        </label>
+        <label class="field">
+          <span>{{ $t("Default campaign (utm_campaign)") }}</span>
+          <input v-model="utmCampaign" class="input" maxlength="80" dir="auto" placeholder="social" :disabled="!serverConfig?.can_approve" />
+        </label>
+        <p v-if="utmDomains.trim()" class="hint" dir="ltr">https://{{ utmDomains.split(/[\s,]+/)[0] }}/menu?utm_source=instagram&amp;utm_medium=social&amp;utm_campaign={{ encodeURIComponent(utmCampaign.trim() || "social").replace(/%20/g, "+") }}</p>
+        <div v-if="serverConfig?.can_approve" class="row"><button class="btn primary sm" type="submit" :disabled="utmBusy">{{ $t("Save") }}</button></div>
+        <p v-else class="hint">{{ $t("Only approvers can change this.") }}</p>
+      </form>
     </section>
 
     <section id="templates" class="card block stack">

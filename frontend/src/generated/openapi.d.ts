@@ -965,6 +965,8 @@ export interface components {
         };
         PatchedConfigUpdate: {
             require_approval?: boolean;
+            utm_domains?: string[];
+            utm_campaign?: string;
         };
         /** @description Rename a file or change its tags. */
         PatchedMediaUpdate: {
@@ -998,6 +1000,8 @@ export interface components {
              */
             repeat_until?: string | null;
             readonly repeated_from?: number | null;
+            /** @description utm_campaign for tracked links; blank = workspace default */
+            utm_campaign?: string;
             account_ids?: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -1098,6 +1102,8 @@ export interface components {
              */
             repeat_until?: string | null;
             readonly repeated_from: number | null;
+            /** @description utm_campaign for tracked links; blank = workspace default */
+            utm_campaign?: string;
             account_ids: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -1216,6 +1222,10 @@ export interface components {
             /** @description Orqelo sends the user's permissions, so approval can be required */
             approvals_supported: boolean;
             can_approve: boolean;
+            /** @description Links to these sites get tracking tags; empty = off */
+            utm_domains: string[];
+            /** @description Default utm_campaign ("social" when blank) */
+            utm_campaign: string;
         };
         Slot: {
             weekday: number;

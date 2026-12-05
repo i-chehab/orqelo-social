@@ -2159,6 +2159,13 @@ components:
       properties:
         require_approval:
           type: boolean
+        utm_domains:
+          type: array
+          items:
+            type: string
+        utm_campaign:
+          type: string
+          maxLength: 80
     PatchedMediaUpdate:
       type: object
       description: Rename a file or change its tags.
@@ -2239,6 +2246,10 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        utm_campaign:
+          type: string
+          description: utm_campaign for tracked links; blank = workspace default
+          maxLength: 80
         account_ids:
           type: array
           items:
@@ -2453,6 +2464,10 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        utm_campaign:
+          type: string
+          description: utm_campaign for tracked links; blank = workspace default
+          maxLength: 80
         account_ids:
           type: array
           items:
@@ -2746,6 +2761,14 @@ components:
           description: Orqelo sends the user's permissions, so approval can be required
         can_approve:
           type: boolean
+        utm_domains:
+          type: array
+          items:
+            type: string
+          description: Links to these sites get tracking tags; empty = off
+        utm_campaign:
+          type: string
+          description: Default utm_campaign ("social" when blank)
       required:
       - ai_captions
       - analytics_meta
@@ -2757,6 +2780,8 @@ components:
       - tiktok_direct_post
       - tiktok_photos
       - timezone
+      - utm_campaign
+      - utm_domains
     Slot:
       type: object
       properties:
