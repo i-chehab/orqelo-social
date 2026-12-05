@@ -585,6 +585,452 @@ paths:
               schema:
                 $ref: '#/components/schemas/Attention'
           description: ''
+  /api/v1/auth/google/start/:
+    get:
+      operationId: v1_auth_google_start_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleStart'
+          description: ''
+  /api/v1/auth/handoff/:
+    post:
+      operationId: v1_auth_handoff_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoffInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoffInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoffInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: v1_auth_login_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: v1_auth_logout_create
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/magic-link/:
+    post:
+      operationId: v1_auth_magic_link_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MagicInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MagicInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/magic-link/verify/:
+    post:
+      operationId: v1_auth_magic_link_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MagicVerify'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MagicVerify'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MagicVerify'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMe'
+          description: ''
+    patch:
+      operationId: v1_auth_me_partial_update
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeUpdate'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMe'
+          description: ''
+  /api/v1/auth/options/:
+    get:
+      operationId: v1_auth_options_retrieve
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOptions'
+          description: ''
+  /api/v1/auth/password/change/:
+    post:
+      operationId: v1_auth_password_change_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/password/forgot/:
+    post:
+      operationId: v1_auth_password_forgot_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmailInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmailInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/password/reset/:
+    post:
+      operationId: v1_auth_password_reset_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/phone/start/:
+    post:
+      operationId: v1_auth_phone_start_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneStart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PhoneStart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhoneStart'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/phone/verify/:
+    post:
+      operationId: v1_auth_phone_verify_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneVerify'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PhoneVerify'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhoneVerify'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: v1_auth_refresh_create
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/signup/:
+    post:
+      operationId: v1_auth_signup_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SignupInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignupInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/switch/:
+    post:
+      operationId: v1_auth_switch_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SwitchInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SwitchInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
+  /api/v1/auth/verify-email/:
+    post:
+      operationId: v1_auth_verify_email_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenInput'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/verify-email/resend/:
+    post:
+      operationId: v1_auth_verify_email_resend_create
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthOk'
+          description: ''
+  /api/v1/auth/workspaces/:
+    post:
+      operationId: v1_auth_workspaces_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreate'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+          description: ''
   /api/v1/bio/:
     get:
       operationId: v1_bio_retrieve
@@ -2564,6 +3010,95 @@ components:
       required:
       - next_before
       - results
+    AuthMe:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        email_verified:
+          type: boolean
+        phone:
+          type: string
+          nullable: true
+        has_password:
+          type: boolean
+        google:
+          type: boolean
+        locale:
+          type: string
+        workspace:
+          type: string
+          nullable: true
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthWorkspace'
+      required:
+      - email
+      - email_verified
+      - google
+      - has_password
+      - id
+      - locale
+      - name
+      - phone
+      - workspace
+      - workspaces
+    AuthOk:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    AuthOptions:
+      type: object
+      properties:
+        app_name:
+          type: string
+        signup:
+          type: boolean
+        google:
+          type: boolean
+        phone:
+          type: boolean
+        orqelo:
+          type: boolean
+      required:
+      - app_name
+      - google
+      - orqelo
+      - phone
+      - signup
+    AuthSession:
+      type: object
+      properties:
+        me:
+          $ref: '#/components/schemas/AuthMe'
+        access:
+          type: string
+      required:
+      - access
+      - me
+    AuthWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - id
+      - name
+      - role
     BestTime:
       type: object
       properties:
@@ -3142,6 +3677,14 @@ components:
       - headers
       - upload_id
       - url
+    EmailInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
     Export:
       type: object
       properties:
@@ -3203,6 +3746,21 @@ components:
         * `ready` - Ready
         * `failed` - Failed
         * `expired` - Expired
+    GoogleStart:
+      type: object
+      properties:
+        authorize_url:
+          type: string
+          format: uri
+      required:
+      - authorize_url
+    HandoffInput:
+      type: object
+      properties:
+        code:
+          type: string
+      required:
+      - code
     HashtagStat:
       type: object
       properties:
@@ -3334,6 +3892,32 @@ components:
       required:
       - title
       - url
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required:
+      - email
+      - password
+    MagicInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    MagicVerify:
+      type: object
+      properties:
+        token:
+          type: string
+      required:
+      - token
     MediaAsset:
       type: object
       properties:
@@ -3557,6 +4141,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SocialAccount'
+    PasswordChange:
+      type: object
+      properties:
+        current:
+          type: string
+        password:
+          type: string
+      required:
+      - password
     PatchedCalendarNote:
       type: object
       properties:
@@ -3602,6 +4195,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarSeasonsEnum'
+    PatchedMeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        locale:
+          $ref: '#/components/schemas/ReportLanguageEnum'
     PatchedMediaUpdate:
       type: object
       description: Rename a file or change its tags.
@@ -3803,6 +4403,33 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PhoneStart:
+      type: object
+      properties:
+        phone:
+          type: string
+        locale:
+          $ref: '#/components/schemas/ReportLanguageEnum'
+      required:
+      - phone
+    PhoneVerify:
+      type: object
+      properties:
+        phone:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        workspace:
+          type: string
+        timezone:
+          type: string
+        locale:
+          $ref: '#/components/schemas/ReportLanguageEnum'
+      required:
+      - code
+      - phone
     PlatformEnum:
       enum:
       - instagram
@@ -4289,6 +4916,16 @@ components:
       - ar
       type: string
       description: "* `` - \n* `en` - en\n* `ar` - ar"
+    ResetInput:
+      type: object
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+      required:
+      - password
+      - token
     RetryInput:
       type: object
       properties:
@@ -4297,6 +4934,18 @@ components:
           items:
             type: integer
           description: Only these failed targets; default all failed
+    RoleEnum:
+      enum:
+      - owner
+      - admin
+      - editor
+      - viewer
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `admin` - Admin
+        * `editor` - Editor
+        * `viewer` - Viewer
     ServerConfig:
       type: object
       properties:
@@ -4365,6 +5014,25 @@ components:
       - utm_domains
       - x_allow_links
       - x_max_chars
+    SignupInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        name:
+          type: string
+        workspace:
+          type: string
+        timezone:
+          type: string
+        locale:
+          $ref: '#/components/schemas/ReportLanguageEnum'
+      required:
+      - email
+      - password
     Slot:
       type: object
       properties:
@@ -4483,6 +5151,13 @@ components:
         * `best_time` - best_time
         * `queue` - queue
         * `none` - none
+    SwitchInput:
+      type: object
+      properties:
+        workspace:
+          type: string
+      required:
+      - workspace
     TenantState:
       type: object
       properties:
@@ -4534,6 +5209,13 @@ components:
       - max_video_post_duration_sec
       - privacy_level_options
       - stitch_disabled
+    TokenInput:
+      type: object
+      properties:
+        token:
+          type: string
+      required:
+      - token
     Usage:
       type: object
       properties:
@@ -4550,6 +5232,15 @@ components:
       - accounts
       - ai_captions_per_month
       - posts_per_month
+    WorkspaceCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        timezone:
+          type: string
+      required:
+      - name
   securitySchemes:
     OrqeloJWT:
       type: http

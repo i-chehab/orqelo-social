@@ -1,9 +1,19 @@
 import { createRouter, createWebHistory } from "vue-router";
+import AuthView from "./views/AuthView.vue";
+import { ready, signedIn, start } from "./lib/session";
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: "/", redirect: "/posts" },
+    { path: "/login", name: "login", component: AuthView, meta: { public: true, auth: "login" } },
+    { path: "/signup", name: "signup", component: AuthView, meta: { public: true, auth: "signup" } },
+    { path: "/forgot", name: "forgot", component: AuthView, meta: { public: true, auth: "forgot" } },
+    { path: "/auth/reset", name: "reset", component: AuthView, meta: { public: true, auth: "reset" } },
+    { path: "/auth/verify", name: "verify", component: AuthView, meta: { public: true, auth: "verify" } },
+    { path: "/auth/magic", name: "magic", component: AuthView, meta: { public: true, auth: "magic" } },
+    { path: "/auth/google", name: "google", component: AuthView, meta: { public: true, auth: "google" } },
+    { path: "/account", name: "account", component: () => import("./views/AccountView.vue") },
     { path: "/posts", name: "posts", component: () => import("./views/PostsView.vue") },
     { path: "/compose", name: "compose", component: () => import("./views/ComposerView.vue") },
     { path: "/compose/:id(\\d+)", name: "edit", component: () => import("./views/ComposerView.vue"), props: true },
@@ -16,4 +26,15 @@ export const router = createRouter({
     { path: "/activity", name: "activity", component: () => import("./views/ActivityView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],
+});
+
+// Signed-out people go to sign-in (except on the public auth pages).
+router.beforeEach(async (to) => {
+  if (!ready.value) await start();
+  if (to.meta.public) {
+    if (signedIn.value && (to.name === "login" || to.name === "signup")) return "/posts";
+    return true;
+  }
+  if (!signedIn.value) return { name: "login", query: to.fullPath !== "/posts" ? { next: to.fullPath } : {} };
+  return true;
 });

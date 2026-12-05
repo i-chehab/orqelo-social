@@ -64,6 +64,8 @@ class SocialAccountViewSet(
         notify_later(tenant)
 
     def perform_destroy(self, account):
+        from apps.tenants.auth import require
+        require(self.request.user, "accounts")
         from apps.posts.models import PostTarget
 
         from .lifecycle import disconnect

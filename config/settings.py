@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.bio",
     "apps.audit",
     "apps.exports",
+    "apps.identity",
 ]
 
 MIDDLEWARE = [
@@ -123,6 +124,8 @@ REST_FRAMEWORK = {
         "ai": env("THROTTLE_AI", default="20/min"),
         "upload": env("THROTTLE_UPLOAD", default="60/min"),
         "connect": env("THROTTLE_CONNECT", default="20/min"),
+        "auth": env("THROTTLE_AUTH", default="30/min"),
+        "auth_session": env("THROTTLE_AUTH_SESSION", default="120/min"),
     },
     "PAGE_SIZE": 50,
 }
@@ -146,9 +149,51 @@ SPECTACULAR_SETTINGS = {
 
 # Tokens issued by Orqelo. HS256 with a shared secret for now; switch to RS256
 # + Orqelo's public key once Orqelo exposes a JWKS endpoint.
+# --- Social Studio's own sign-in (apps/identity) ------------------------
+STUDIO_APP_NAME = env("STUDIO_APP_NAME", default="Social Studio")
+STUDIO_APP_URL = env("STUDIO_APP_URL", default="http://localhost:5173")  # links in emails
+STUDIO_SIGNUP = env.bool("STUDIO_SIGNUP", default=True)  # false: invite-only
+STUDIO_JWT_KEY = env("STUDIO_JWT_KEY", default="") or SECRET_KEY + ":studio-jwt"
+STUDIO_ACCESS_TTL = timedelta(minutes=env.int("STUDIO_ACCESS_MINUTES", default=15))
+STUDIO_REFRESH_TTL = timedelta(days=env.int("STUDIO_REFRESH_DAYS", default=30))
+STUDIO_REFRESH_COOKIE = "ss_refresh"
+STUDIO_COOKIE_SECURE = env.bool("STUDIO_COOKIE_SECURE", default=not DEBUG)
+STUDIO_TRIAL_DAYS = env.int("STUDIO_TRIAL_DAYS", default=14)
+# Google sign-in (OpenID Connect). Defaults to the YouTube OAuth client; add
+# the callback <api>/api/v1/auth/google/callback/ to its redirect URIs.
+GOOGLE_LOGIN_CLIENT_ID = env("GOOGLE_LOGIN_CLIENT_ID", default="") or env("GOOGLE_CLIENT_ID", default="")
+GOOGLE_LOGIN_CLIENT_SECRET = env("GOOGLE_LOGIN_CLIENT_SECRET", default="") or env("GOOGLE_CLIENT_SECRET", default="")
+GOOGLE_LOGIN_REDIRECT_URI = env("GOOGLE_LOGIN_REDIRECT_URI",
+                                default="http://localhost:8000/api/v1/auth/google/callback/")
+# Phone codes: console (dev, logged), twilio_sms, or whatsapp (Cloud API,
+# an approved authentication template with a copy-code button).
+OTP_CHANNEL = env("OTP_CHANNEL", default="console")
+TWILIO_ACCOUNT_SID = env("TWILIO_ACCOUNT_SID", default="")
+TWILIO_AUTH_TOKEN = env("TWILIO_AUTH_TOKEN", default="")
+TWILIO_FROM = env("TWILIO_FROM", default="")
+TWILIO_MESSAGING_SERVICE_SID = env("TWILIO_MESSAGING_SERVICE_SID", default="")
+WHATSAPP_PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID", default="")
+WHATSAPP_TOKEN = env("WHATSAPP_TOKEN", default="")
+WHATSAPP_OTP_TEMPLATE = env("WHATSAPP_OTP_TEMPLATE", default="")
+WHATSAPP_OTP_LANGUAGES = {"en": env("WHATSAPP_OTP_LANG_EN", default="en"),
+                          "ar": env("WHATSAPP_OTP_LANG_AR", default="ar")}
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+# Email (Django 6.1 MAILERS). SMTP when EMAIL_HOST is set, else printed to the console (dev).
+MAILERS = {"default": {
+    "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+    "OPTIONS": {"host": env("EMAIL_HOST"), "port": env.int("EMAIL_PORT", default=587),
+                "username": env("EMAIL_HOST_USER", default=""), "password": env("EMAIL_HOST_PASSWORD", default=""),
+                "use_tls": env.bool("EMAIL_USE_TLS", default=True), "timeout": 20},
+} if env("EMAIL_HOST", default="") else {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Social Studio <no-reply@localhost>")
+
 ORQELO_JWT = {
     "ALGORITHM": env("ORQELO_JWT_ALGORITHM", default="HS256"),
-    "KEY": env("ORQELO_JWT_KEY"),
+    "KEY": env("ORQELO_JWT_KEY", default=""),  # empty = Orqelo sign-in off
     "ISSUER": env("ORQELO_JWT_ISSUER", default="orqelo"),
     "AUDIENCE": env("ORQELO_JWT_AUDIENCE", default="orqelo-social"),
     "LEEWAY": timedelta(seconds=30),

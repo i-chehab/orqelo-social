@@ -1,4 +1,7 @@
-"""Authenticate requests with JWTs issued by Orqelo.
+"""Authenticate requests: JWTs issued by Orqelo (embedded use) or by Social
+Studio itself (people who signed up directly; see apps/identity).
+
+The token's issuer decides which is checked. Orqelo tokens:
 
 Expected claims:
     sub  - Orqelo user ID (string, per RFC 7519)
@@ -39,10 +42,19 @@ def valid_timezone(name: str) -> bool:
 
 @dataclass
 class OrqeloPrincipal:
+    """The person making a request, from either kind of token."""
+
     user_id: str
     tenant: Tenant
     user_name: str = ""
     perms: frozenset[str] | None = None  # None = Orqelo didn't say
+    kind: str = "orqelo"                 # "orqelo" or "studio"
+    role: str = ""                       # studio: owner / admin / editor / viewer
+    user: object = None                  # studio: the identity.User
+
+    def has(self, perm: str) -> bool:
+        """Checked for studio users; Orqelo enforces its own permissions."""
+        return self.kind != "studio" or f"social_studio:{perm}" in (self.perms or ())
 
     APPROVE = "social_studio:approve"
 
@@ -69,11 +81,45 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
         parts = header.split()
         if len(parts) != 2 or parts[0] != self.keyword:
             raise exceptions.AuthenticationFailed("Invalid Authorization header.")
+        try:
+            iss = jwt.decode(parts[1], options={"verify_signature": False}).get("iss")
+        except jwt.PyJWTError as exc:
+            raise exceptions.AuthenticationFailed(f"Invalid token: {exc}") from exc
+        from apps.identity.tokens import ISSUER as STUDIO_ISSUER
+        if iss == STUDIO_ISSUER:
+            return self._studio(parts[1])
+        return self._orqelo(parts[1])
 
+    def _studio(self, token: str):
+        from apps.identity.models import ROLE_PERMS, Membership, User
+        from apps.identity.tokens import decode_access
+
+        try:
+            claims = decode_access(token)
+        except jwt.PyJWTError as exc:
+            raise exceptions.AuthenticationFailed(f"Invalid token: {exc}") from exc
+        user = User.objects.filter(id=claims["sub"], is_active=True).first()
+        if user is None or user.token_version != claims["tv"]:
+            raise exceptions.AuthenticationFailed("Signed out. Sign in again.")
+        m = (Membership.objects.select_related("tenant")
+             .filter(user=user, tenant__external_id=claims.get("tid")).first())
+        if m is None:
+            raise exceptions.AuthenticationFailed("You're not a member of this workspace any more.")
+        if not m.tenant.is_active:
+            raise exceptions.AuthenticationFailed("Tenant is disabled.")
+        return OrqeloPrincipal(
+            user_id=str(user.id), tenant=m.tenant, user_name=user.display_name[:150],
+            perms=frozenset(f"social_studio:{p}" for p in ROLE_PERMS[m.role]),
+            kind="studio", role=m.role, user=user,
+        ), claims
+
+    def _orqelo(self, token: str):
         cfg = settings.ORQELO_JWT
+        if not cfg["KEY"]:
+            raise exceptions.AuthenticationFailed("Orqelo sign-in isn't set up on this server.")
         try:
             claims = jwt.decode(
-                parts[1],
+                token,
                 cfg["KEY"],
                 algorithms=[cfg["ALGORITHM"]],
                 issuer=cfg["ISSUER"],
@@ -114,5 +160,17 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
 
 
 class IsTenantMember(permissions.BasePermission):
+    message = "Your role can only view this workspace."
+
     def has_permission(self, request, view):
-        return isinstance(request.user, OrqeloPrincipal)
+        user = request.user
+        if not isinstance(user, OrqeloPrincipal):
+            return False
+        # Viewers (studio) read only. Orqelo checks its own permissions.
+        return request.method in permissions.SAFE_METHODS or user.has("write")
+
+
+def require(user, perm: str) -> None:
+    """403 unless a studio user's role has `perm` (accounts, team, ...)."""
+    if isinstance(user, OrqeloPrincipal) and not user.has(perm):
+        raise exceptions.PermissionDenied("Your role can't do this. Ask the workspace owner or an admin.")

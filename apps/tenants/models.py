@@ -2,9 +2,15 @@ from django.db import models
 
 
 class Tenant(models.Model):
-    """Mirror of an Orqelo tenant. Created on first authenticated request."""
+    """A workspace. Either a mirror of an Orqelo tenant (created on its first
+    request) or one made by signing up to Social Studio directly."""
 
-    external_id = models.CharField(max_length=64, unique=True)  # Orqelo tenant ID
+    class Source(models.TextChoices):
+        ORQELO = "orqelo"
+        STUDIO = "studio"
+
+    external_id = models.CharField(max_length=64, unique=True)  # Orqelo tenant ID, or "ws_<hex>"
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.ORQELO)
     name = models.CharField(max_length=200, blank=True)
     is_active = models.BooleanField(default=True)
     # Plan limits sent by Orqelo in the JWT "limits" claim; a missing key means
@@ -24,6 +30,8 @@ class Tenant(models.Model):
     # Holidays and seasons shown on the calendar (see frontend lib/seasons.ts):
     # "islamic", "shopping", or a country code ("lb", "ae", ...). Empty = none.
     calendar_seasons = models.JSONField(default=list, blank=True)
+    # Studio workspaces: free trial end (plans come later).
+    trial_ends_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

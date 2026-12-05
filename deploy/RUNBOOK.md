@@ -78,6 +78,27 @@ Downloads use 15-minute presigned links, so block public reads on
 `*/exports/*` too. Files are deleted after 7 days (beat job `exports-expire`).
 A big workspace with media can take a while: the task may run up to 3 hours.
 
+## Sign-in (standalone)
+
+People can sign up at `/signup` and sign in with email + password, an email
+link, a phone code or Google. Set in production:
+
+- `STUDIO_APP_URL` (the app's https address: email links point there),
+  `STUDIO_COOKIE_SECURE=true`, `STUDIO_JWT_KEY` (32+ random bytes; rotating it
+  signs everyone out of their current 15-minute tokens, not their sessions).
+- Email: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
+  `DEFAULT_FROM_EMAIL` (any SMTP provider). Without `EMAIL_HOST` emails are only
+  printed in the worker log. Emails and phone codes are sent by the worker.
+- Phone codes: `OTP_CHANNEL=twilio_sms` (Twilio SID, token, and `TWILIO_FROM` or
+  a messaging service) or `OTP_CHANNEL=whatsapp` (WhatsApp Cloud API number,
+  token, and an approved authentication template with a copy-code button). The
+  default `console` only logs the code: never leave it in production.
+- Google: add `<api>/api/v1/auth/google/callback/` to the Google OAuth client's
+  redirect URIs (`GOOGLE_LOGIN_*` default to the YouTube client).
+- The refresh cookie is scoped to `/api/v1/auth/`; the app and the API must be
+  on the same site (same domain, or the API proxied under the app's domain).
+- Orqelo sign-in keeps working when `ORQELO_JWT_KEY` is set.
+
 ## Direct uploads (optional, recommended for big videos)
 
 With `S3_DIRECT_UPLOADS=true` the browser PUTs each file straight into the

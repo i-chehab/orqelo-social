@@ -332,6 +332,26 @@ export interface BulkEdit {
   remove_account_ids?: number[];
 }
 
+export type Role = "owner" | "admin" | "editor" | "viewer";
+
+export interface Me {
+  id: number;
+  name: string;
+  email: string | null;
+  email_verified: boolean;
+  phone: string | null;
+  has_password: boolean;
+  google: boolean;
+  locale: string;
+  /** The workspace this session is in. */
+  workspace: string | null;
+  workspaces: { id: string; name: string; role: Role }[];
+}
+
+export interface Session { access: string; me: Me }
+
+export interface AuthOptions { app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean }
+
 export interface WorkspaceExport {
   id: number;
   status: "pending" | "running" | "ready" | "failed" | "expired";
@@ -503,8 +523,18 @@ const TOKEN_KEY = "orqelo_social_token";
 
 let config = {
   baseUrl: import.meta.env.VITE_API_BASE ?? "",
-  getToken: (): string | null => readStoredToken() ?? import.meta.env.VITE_DEV_TOKEN ?? null,
+  getToken: (): string | null => studioAccess ?? readStoredToken() ?? import.meta.env.VITE_DEV_TOKEN ?? null,
+  /** Called once on a 401 to renew the session; resolves true when it did. */
+  onUnauthorized: async (): Promise<boolean> => false,
 };
+
+/** Social Studio's own sign-in: the short-lived access token, in memory only. */
+let studioAccess: string | null = null;
+let studioUserId: string | null = null;
+export function setStudioSession(access: string | null, userId: string | null = null) {
+  studioAccess = access;
+  studioUserId = userId;
+}
 
 export function configure(opts: Partial<typeof config>) {
   config = { ...config, ...opts };
@@ -528,8 +558,9 @@ export function storeDevToken(token: string | null) {
   }
 }
 
-/** The signed-in Orqelo user ID, read from the token (display only, not verified). */
+/** The signed-in user ID (display only, not verified). */
 export function currentUserId(): string | null {
+  if (studioAccess) return studioUserId;
   const token = config.getToken();
   try {
     const part = token?.split(".")[1];
@@ -546,8 +577,9 @@ export function hasToken(): boolean {
   return !!config.getToken();
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = {};
+async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+  // Marks our own requests: the server requires it where a cookie signs in.
+  const headers: Record<string, string> = { "X-Requested-With": "fetch" };
   const token = config.getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload: BodyInit | undefined;
@@ -557,6 +589,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     payload = JSON.stringify(body);
   }
   const res = await fetch(`${config.baseUrl}${path}`, { method, headers, body: payload });
+  if (res.status === 401 && !retried && !path.startsWith("/api/v1/auth/") && await config.onUnauthorized())
+    return request<T>(method, path, body, true);
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data);
@@ -564,11 +598,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 /** GET a file (e.g. a CSV export) with auth, as a Blob plus the server's filename. */
-async function download(path: string): Promise<{ blob: Blob; filename: string }> {
+async function download(path: string, retried = false): Promise<{ blob: Blob; filename: string }> {
   const headers: Record<string, string> = {};
   const token = config.getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${config.baseUrl}${path}`, { headers });
+  if (res.status === 401 && !retried && await config.onUnauthorized()) return download(path, true);
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
   const m = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
   return { blob: await res.blob(), filename: m?.[1] ?? "export.csv" };
@@ -597,6 +632,31 @@ function qs(params: Record<string, string | number | boolean | undefined | null>
 }
 
 export const api = {
+  auth: {
+    options: () => request<AuthOptions>("GET", "/api/v1/auth/options/"),
+    signup: (input: { email: string; password: string; name?: string; workspace?: string; timezone?: string; locale?: string }) =>
+      request<Session>("POST", "/api/v1/auth/signup/", input),
+    login: (email: string, password: string) => request<Session>("POST", "/api/v1/auth/login/", { email, password }),
+    refresh: () => request<Session>("POST", "/api/v1/auth/refresh/"),
+    logout: () => request<{ ok: boolean }>("POST", "/api/v1/auth/logout/"),
+    me: () => request<Me>("GET", "/api/v1/auth/me/"),
+    updateMe: (input: { name?: string; locale?: string }) => request<Me>("PATCH", "/api/v1/auth/me/", input),
+    verifyEmail: (token: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/verify-email/", { token }),
+    resendVerify: () => request<{ ok: boolean }>("POST", "/api/v1/auth/verify-email/resend/"),
+    forgot: (email: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/password/forgot/", { email }),
+    reset: (token: string, password: string) => request<Session>("POST", "/api/v1/auth/password/reset/", { token, password }),
+    changePassword: (password: string, current?: string) =>
+      request<Session>("POST", "/api/v1/auth/password/change/", { password, current }),
+    magicLink: (email: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/magic-link/", { email }),
+    magicVerify: (token: string) => request<Session>("POST", "/api/v1/auth/magic-link/verify/", { token }),
+    phoneStart: (phone: string, locale: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/phone/start/", { phone, locale }),
+    phoneVerify: (input: { phone: string; code: string; name?: string; timezone?: string; locale?: string }) =>
+      request<Session>("POST", "/api/v1/auth/phone/verify/", input),
+    googleStart: (next: string) => request<{ authorize_url: string }>("GET", `/api/v1/auth/google/start/${qs({ next })}`),
+    handoff: (code: string) => request<Session>("POST", "/api/v1/auth/handoff/", { code }),
+    switchTo: (workspace: string) => request<Session>("POST", "/api/v1/auth/switch/", { workspace }),
+    newWorkspace: (name: string, timezone: string) => request<Session>("POST", "/api/v1/auth/workspaces/", { name, timezone }),
+  },
   accounts: {
     list: () => request<Page<SocialAccount>>("GET", "/api/v1/accounts/?page_size=200"),
     remove: (id: number) => request<void>("DELETE", `/api/v1/accounts/${id}/`),

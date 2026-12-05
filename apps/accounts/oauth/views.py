@@ -38,6 +38,8 @@ class ConnectStart(APIView):
         responses=inline_serializer("ConnectStart", {"authorize_url": serializers.URLField()}),
     )
     def post(self, request, provider):
+        from apps.tenants.auth import require
+        require(request.user, "accounts")
         module = _provider(provider)
         data = self.Input(data=request.data)
         data.is_valid(raise_exception=True)

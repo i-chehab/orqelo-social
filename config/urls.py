@@ -24,6 +24,7 @@ from apps.posts.api import (
 )
 from apps.tenants.config_api import ConfigView
 from apps.exports.api import ExportFileView, ExportsView
+from apps.identity import api as auth_api
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant, TenantExport, TenantExportStatus
 from config.metrics import metrics_view
 
@@ -55,6 +56,26 @@ urlpatterns = [
     path("api/v1/activity/", AuditView.as_view(), name="activity"),
     path("api/v1/activity/export/", AuditExportView.as_view(), name="activity-export"),
     path("api/v1/exports/", ExportsView.as_view(), name="exports"),
+    path("api/v1/auth/options/", auth_api.OptionsView.as_view()),
+    path("api/v1/auth/signup/", auth_api.SignupView.as_view()),
+    path("api/v1/auth/login/", auth_api.LoginView.as_view()),
+    path("api/v1/auth/verify-email/", auth_api.VerifyEmailView.as_view()),
+    path("api/v1/auth/verify-email/resend/", auth_api.ResendVerifyView.as_view()),
+    path("api/v1/auth/password/forgot/", auth_api.ForgotPasswordView.as_view()),
+    path("api/v1/auth/password/reset/", auth_api.ResetPasswordView.as_view()),
+    path("api/v1/auth/password/change/", auth_api.ChangePasswordView.as_view()),
+    path("api/v1/auth/magic-link/", auth_api.MagicLinkView.as_view()),
+    path("api/v1/auth/magic-link/verify/", auth_api.MagicLinkVerifyView.as_view()),
+    path("api/v1/auth/phone/start/", auth_api.PhoneStartView.as_view()),
+    path("api/v1/auth/phone/verify/", auth_api.PhoneVerifyView.as_view()),
+    path("api/v1/auth/google/start/", auth_api.GoogleStartView.as_view()),
+    path("api/v1/auth/google/callback/", auth_api.GoogleCallbackView.as_view()),
+    path("api/v1/auth/handoff/", auth_api.HandoffView.as_view()),
+    path("api/v1/auth/refresh/", auth_api.RefreshView.as_view()),
+    path("api/v1/auth/logout/", auth_api.LogoutView.as_view()),
+    path("api/v1/auth/me/", auth_api.MeView.as_view()),
+    path("api/v1/auth/switch/", auth_api.SwitchWorkspaceView.as_view()),
+    path("api/v1/auth/workspaces/", auth_api.WorkspacesView.as_view()),
     path("api/v1/exports/<int:pk>/file/", ExportFileView.as_view(), name="export-file"),
     path("metrics", metrics_view),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),

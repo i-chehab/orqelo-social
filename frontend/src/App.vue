@@ -1,54 +1,79 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { hasToken, storeDevToken } from "./api";
+import { computed, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { api, storeDevToken } from "./api";
 import { loadConfig, serverConfig } from "./lib/config";
 import { attention, watchAttention } from "./lib/attention";
-import { locale, setLocale } from "./i18n";
-import { dismiss, toasts } from "./lib/toast";
+import { locale, setLocale, t } from "./i18n";
+import { dismiss, toast, toasts } from "./lib/toast";
+import { browserTimeZone } from "./lib/tz";
+import { canWrite, me, mode, onSignedOut, signedIn, signOut, switchWorkspace, useSession } from "./lib/session";
 import LimitBanner from "./components/LimitBanner.vue";
 
-const signedIn = ref(hasToken());
-// Sign-out only makes sense for the pasted dev token; inside Orqelo the host owns auth.
-const devMode = import.meta.env.DEV;
-const pasted = ref("");
+const route = useRoute();
+const router = useRouter();
+const shell = computed(() => signedIn.value && !route.meta.public);
 
 let stopAttention: (() => void) | null = null;
-watch(signedIn, (yes) => {
+watch([shell, () => me.value?.workspace], ([on]) => {
   stopAttention?.();
   stopAttention = null;
-  if (yes) {
+  if (on) {
+    serverConfig.value = null;
     loadConfig();
     stopAttention = watchAttention();
   }
 }, { immediate: true });
 
-function useToken() {
-  if (!pasted.value.trim()) return;
-  storeDevToken(pasted.value.trim());
-  signedIn.value = hasToken();
+onSignedOut(() => router.push({ name: "login", query: { next: route.fullPath } }));
+
+async function leave() {
+  if (mode.value === "token") storeDevToken(null);
+  await signOut();
+  await router.push({ name: "login" });
 }
 
-function signOut() {
-  storeDevToken(null);
-  signedIn.value = hasToken();
+async function onWorkspace(e: Event) {
+  const sel = e.target as HTMLSelectElement;
+  const id = sel.value;
+  if (id === "__new") {
+    sel.value = me.value?.workspace ?? "";
+    const name = window.prompt(t("Name of the new workspace"));
+    if (!name?.trim()) return;
+    try {
+      useSession(await api.auth.newWorkspace(name.trim(), browserTimeZone));
+      await router.push("/posts");
+    } catch (err) {
+      toast((err as Error).message, "bad");
+    }
+    return;
+  }
+  try {
+    await switchWorkspace(id);
+    await router.push("/posts");
+  } catch (err) {
+    toast((err as Error).message, "bad");
+  }
+}
+
+function flipLocale() {
+  const next = locale.value === "ar" ? "en" : "ar";
+  setLocale(next);
+  if (mode.value === "studio") api.auth.updateMe({ locale: next }).then((m) => (me.value = m)).catch(() => {});
+}
+
+async function resend() {
+  try {
+    await api.auth.resendVerify();
+    toast(t("Sent. Check your inbox (and spam)."), "good");
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
 }
 </script>
 
 <template>
-  <div v-if="!signedIn" class="login">
-    <div class="card login-card stack">
-      <h1>Orqelo Social</h1>
-      <p class="muted">
-        {{ $t("Inside Orqelo you're signed in automatically. For local development, paste a token from") }}
-        <code>python manage.py dev_token</code>.
-      </p>
-      <label class="field">
-        <span>{{ $t("Dev token") }}</span>
-        <textarea v-model="pasted" class="input" rows="4" placeholder="eyJhbGciOi…" />
-      </label>
-      <button class="btn primary" :disabled="!pasted.trim()" @click="useToken">{{ $t("Continue") }}</button>
-    </div>
-  </div>
+  <RouterView v-if="!shell" />
 
   <template v-else>
     <header class="topbar">
@@ -73,10 +98,19 @@ function signOut() {
         <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
       </nav>
       <div class="spacer" />
-      <RouterLink to="/compose" class="btn primary">{{ $t("New post") }}</RouterLink>
-      <button v-if="devMode" class="btn ghost sm"       :title="$t('Forget the dev token')" @click="signOut">{{ $t("Sign out") }}</button>
-      <button class="btn ghost sm lang" :title="$t('Language')" @click="setLocale(locale === 'ar' ? 'en' : 'ar')">{{ locale === "ar" ? "English" : "العربية" }}</button>
+      <select v-if="me && me.workspaces.length" class="input ws" :value="me.workspace ?? ''" :aria-label="$t('Workspace')" @change="onWorkspace">
+        <option v-for="w in me.workspaces" :key="w.id" :value="w.id">{{ w.name }}</option>
+        <option value="__new">{{ $t("+ New workspace") }}</option>
+      </select>
+      <RouterLink v-if="canWrite" to="/compose" class="btn primary">{{ $t("New post") }}</RouterLink>
+      <RouterLink v-if="me" to="/account" class="btn ghost sm who" :title="$t('Your account')"><bdi>{{ me.name || me.email || me.phone }}</bdi></RouterLink>
+      <button class="btn ghost sm" @click="leave">{{ $t("Sign out") }}</button>
+      <button class="btn ghost sm lang" :title="$t('Language')" @click="flipLocale">{{ locale === "ar" ? "English" : "العربية" }}</button>
     </header>
+    <div v-if="me?.email && !me.email_verified" class="verify-banner" role="status">
+      <span>{{ $t("Confirm your email ({email}) to keep your account safe.", { email: me.email }) }}</span>
+      <button class="btn ghost sm" @click="resend">{{ $t("Send the email again") }}</button>
+    </div>
     <LimitBanner />
     <RouterView :key="$route.path" />
   </template>
@@ -104,8 +138,6 @@ nav a:hover { background: #f3f4f6; }
 nav a.router-link-active { background: var(--primary-soft); color: var(--primary); }
 .topbar .btn.primary { text-decoration: none; }
 
-.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-.login-card { width: min(440px, 100%); padding: 28px; }
 code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 
 .toasts { position: fixed; inset-inline-end: 20px; top: 68px; display: flex; flex-direction: column; gap: 8px; z-index: 100; }
@@ -132,4 +164,8 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .badge-n.warn { background: var(--warn); }
 .badge-n.info { background: var(--primary); }
 .badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
+.ws { width: auto; max-width: 180px; height: 34px; padding-block: 0; }
+.who { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verify-banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: var(--info-soft, #e0f2fe); font-size: 13px; flex-wrap: wrap; }
+@media (max-width: 760px) { .ws { max-width: 120px; } .who { display: none; } }
 </style>
