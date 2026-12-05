@@ -529,6 +529,10 @@ proxied under the app's domain): the session cookie is scoped to
 <td><code>ANTHROPIC_API_KEY</code> and <code>AI_CAPTIONS_MODEL</code> (a model ID)</td>
 </tr>
 <tr>
+<td><code>AI_PROVIDER=openai</code></td>
+<td><code>OPENAI_API_KEY</code> and <code>AI_CAPTIONS_MODEL</code>. Uses the Chat Completions API. <code>OPENAI_BASE_URL</code> (default <code>https://api.openai.com/v1</code>) points it at any other service with the same API; if that service rejects <code>max_completion_tokens</code>, set <code>OPENAI_MAX_TOKENS_PARAM=max_tokens</code>. Pick a fast non-reasoning model: reasoning models spend part of the token budget thinking.</td>
+</tr>
+<tr>
 <td><code>AI_PROVIDER=orqelo</code></td>
 <td><code>ORQELO_AI_URL</code> and <code>ORQELO_AI_KEY</code>: Orqelo makes the call and counts the cost</td>
 </tr>

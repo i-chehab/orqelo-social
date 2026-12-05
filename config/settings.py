@@ -373,10 +373,16 @@ PUBLISH_MAX_ATTEMPTS = env.int("PUBLISH_MAX_ATTEMPTS", default=5)
 FACEBOOK_REELS_PER_DAY = env.int("FACEBOOK_REELS_PER_DAY", default=30)
 # AI captions (Anthropic Messages API). Set the model ID explicitly, e.g. the
 # same small model Orqelo routes tenant traffic to.
-# "anthropic" (direct) or "orqelo" (Orqelo's LLM layer; see apps/ai/llm.py)
+# "anthropic" (direct), "openai" (OpenAI or any service with the same API) or
+# "orqelo" (Orqelo's LLM layer); see apps/ai/llm.py
 AI_PROVIDER = env("AI_PROVIDER", default="anthropic")
-if AI_PROVIDER not in ("anthropic", "orqelo"):
-    raise ImproperlyConfigured("AI_PROVIDER must be 'anthropic' or 'orqelo'.")
+if AI_PROVIDER not in ("anthropic", "openai", "orqelo"):
+    raise ImproperlyConfigured("AI_PROVIDER must be 'anthropic', 'openai' or 'orqelo'.")
+OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
+OPENAI_BASE_URL = env("OPENAI_BASE_URL", default="https://api.openai.com/v1")
+OPENAI_MAX_TOKENS_PARAM = env("OPENAI_MAX_TOKENS_PARAM", default="max_completion_tokens")
+if OPENAI_MAX_TOKENS_PARAM not in ("max_completion_tokens", "max_tokens"):
+    raise ImproperlyConfigured("OPENAI_MAX_TOKENS_PARAM must be 'max_completion_tokens' or 'max_tokens'.")
 ORQELO_AI_URL = env("ORQELO_AI_URL", default="")
 ORQELO_AI_KEY = env("ORQELO_AI_KEY", default="")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")

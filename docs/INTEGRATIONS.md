@@ -99,6 +99,7 @@ proxied under the app's domain): the session cookie is scoped to
 | Setting | |
 |---|---|
 | `AI_PROVIDER=anthropic` | `ANTHROPIC_API_KEY` and `AI_CAPTIONS_MODEL` (a model ID) |
+| `AI_PROVIDER=openai` | `OPENAI_API_KEY` and `AI_CAPTIONS_MODEL`. Uses the Chat Completions API. `OPENAI_BASE_URL` (default `https://api.openai.com/v1`) points it at any other service with the same API; if that service rejects `max_completion_tokens`, set `OPENAI_MAX_TOKENS_PARAM=max_tokens`. Pick a fast non-reasoning model: reasoning models spend part of the token budget thinking. |
 | `AI_PROVIDER=orqelo` | `ORQELO_AI_URL` and `ORQELO_AI_KEY`: Orqelo makes the call and counts the cost |
 
 Without them the AI button says it isn't set up. Monthly limits come from the

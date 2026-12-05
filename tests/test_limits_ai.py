@@ -238,3 +238,72 @@ def test_orqelo_provider_never_calls_for_tenant_zero(orqelo_ai):
     from apps.ai.llm import LLMUnavailable, complete
     with pytest.raises(LLMUnavailable):
         complete("s", "u", tenant_id="0")
+
+
+# ------------------------------------------------------------- OpenAI provider
+@pytest.fixture
+def openai_ai(settings):
+    settings.AI_PROVIDER = "openai"
+    settings.OPENAI_API_KEY = "sk-oa"
+    settings.OPENAI_BASE_URL = "https://api.openai.com/v1"
+    settings.OPENAI_MAX_TOKENS_PARAM = "max_completion_tokens"
+    settings.AI_CAPTIONS_MODEL = "oa-model"
+    settings.ANTHROPIC_API_KEY = ""
+
+
+def openai_reply(text, finish="stop"):
+    return {"id": "chatcmpl-1", "object": "chat.completion", "model": "oa-model-2026",
+            "choices": [{"index": 0, "finish_reason": finish,
+                         "message": {"role": "assistant", "content": text}}],
+            "usage": {"prompt_tokens": 70, "completion_tokens": 30, "total_tokens": 100}}
+
+
+@responses.activate
+def test_openai_provider(api, openai_ai):
+    call = responses.post("https://api.openai.com/v1/chat/completions",
+                          json=openai_reply('{"tiktok": {"caption": "hey"}}'))
+    r = api().post("/api/v1/ai/captions/", {"caption": "قهوة", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 200, r.json()
+    assert r.json()["variants"]["tiktok"] == {"caption": "hey"}
+    req = call.calls[0].request
+    assert req.headers["Authorization"] == "Bearer sk-oa"
+    sent = json.loads(req.body)
+    assert sent["model"] == "oa-model" and sent["max_completion_tokens"] > 0 and "max_tokens" not in sent
+    assert sent["messages"][0]["role"] == "developer" and "Never invent" in sent["messages"][0]["content"]
+    assert sent["messages"][1] == {"role": "user", "content": sent["messages"][1]["content"]}
+    assert "قهوة" in sent["messages"][1]["content"]
+    u = AIUsage.objects.get()
+    assert (u.model, u.input_tokens, u.output_tokens) == ("oa-model-2026", 70, 30)
+
+
+@responses.activate
+def test_openai_compatible_service(api, openai_ai, settings):
+    settings.OPENAI_BASE_URL = "https://llm.example.test/v1/"
+    settings.OPENAI_MAX_TOKENS_PARAM = "max_tokens"
+    call = responses.post("https://llm.example.test/v1/chat/completions",
+                          json=openai_reply('{"tiktok": {"caption": "hey"}}'))
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 200, r.json()
+    sent = json.loads(call.calls[0].request.body)
+    assert sent["messages"][0]["role"] == "system"
+    assert sent["max_tokens"] > 0 and "max_completion_tokens" not in sent
+
+
+@responses.activate
+def test_openai_errors(api, openai_ai):
+    url = "https://api.openai.com/v1/chat/completions"
+    responses.post(url, status=429, json={"error": {}})
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and "busy" in r.json()["detail"]
+    responses.replace(responses.POST, url, json=openai_reply("", finish="length"))
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and "ran out of room" in r.json()["detail"]
+    responses.replace(responses.POST, url, json={"choices": []})
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and not AIUsage.objects.exists()
+
+
+def test_openai_not_configured(api, openai_ai, settings):
+    settings.OPENAI_API_KEY = ""
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503
