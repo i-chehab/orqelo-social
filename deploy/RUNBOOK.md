@@ -56,6 +56,32 @@ deletion) and `/healthz` on `studio.orqelo.com`. The API, `/metrics` and
    ```
 8. Cron the backup (below) and add the Prometheus scrape (below).
 
+## Smoke test (after every deploy)
+
+`scripts/orqelo_smoke.py` talks to Social Studio exactly the way Orqelo's proxy
+does (same token shape, a fresh 60-second token per request) and walks the main
+API: health, refused tokens, config and time zone, a media upload, a draft post
+created, edited, found by an Arabic search and deleted, analytics with a +02:00
+date, CSV export, and the internal API refusing a tenant token. Nothing is
+published and everything it creates is deleted. CI runs the same walk against
+the code (tests/test_smoke_kit.py), so a failure here points at the deployment.
+
+```bash
+docker compose -f docker-compose.orqelo.yml exec social-api \
+  python scripts/orqelo_smoke.py api --base http://127.0.0.1:8000 \
+  --secret "$ORQELO_JWT_KEY" --tenant <a test tenant id> --tz Asia/Beirut
+```
+
+Add `--no-upload` to skip the S3 write. The draft-post steps need one connected
+account on that tenant; without one they are reported as SKIP.
+
+To watch webhooks with Orqelo's verification rules (before Orqelo's receiver is
+live, or to debug it), point `ORQELO_WEBHOOK_URL` at the listener:
+
+```bash
+python scripts/orqelo_smoke.py webhooks --port 9099 --secret "$ORQELO_WEBHOOK_SECRET"
+```
+
 ## Deploy a new version
 
 ```bash
