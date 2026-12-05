@@ -204,6 +204,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/hashtags/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Hashtags that went with your best-performing posts. */
+        get: operations["v1_analytics_hashtags_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attention/": {
         parameters: {
             query?: never;
@@ -1058,6 +1075,18 @@ export interface components {
             /** Format: uri */
             authorize_url: string;
         };
+        HashtagStat: {
+            /** @description without # */
+            tag: string;
+            posts: number;
+            /** Format: double */
+            avg_engagement: number;
+        };
+        HashtagStats: {
+            hashtags: components["schemas"]["HashtagStat"][];
+            /** @description measured posts looked at */
+            basis: number;
+        };
         Input: {
             /** Format: uri */
             return_url: string;
@@ -1850,6 +1879,30 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    v1_analytics_hashtags_retrieve: {
+        parameters: {
+            query?: {
+                /** @description look back this many days (default 90, max 365) */
+                days?: number;
+                /** @description only posts on this platform */
+                platform?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HashtagStats"];
                 };
             };
         };

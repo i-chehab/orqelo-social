@@ -37,6 +37,9 @@ function fmtPct(pct: number | null): string {
   return `${pct > 0 ? "▲" : pct < 0 ? "▼" : "="} ${Math.abs(pct)}%`;
 }
 
+const tags = ref<Awaited<ReturnType<typeof api.hashtags>> | null>(null);
+api.hashtags().then((r) => (tags.value = r)).catch(() => {});
+
 const since = () => new Date(Date.now() - days.value * 86_400_000).toISOString();
 
 /** "19:00" style label for an hour in the business time zone. */
@@ -166,6 +169,17 @@ onMounted(load);
             </ol>
           </div>
         </div>
+      </section>
+
+      <section v-if="tags?.hashtags.length" class="card block">
+        <h2>{{ $t("Hashtags that worked") }}</h2>
+        <table class="tbl">
+          <thead><tr><th>{{ $t("Hashtag") }}</th><th>{{ $t("Interactions per post") }}</th><th>{{ $t("Posts") }}</th></tr></thead>
+          <tbody>
+            <tr v-for="h in tags.hashtags" :key="h.tag"><td><bdi>#{{ h.tag }}</bdi></td><td>{{ fmtNum(h.avg_engagement) }}</td><td>{{ h.posts }}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">{{ $t("From your {n} measured posts in the last 90 days; only hashtags used at least twice.", { n: tags.basis }) }}</p>
       </section>
 
       <section class="card block">

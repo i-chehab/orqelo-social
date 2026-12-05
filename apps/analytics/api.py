@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 import zoneinfo
 from collections import defaultdict
 from datetime import timedelta
@@ -190,6 +191,58 @@ class AnalyticsView(APIView):
                            "current": first_day_summary(current), "previous": first_day_summary(previous)},
             "top_by_platform": {k: v for k, v in top.items() if v},
         })
+
+
+HASHTAG_RE = re.compile(r"(?<![\w&])#(\w{2,60})")
+HASHTAG_MIN_USES = 2
+HASHTAG_TOP = 15
+
+
+def hashtags_of(text: str) -> set[str]:
+    return {h.lower() for h in HASHTAG_RE.findall(text or "")}
+
+
+def hashtag_stats(targets) -> list[dict]:
+    """Hashtags from measured posts, ranked by the average interactions of
+    the posts that used them. Only tags used at least twice, so one lucky
+    post doesn't decide it."""
+    uses: dict[str, list[int]] = {}
+    for t in targets:
+        kind, m = latest(t)
+        if not kind:
+            continue
+        e = engagement(m)
+        for tag in hashtags_of(t.raw_caption):
+            uses.setdefault(tag, []).append(e)
+    ranked = [{"tag": tag, "posts": len(v), "avg_engagement": round(sum(v) / len(v), 1)}
+              for tag, v in uses.items() if len(v) >= HASHTAG_MIN_USES]
+    ranked.sort(key=lambda r: (r["avg_engagement"], r["posts"]), reverse=True)
+    return ranked[:HASHTAG_TOP]
+
+
+class HashtagsView(APIView):
+    """Hashtags that went with your best-performing posts."""
+
+    @extend_schema(parameters=[
+        OpenApiParameter("platform", str, description="only posts on this platform"),
+        OpenApiParameter("days", int, description="look back this many days (default 90, max 365)"),
+    ], responses=inline_serializer("HashtagStats", {
+        "hashtags": serializers.ListField(child=inline_serializer("HashtagStat", {
+            "tag": serializers.CharField(help_text="without #"), "posts": serializers.IntegerField(),
+            "avg_engagement": serializers.FloatField()})),
+        "basis": serializers.IntegerField(help_text="measured posts looked at"),
+    }))
+    def get(self, request):
+        try:
+            days = min(max(int(request.query_params.get("days", 90)), 7), 365)
+        except ValueError:
+            days = 90
+        end = timezone.now()
+        qs = published_targets(request, end - timedelta(days=days), end)
+        if request.query_params.get("platform"):
+            qs = qs.filter(account__platform=request.query_params["platform"])
+        targets = list(qs)
+        return Response({"hashtags": hashtag_stats(targets), "basis": sum(1 for t in targets if latest(t)[0])})
 
 
 def _cell(v) -> str:

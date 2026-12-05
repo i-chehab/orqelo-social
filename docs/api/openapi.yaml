@@ -416,6 +416,32 @@ paths:
               schema:
                 type: string
           description: ''
+  /api/v1/analytics/hashtags/:
+    get:
+      operationId: v1_analytics_hashtags_retrieve
+      description: Hashtags that went with your best-performing posts.
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+        description: look back this many days (default 90, max 365)
+      - in: query
+        name: platform
+        schema:
+          type: string
+        description: only posts on this platform
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HashtagStats'
+          description: ''
   /api/v1/attention/:
     get:
       operationId: v1_attention_retrieve
@@ -2374,6 +2400,34 @@ components:
           format: uri
       required:
       - authorize_url
+    HashtagStat:
+      type: object
+      properties:
+        tag:
+          type: string
+          description: 'without #'
+        posts:
+          type: integer
+        avg_engagement:
+          type: number
+          format: double
+      required:
+      - avg_engagement
+      - posts
+      - tag
+    HashtagStats:
+      type: object
+      properties:
+        hashtags:
+          type: array
+          items:
+            $ref: '#/components/schemas/HashtagStat'
+        basis:
+          type: integer
+          description: measured posts looked at
+      required:
+      - basis
+      - hashtags
     Input:
       type: object
       properties:

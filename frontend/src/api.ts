@@ -547,6 +547,9 @@ export const api = {
     return request<ImportResult>("POST", "/api/v1/import/", form);
   },
   analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
+  hashtags: (params: { platform?: Platform; days?: number } = {}) =>
+    request<{ hashtags: { tag: string; posts: number; avg_engagement: number }[]; basis: number }>(
+      "GET", `/api/v1/analytics/hashtags/${qs(params)}`),
   analyticsCsv: (from: string, to?: string) => download(`/api/v1/analytics/export/${qs({ from, to })}`),
   queue: {
     slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),

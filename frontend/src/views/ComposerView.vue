@@ -416,6 +416,17 @@ async function save(mode: "draft" | "schedule" | "now") {
   }
 }
 
+// ------------------------------------------------- hashtag suggestions
+const allTagIdeas = ref<{ tag: string; posts: number; avg_engagement: number }[]>([]);
+const tagIdeas = computed(() => {
+  const have = new Set((caption.value.match(/#[^\s#]+/g) ?? []).map((h) => h.slice(1).toLowerCase()));
+  return allTagIdeas.value.filter((h) => !have.has(h.tag)).slice(0, 10);
+});
+function addTag(tag: string) {
+  caption.value = insertSnippet(caption.value, "hashtags", "#" + tag, null).caption;
+}
+api.hashtags().then((r) => (allTagIdeas.value = r.hashtags)).catch(() => {});
+
 // -------------------------------------------------------------- templates
 const templates = ref<PostTemplate[]>([]);
 const savingTemplate = ref(false);
@@ -622,6 +633,13 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <button v-if="chosen.length > 1 || showPerAccount" type="button" class="btn ghost sm" @click="showPerAccount = !showPerAccount">
               {{ showPerAccount ? $t("Hide per-account captions") : $t("Edit per-account captions") }}
             </button>
+          </div>
+
+          <div v-if="tagIdeas.length && !locked" class="tag-ideas">
+            <span class="hint">{{ $t("Hashtags that worked for you:") }}</span>
+            <button v-for="h in tagIdeas" :key="h.tag" type="button" class="tag-idea" dir="auto"
+                    :title="$t('{e} interactions per post on average, {n} posts', { e: h.avg_engagement, n: h.posts })"
+                    @click="addTag(h.tag)">#{{ h.tag }}</button>
           </div>
 
           <label class="check ai-label">
@@ -1001,4 +1019,7 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .tpl-pick { width: auto; min-width: 220px; }
 .grow { flex: 1; }
 .tracking { display: flex; flex-direction: column; gap: 6px; }
+.tag-ideas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag-idea { border: 1px dashed var(--primary); background: #fff; color: var(--primary); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.tag-idea:hover { background: var(--primary-soft); }
 </style>

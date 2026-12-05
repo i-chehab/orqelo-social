@@ -9,7 +9,7 @@ from apps.accounts.api import SocialAccountViewSet
 from apps.accounts.deletion import meta_data_deletion, meta_data_deletion_status
 from apps.accounts.oauth.views import ConnectStart, oauth_callback
 from apps.ai.api import CaptionsView, UsageView
-from apps.analytics.api import AnalyticsExportView, AnalyticsView
+from apps.analytics.api import AnalyticsExportView, AnalyticsView, HashtagsView
 from apps.slots.api import NextSlotView, SlotsView
 from apps.comments.api import CommentViewSet
 from apps.posts.api import (
@@ -52,6 +52,7 @@ urlpatterns = [
     path("api/v1/import/", BulkImportView.as_view(), name="bulk-import"),
     path("api/v1/analytics/", AnalyticsView.as_view(), name="analytics"),
     path("api/v1/analytics/export/", AnalyticsExportView.as_view(), name="analytics-export"),
+    path("api/v1/analytics/hashtags/", HashtagsView.as_view(), name="analytics-hashtags"),
     path("api/v1/queue/slots/", SlotsView.as_view(), name="queue-slots"),
     path("api/v1/queue/next/", NextSlotView.as_view(), name="queue-next"),
     path("api/v1/", include(router.urls)),

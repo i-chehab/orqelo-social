@@ -626,6 +626,11 @@ const ar: Record<string, string> = {
   "Own caption (optional)": "نص خاص (اختياري)",
   "Caption for file {n}": "نص الملف {n}",
   "Save drafts": "حفظ المسودات",
+  "Hashtags that worked for you:": "وسوم نجحت معك:",
+  "{e} interactions per post on average, {n} posts": "{e} تفاعل لكل منشور بالمتوسط، {n} منشورات",
+  "Hashtags that worked": "وسوم نجحت",
+  "Hashtag": "الوسم",
+  "From your {n} measured posts in the last 90 days; only hashtags used at least twice.": "من {n} من منشوراتك التي لها أرقام خلال آخر 90 يوماً؛ فقط الوسوم المستخدمة مرتين على الأقل.",
 };
 
 export default ar;

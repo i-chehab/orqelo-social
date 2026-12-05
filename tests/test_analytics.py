@@ -222,3 +222,29 @@ def test_comparison_uses_first_day_numbers(api, tenant, yt):
     assert cmp["previous"]["youtube"] == {"posts": 1, "measured": 1, "avg": {"likes": 5.0, "views": 50.0, "engagement": 5.0}}
     top = body["top_by_platform"]["youtube"]
     assert [r["target_id"] for r in top] == [a.id, b.id]  # unmeasured C3 left out
+
+
+def test_hashtag_stats(api, tenant, yt):
+    def post(ext, days, caption, likes):
+        t = published(tenant, yt, ext, days, caption=caption)
+        if likes is not None:
+            PostMetric.objects.create(target=t, kind="d7", metrics={"likes": likes})
+    post("A", 3, "Fresh #Latte #beirut", 50)
+    post("B", 5, "Another #latte day #coffee", 30)
+    post("C", 6, "Only once #viral", 999)          # one use: not ranked
+    post("D", 8, "#Coffee and #beirut", 10)
+    post("E", 9, "#coffee no numbers yet", None)   # unmeasured: ignored
+    post("F", 10, "email me a#b or &#123; html", 5)  # not hashtags
+    body = api().get("/api/v1/analytics/hashtags/").json()
+    assert body["basis"] == 5
+    assert body["hashtags"] == [
+        {"tag": "latte", "posts": 2, "avg_engagement": 40.0},
+        {"tag": "beirut", "posts": 2, "avg_engagement": 30.0},
+        {"tag": "coffee", "posts": 2, "avg_engagement": 20.0},
+    ]
+    assert api().get("/api/v1/analytics/hashtags/?platform=instagram").json()["hashtags"] == []
+
+
+def test_arabic_hashtags():
+    from apps.analytics.api import hashtags_of
+    assert hashtags_of("قهوة #قهوة_بيروت و #Latte") == {"قهوة_بيروت", "latte"}
