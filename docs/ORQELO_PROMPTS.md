@@ -311,9 +311,22 @@ Finish the Social Studio port (4b merged). Same rules as before.
    {require_approval}; shown when approvals_supported, editable when
    can_approve), business time zone display (it comes from the
    tenant's Orqelo settings; link there instead of editing it here).
-4. Remove anything left from the reference that doesn't apply inside Orqelo
+4. Newer screens and pieces, same rules:
+   - Problems page (GET /problems/): failures grouped by kind with the
+     explanation and fix from lib/problems.ts, Reconnect / Edit / Retry.
+   - Comments inbox (only when config comments_inbox): GET /comments/,
+     reply, mark done, refresh; nav count from attention.comments_open.
+   - Calendar notes (GET/POST/PATCH/DELETE /calendar-notes/) as bars in the
+     month view, with the add/edit dialog.
+   - Post templates: composer picker, "Save as template", /compose?template=,
+     and the Settings list (GET/POST/PATCH/DELETE /templates/).
+   - Link tracking in Settings (PATCH /config/ utm_domains, utm_campaign) and
+     the composer's tracked-links hint + campaign field.
+   - Analytics: comparison with the previous period and best post per
+     platform (comparison, top_by_platform).
+5. Remove anything left from the reference that doesn't apply inside Orqelo
    (its own token handling, VITE_DEV_TOKEN, standalone login screen).
-5. Full pass: i18n coverage (en + ar) for socialStudio.*, a11y gate, RTL
+6. Full pass: i18n coverage (en + ar) for socialStudio.*, a11y gate, RTL
    screenshots of every Social Studio page, and a short e2e (Playwright or the
    repo's tool) that opens each page with the feature granted and checks it
    renders without console errors.
