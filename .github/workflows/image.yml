@@ -61,6 +61,9 @@ jobs:
           REDIS_URL=redis://127.0.0.1:6379/0
           ORQELO_JWT_KEY=ci-image-shared-secret-at-least-32-bytes
           TOKEN_ENCRYPTION_KEYS=3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          EMAIL_HOST=smtp.example.invalid
+          STUDIO_JWT_KEY=ci-image-studio-jwt-key-at-least-32-bytes-long
+          STUDIO_APP_URL=https://app.example.invalid
           EOF
           docker run --rm --network host --env-file /tmp/ci.env orqelo-social-api:ci \
             python manage.py migrate --noinput

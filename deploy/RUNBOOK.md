@@ -88,7 +88,7 @@ link, a phone code or Google. Set in production:
   signs everyone out of their current 15-minute tokens, not their sessions).
 - Email: `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
   `DEFAULT_FROM_EMAIL` (any SMTP provider). Without `EMAIL_HOST` emails are only
-  printed in the worker log. Emails and phone codes are sent by the worker.
+  printed in the worker log, and `check --deploy` fails on purpose. Emails and phone codes are sent by the worker.
 - Phone codes: `OTP_CHANNEL=twilio_sms` (Twilio SID, token, and `TWILIO_FROM` or
   a messaging service) or `OTP_CHANNEL=whatsapp` (WhatsApp Cloud API number,
   token, and an approved authentication template with a copy-code button). The
