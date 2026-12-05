@@ -170,6 +170,23 @@ export interface PostTemplate {
 
 export type PostTemplateInput = Omit<PostTemplate, "id" | "media">;
 
+export interface InboxComment {
+  id: number;
+  post_id: number;
+  platform: Platform;
+  account_name: string;
+  post_url: string;
+  caption_preview: string;
+  author_name: string;
+  text: string;
+  commented_at: string | null;
+  state: "open" | "replied" | "done";
+  handled_by_name: string;
+  handled_at: string | null;
+  /** Replies sent from here. */
+  replies: { text: string; at: string | null; by: string }[];
+}
+
 export type ErrorKind = "account" | "content" | "gave_up" | "uncertain" | "internal";
 
 export interface Problem {
@@ -247,6 +264,8 @@ export interface Attention {
   approvals: number;
   /** This user's posts sent back in the last 7 days. */
   rejected: number;
+  /** Unanswered comments in the inbox (0 when it's off). */
+  comments_open: number;
   total: number;
 }
 
@@ -278,6 +297,8 @@ export interface ServerConfig {
   analytics_meta: boolean;
   /** Instagram first comment is available (needs a Meta permission). */
   instagram_first_comment: boolean;
+  /** Comments inbox (Facebook, Instagram, YouTube) is turned on. */
+  comments_inbox: boolean;
   ai_captions: boolean;
   /** The business time zone from Orqelo, or "" if none was sent. */
   timezone: string;
@@ -492,6 +513,13 @@ export const api = {
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
   updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
+  comments: {
+    list: (params: { state?: "open" | "replied" | "done" | "all"; platform?: Platform; page?: number } = {}) =>
+      request<Page<InboxComment>>("GET", `/api/v1/comments/${qs(params)}`),
+    reply: (id: number, text: string) => request<InboxComment>("POST", `/api/v1/comments/${id}/reply/`, { text }),
+    mark: (id: number, state: "open" | "done") => request<InboxComment>("POST", `/api/v1/comments/${id}/mark/`, { state }),
+    refresh: () => request<{ targets: number; new: number; errors: number }>("POST", "/api/v1/comments/refresh/"),
+  },
   problems: (days = 30) => request<Problems>("GET", `/api/v1/problems/${qs({ days })}`),
   templates: {
     list: () => request<PostTemplate[]>("GET", "/api/v1/templates/"),

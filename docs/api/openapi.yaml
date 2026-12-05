@@ -558,6 +558,191 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/comments/:
+    get:
+      operationId: v1_comments_list
+      description: Comments on the workspace's published posts (Facebook, Instagram,
+        YouTube).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: platform
+        schema:
+          type: string
+          enum:
+          - facebook
+          - instagram
+          - youtube
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - done
+          - open
+          - replied
+        description: default open
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCommentList'
+          description: ''
+  /api/v1/comments/{id}/mark/:
+    post:
+      operationId: v1_comments_mark_create
+      description: Mark handled without replying, or open it again.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this comment.
+        required: true
+      - in: query
+        name: platform
+        schema:
+          type: string
+          enum:
+          - facebook
+          - instagram
+          - youtube
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - done
+          - open
+          - replied
+        description: default open
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentState'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommentState'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommentState'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+          description: ''
+  /api/v1/comments/{id}/reply/:
+    post:
+      operationId: v1_comments_reply_create
+      description: Reply on the platform as the connected account.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this comment.
+        required: true
+      - in: query
+        name: platform
+        schema:
+          type: string
+          enum:
+          - facebook
+          - instagram
+          - youtube
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - done
+          - open
+          - replied
+        description: default open
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentReply'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommentReply'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommentReply'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+          description: ''
+  /api/v1/comments/refresh/:
+    post:
+      operationId: v1_comments_refresh_create
+      description: Fetch new comments for this workspace now (otherwise every 30 minutes).
+      parameters:
+      - in: query
+        name: platform
+        schema:
+          type: string
+          enum:
+          - facebook
+          - instagram
+          - youtube
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - all
+          - done
+          - open
+          - replied
+        description: default open
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSync'
+          description: ''
   /api/v1/config/:
     get:
       operationId: v1_config_retrieve
@@ -1782,10 +1967,14 @@ components:
         rejected:
           type: integer
           description: this user's posts sent back, last 7 days
+        comments_open:
+          type: integer
+          description: unanswered comments in the inbox (0 when it's off)
         total:
           type: integer
       required:
       - approvals
+      - comments_open
       - failed_posts
       - reconnect
       - rejected
@@ -1976,6 +2165,106 @@ components:
         * `amber` - Amber
         * `red` - Red
         * `purple` - Purple
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        post_id:
+          type: integer
+          readOnly: true
+        platform:
+          type: string
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        post_url:
+          type: string
+          readOnly: true
+        caption_preview:
+          type: string
+          readOnly: true
+        author_name:
+          type: string
+          maxLength: 200
+        text:
+          type: string
+        commented_at:
+          type: string
+          format: date-time
+          nullable: true
+        state:
+          $ref: '#/components/schemas/CommentStateEnum'
+        handled_by_name:
+          type: string
+          maxLength: 150
+        handled_at:
+          type: string
+          format: date-time
+          nullable: true
+        replies:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+          description: Replies sent from here
+      required:
+      - account_name
+      - caption_preview
+      - id
+      - platform
+      - post_id
+      - post_url
+      - replies
+    CommentReply:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+      required:
+      - text
+    CommentState:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/CommentStateStateEnum'
+      required:
+      - state
+    CommentStateEnum:
+      enum:
+      - open
+      - replied
+      - done
+      type: string
+      description: |-
+        * `open` - Open
+        * `replied` - Replied
+        * `done` - Done
+    CommentStateStateEnum:
+      enum:
+      - open
+      - done
+      type: string
+      description: |-
+        * `open` - open
+        * `done` - done
+    CommentSync:
+      type: object
+      properties:
+        targets:
+          type: integer
+        new:
+          type: integer
+        errors:
+          type: integer
+      required:
+      - errors
+      - new
+      - targets
     ConnectStart:
       type: object
       properties:
@@ -2120,6 +2409,29 @@ components:
           nullable: true
       required:
       - scheduled_at
+    PaginatedCommentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
     PaginatedMediaAssetList:
       type: object
       required:
@@ -2884,6 +3196,8 @@ components:
           type: boolean
         instagram_first_comment:
           type: boolean
+        comments_inbox:
+          type: boolean
         ai_captions:
           type: boolean
         timezone:
@@ -2909,6 +3223,7 @@ components:
       - analytics_meta
       - approvals_supported
       - can_approve
+      - comments_inbox
       - instagram_first_comment
       - linkedin_organizations
       - require_approval

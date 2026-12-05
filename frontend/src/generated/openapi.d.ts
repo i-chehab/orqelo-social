@@ -258,6 +258,74 @@ export interface paths {
         patch: operations["v1_calendar_notes_partial_update"];
         trace?: never;
     };
+    "/api/v1/comments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Comments on the workspace's published posts (Facebook, Instagram, YouTube). */
+        get: operations["v1_comments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/mark/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mark handled without replying, or open it again. */
+        post: operations["v1_comments_mark_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/reply/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reply on the platform as the connected account. */
+        post: operations["v1_comments_reply_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Fetch new comments for this workspace now (otherwise every 30 minutes). */
+        post: operations["v1_comments_refresh_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/": {
         parameters: {
             query?: never;
@@ -793,6 +861,8 @@ export interface components {
             approvals: number;
             /** @description this user's posts sent back, last 7 days */
             rejected: number;
+            /** @description unanswered comments in the inbox (0 when it's off) */
+            comments_open: number;
             total: number;
         };
         BestTime: {
@@ -888,6 +958,50 @@ export interface components {
          * @enum {string}
          */
         ColorEnum: "gray" | "blue" | "green" | "amber" | "red" | "purple";
+        Comment: {
+            readonly id: number;
+            readonly post_id: number;
+            readonly platform: string;
+            readonly account_name: string;
+            readonly post_url: string;
+            readonly caption_preview: string;
+            author_name?: string;
+            text?: string;
+            /** Format: date-time */
+            commented_at?: string | null;
+            state?: components["schemas"]["CommentStateEnum"];
+            handled_by_name?: string;
+            /** Format: date-time */
+            handled_at?: string | null;
+            /** @description Replies sent from here */
+            readonly replies: {
+                [key: string]: unknown;
+            }[];
+        };
+        CommentReply: {
+            text: string;
+        };
+        CommentState: {
+            state: components["schemas"]["CommentStateStateEnum"];
+        };
+        /**
+         * @description * `open` - Open
+         *     * `replied` - Replied
+         *     * `done` - Done
+         * @enum {string}
+         */
+        CommentStateEnum: "open" | "replied" | "done";
+        /**
+         * @description * `open` - open
+         *     * `done` - done
+         * @enum {string}
+         */
+        CommentStateStateEnum: "open" | "done";
+        CommentSync: {
+            targets: number;
+            new: number;
+            errors: number;
+        };
         ConnectStart: {
             /** Format: uri */
             authorize_url: string;
@@ -946,6 +1060,21 @@ export interface components {
         NextSlot: {
             /** Format: date-time */
             scheduled_at: string | null;
+        };
+        PaginatedCommentList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Comment"][];
         };
         PaginatedMediaAssetList: {
             /** @example 123 */
@@ -1292,6 +1421,7 @@ export interface components {
             linkedin_organizations: boolean;
             analytics_meta: boolean;
             instagram_first_comment: boolean;
+            comments_inbox: boolean;
             ai_captions: boolean;
             /** @description The business time zone, or "" if Orqelo sent none */
             timezone: string;
@@ -1800,6 +1930,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarNote"];
+                };
+            };
+        };
+    };
+    v1_comments_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                platform?: "facebook" | "instagram" | "youtube";
+                /** @description default open */
+                state?: "all" | "done" | "open" | "replied";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCommentList"];
+                };
+            };
+        };
+    };
+    v1_comments_mark_create: {
+        parameters: {
+            query?: {
+                platform?: "facebook" | "instagram" | "youtube";
+                /** @description default open */
+                state?: "all" | "done" | "open" | "replied";
+            };
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this comment. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentState"];
+                "application/x-www-form-urlencoded": components["schemas"]["CommentState"];
+                "multipart/form-data": components["schemas"]["CommentState"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+        };
+    };
+    v1_comments_reply_create: {
+        parameters: {
+            query?: {
+                platform?: "facebook" | "instagram" | "youtube";
+                /** @description default open */
+                state?: "all" | "done" | "open" | "replied";
+            };
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this comment. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReply"];
+                "application/x-www-form-urlencoded": components["schemas"]["CommentReply"];
+                "multipart/form-data": components["schemas"]["CommentReply"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+        };
+    };
+    v1_comments_refresh_create: {
+        parameters: {
+            query?: {
+                platform?: "facebook" | "instagram" | "youtube";
+                /** @description default open */
+                state?: "all" | "done" | "open" | "replied";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentSync"];
                 };
             };
         };

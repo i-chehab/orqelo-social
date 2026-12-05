@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { hasToken, storeDevToken } from "./api";
-import { loadConfig } from "./lib/config";
+import { loadConfig, serverConfig } from "./lib/config";
 import { attention, watchAttention } from "./lib/attention";
 import { locale, setLocale } from "./i18n";
 import { dismiss, toasts } from "./lib/toast";
@@ -57,6 +57,10 @@ function signOut() {
           {{ $t("Posts") }}
           <span v-if="attention?.failed_posts" class="badge-n" :title="$tn(attention.failed_posts, '{n} post failed recently', '{n} posts failed recently')">{{ attention.failed_posts }}</span>
           <span v-if="attention?.approvals" class="badge-n warn" :title="$tn(attention.approvals, '{n} post waiting for approval', '{n} posts waiting for approval')">{{ attention.approvals }}</span>
+        </RouterLink>
+        <RouterLink v-if="serverConfig?.comments_inbox" to="/inbox">
+          {{ $t("Comments") }}
+          <span v-if="attention?.comments_open" class="badge-n info" :title="$tn(attention.comments_open, '{n} comment to answer', '{n} comments to answer')">{{ attention.comments_open }}</span>
         </RouterLink>
         <RouterLink v-if="attention?.failed_posts" to="/problems">{{ $t("Problems") }}</RouterLink>
         <RouterLink to="/analytics">{{ $t("Analytics") }}</RouterLink>
@@ -117,5 +121,6 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
 }
 .toast.bad { background: var(--bad); }
 .badge-n.warn { background: var(--warn); }
+.badge-n.info { background: var(--primary); }
 .badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
 </style>

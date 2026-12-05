@@ -1,6 +1,7 @@
 import json
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -957,6 +958,7 @@ class AttentionView(APIView):
         "reconnect": serializers.ListField(child=serializers.DictField(), help_text="accounts needing reconnect"),
         "approvals": serializers.IntegerField(help_text="posts waiting for approval (0 for people who can't approve)"),
         "rejected": serializers.IntegerField(help_text="this user's posts sent back, last 7 days"),
+        "comments_open": serializers.IntegerField(help_text="unanswered comments in the inbox (0 when it's off)"),
         "total": serializers.IntegerField(),
     }))
     def get(self, request):
@@ -973,5 +975,10 @@ class AttentionView(APIView):
                      if user.can_approve else 0)
         rejected = Post.objects.for_tenant(tenant).filter(
             approval=Post.Approval.REJECTED, created_by=user.user_id, approval_at__gte=since).count()
+        comments_open = 0
+        if settings.COMMENTS_INBOX:
+            from apps.comments.models import Comment
+            comments_open = Comment.objects.for_tenant(tenant).filter(state=Comment.State.OPEN, from_us=False).count()
         return Response({"failed_posts": failed, "reconnect": reconnect, "approvals": approvals,
-                         "rejected": rejected, "total": failed + len(reconnect) + approvals + rejected})
+                         "rejected": rejected, "comments_open": comments_open,
+                         "total": failed + len(reconnect) + approvals + rejected})

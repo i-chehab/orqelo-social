@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "apps.ai",
     "apps.slots",
     "apps.analytics",
+    "apps.comments",
 ]
 
 MIDDLEWARE = [
@@ -176,6 +177,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.analytics.tasks.collect_metrics",
         "schedule": 60 * 60.0,
     },
+    "sync-comments": {
+        "task": "apps.comments.tasks.sync_comments",
+        "schedule": 30 * 60.0,
+    },
     "repeat-posts": {
         "task": "apps.posts.tasks.spawn_repeats",
         "schedule": 10 * 60.0,
@@ -226,7 +231,10 @@ META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
       if env.bool("ANALYTICS_META", default=False) else []),
     # POST /{ig-media-id}/comments (IG Comments reference: instagram_manage_comments
     # with Facebook Login; instagram_business_manage_comments with Instagram Login).
-    *(["instagram_manage_comments"] if env.bool("INSTAGRAM_FIRST_COMMENT", default=False) else []),
+    *(["instagram_manage_comments"] if env.bool("INSTAGRAM_FIRST_COMMENT", default=False)
+      or env.bool("COMMENTS_INBOX", default=False) else []),
+    # Reply to Page comments from the inbox (Graph API comments reference).
+    *(["pages_manage_engagement"] if env.bool("COMMENTS_INBOX", default=False) else []),
 ])
 # LinkedIn app (linkedin.com/developers): products "Sign In with LinkedIn using
 # OpenID Connect" + "Share on LinkedIn". Tokens last 60 days; refresh tokens are
@@ -253,6 +261,8 @@ YOUTUBE_OAUTH_REDIRECT_URI = env(
 YOUTUBE_OAUTH_SCOPES = env.list("YOUTUBE_OAUTH_SCOPES", default=[
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",  # to read the channel name/ID
+    # commentThreads.list / comments.insert for the comments inbox
+    *(["https://www.googleapis.com/auth/youtube.force-ssl"] if env.bool("COMMENTS_INBOX", default=False) else []),
 ])
 
 # TikTok app (developers.tiktok.com): Login Kit + Content Posting API.
@@ -304,6 +314,10 @@ ANALYTICS_META = env.bool("ANALYTICS_META", default=False)
 # instagram_manage_comments permission (App Review) and accounts reconnected
 # after it's turned on; off until then.
 INSTAGRAM_FIRST_COMMENT = env.bool("INSTAGRAM_FIRST_COMMENT", default=False)
+# Comments inbox (Facebook, Instagram, YouTube): needs pages_manage_engagement,
+# instagram_manage_comments and youtube.force-ssl, so App Review/verification
+# and reconnecting accounts; off until then.
+COMMENTS_INBOX = env.bool("COMMENTS_INBOX", default=False)
 # Uploaded media not attached to any post is deleted after this many days.
 MEDIA_ORPHAN_DAYS = env.int("MEDIA_ORPHAN_DAYS", default=7)
 

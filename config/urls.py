@@ -11,6 +11,7 @@ from apps.accounts.oauth.views import ConnectStart, oauth_callback
 from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import AnalyticsExportView, AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
+from apps.comments.api import CommentViewSet
 from apps.posts.api import (
     AttentionView, BulkImportView, ProblemsView, CalendarNoteViewSet, MediaAssetViewSet, PostTemplateViewSet, PostViewSet,
     SnippetViewSet,
@@ -36,6 +37,7 @@ router.register("posts", PostViewSet, basename="post")
 router.register("snippets", SnippetViewSet, basename="snippet")
 router.register("calendar-notes", CalendarNoteViewSet, basename="calendar-note")
 router.register("templates", PostTemplateViewSet, basename="post-template")
+router.register("comments", CommentViewSet, basename="comment")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
