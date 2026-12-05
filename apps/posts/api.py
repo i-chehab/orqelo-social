@@ -15,7 +15,7 @@ from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
-from . import activity, bulk, probe, storage
+from . import activity, approval, bulk, probe, storage
 from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
@@ -183,10 +183,12 @@ class PostSerializer(serializers.ModelSerializer):
         model = Post
         fields = [
             "id", "format", "caption", "scheduled_at", "media", "targets",
-            "created_by", "created_at", "updated_at",
+            "created_by", "created_by_name", "created_at", "updated_at",
+            "approval", "approval_by_name", "approval_at", "approval_note",
             "account_ids", "media_ids", "target_options", "target_captions", "media_alt",
         ]
-        read_only_fields = ["id", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_by", "created_by_name", "created_at", "updated_at",
+                            "approval", "approval_by_name", "approval_at", "approval_note"]
 
     def to_representation(self, post):
         data = super().to_representation(post)
@@ -223,15 +225,18 @@ class PostSerializer(serializers.ModelSerializer):
         alts = data.pop("media_alt", {})
         data.pop("account_ids"), data.pop("media_ids", None)
         user = self.context["request"].user
-        post = Post.objects.create(tenant=user.tenant, created_by=user.user_id, **data)
+        post = Post.objects.create(tenant=user.tenant, created_by=user.user_id,
+                                   created_by_name=getattr(user, "user_name", "") or "", **data)
         _set_media(post, media, alts)
         for acc in accounts:
             PostTarget.objects.create(post=post, account=acc, options=options.get(str(acc.id), {}),
                                       caption_override=captions.get(str(acc.id), ""))
-        _apply_schedule(post)
+        sent = _apply_schedule(post, user, is_new=True)
         activity.record(post, activity.A.CREATED, user,
                         scheduled_at=post.scheduled_at.isoformat() if post.scheduled_at else None,
                         source=self.context.get("source"))
+        if sent:
+            approval.submitted(post, user)
         return post
 
     @transaction.atomic
@@ -267,10 +272,13 @@ class PostSerializer(serializers.ModelSerializer):
             for t in post.targets.all():
                 t.caption_override = captions.get(str(t.account_id), "")
                 t.save(update_fields=["caption_override"])
-        _apply_schedule(post)
+        user = self.context["request"].user
+        sent = _apply_schedule(post, user)
         change = activity.diff(before, activity.snapshot(post))
         if change:
-            activity.record(post, activity.A.EDITED, self.context["request"].user, **change)
+            activity.record(post, activity.A.EDITED, user, **change)
+        if sent:
+            approval.submitted(post, user)
         return post
 
 
@@ -283,8 +291,14 @@ def _set_media(post: Post, media: list[MediaAsset], alts: dict | None = None) ->
     ])
 
 
-def _apply_schedule(post: Post) -> None:
-    """Validate every target with its adapter, then set status from scheduled_at."""
+def _apply_schedule(post: Post, user=None, *, is_new: bool = False) -> bool:
+    """Validate every target with its adapter, then set status from scheduled_at
+    and the approval state. Returns True when the post was just submitted for
+    approval (the caller records it once the save is complete)."""
+    sent = approval.decide(post, user, is_new=is_new) if user is not None else False
+    post.save(update_fields=["approval", "approval_by", "approval_by_name", "approval_at",
+                             "approval_note", "updated_at"])
+    go = post.scheduled_at and approval.released(post)
     if post.scheduled_at:
         try:
             check_posts(post.tenant, post.scheduled_at, post.targets.count(), exclude_post_id=post.id)
@@ -298,12 +312,13 @@ def _apply_schedule(post: Post) -> None:
             except PermanentError as exc:
                 errors[str(t.account_id)] = str(exc)
                 continue
-        t.status = S.SCHEDULED if post.scheduled_at else S.DRAFT
+        t.status = S.SCHEDULED if go else S.DRAFT
         t.publish_at = post.scheduled_at
         t.attempts, t.state, t.last_error = 0, {}, ""
         t.save()
     if errors:
         raise serializers.ValidationError({"targets": errors})
+    return sent
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -311,6 +326,7 @@ def _apply_schedule(post: Post) -> None:
     OpenApiParameter("to", OpenApiTypes.DATETIME, description="scheduled_at < to"),
     OpenApiParameter("status", str, description="has a target with this status"),
     OpenApiParameter("unscheduled", bool, description="only posts without scheduled_at"),
+    OpenApiParameter("approval", str, enum=["pending", "approved", "rejected"]),
     OpenApiParameter("q", str, description="text in the caption or a per-account caption"),
     OpenApiParameter("account", int, description="has a target on this account"),
 ]))
@@ -335,6 +351,8 @@ class PostViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(**{lookup: value})
         if p.get("status"):
             qs = qs.filter(targets__status=p["status"]).distinct()
+        if p.get("approval") in ("pending", "approved", "rejected"):
+            qs = qs.filter(approval=p["approval"])
         if p.get("unscheduled") in ("1", "true"):
             qs = qs.filter(scheduled_at__isnull=True)
         if p.get("q", "").strip():
@@ -368,15 +386,78 @@ class PostViewSet(viewsets.ModelViewSet):
         post = self.get_object()
         if post.targets.exclude(status__in=EDITABLE).exists():
             return Response({"detail": "Already publishing."}, status=status.HTTP_409_CONFLICT)
+        if request.user.approval_enforced:
+            return Response({"detail": "Posts need an approver here: schedule it to submit it for approval.",
+                             "code": "approval_required"}, status=status.HTTP_403_FORBIDDEN)
         with transaction.atomic():
             post.scheduled_at = timezone.now()
+            post.save(update_fields=["scheduled_at", "updated_at"])
+            if post.approval in (Post.Approval.PENDING, Post.Approval.REJECTED):
+                approval.approve(post, request.user)  # an approver publishing it is approving it
+                approved_now = True
+            else:
+                approved_now = False
+            try:
+                _apply_schedule(post, request.user)
+            except serializers.ValidationError as exc:
+                transaction.set_rollback(True)
+                return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
+            if approved_now:
+                approval.notify_approved(post, request.user, late=False)
+            activity.record(post, activity.A.PUBLISH_NOW, request.user)
+        return Response(self.get_serializer(post).data)
+
+    def _approver_or_403(self, request):
+        if not request.user.can_approve:
+            return Response({"detail": "Only people who can approve posts can do this.",
+                             "code": "not_approver"}, status=status.HTTP_403_FORBIDDEN)
+        return None
+
+    @extend_schema(request=inline_serializer("ApproveInput", {
+        "note": serializers.CharField(required=False, allow_blank=True, max_length=1000),
+    }), responses=PostSerializer)
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        """Approve a post waiting for approval (or one rejected earlier). If its
+        time has passed it goes out now."""
+        if (denied := self._approver_or_403(request)) is not None:
+            return denied
+        post = self.get_object()
+        if post.approval not in (Post.Approval.PENDING, Post.Approval.REJECTED) or not post.scheduled_at:
+            return Response({"detail": "This post isn't waiting for approval.", "code": "not_pending"},
+                            status=status.HTTP_409_CONFLICT)
+        note = str(request.data.get("note") or "").strip()[:1000]
+        with transaction.atomic():
+            late = approval.approve(post, request.user, note)
             post.save(update_fields=["scheduled_at", "updated_at"])
             try:
                 _apply_schedule(post)
             except serializers.ValidationError as exc:
                 transaction.set_rollback(True)
                 return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
-            activity.record(post, activity.A.PUBLISH_NOW, request.user)
+            approval.notify_approved(post, request.user, late)
+        return Response(self.get_serializer(post).data)
+
+    @extend_schema(request=inline_serializer("RejectInput", {
+        "note": serializers.CharField(max_length=1000, help_text="What to change; the author sees it"),
+    }), responses=PostSerializer)
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        """Send a waiting post back to its author with a note."""
+        if (denied := self._approver_or_403(request)) is not None:
+            return denied
+        post = self.get_object()
+        if post.approval != Post.Approval.PENDING:
+            return Response({"detail": "This post isn't waiting for approval.", "code": "not_pending"},
+                            status=status.HTTP_409_CONFLICT)
+        note = str(request.data.get("note") or "").strip()
+        if not note:
+            return Response({"note": ["Say what needs to change."]}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            approval.reject(post, request.user, note[:1000])
+            post.save(update_fields=["approval", "approval_by", "approval_by_name", "approval_at",
+                                     "approval_note", "updated_at"])
+            approval.notify_rejected(post, request.user)
         return Response(self.get_serializer(post).data)
 
 
@@ -568,6 +649,8 @@ class AttentionView(APIView):
     @extend_schema(responses=inline_serializer("Attention", {
         "failed_posts": serializers.IntegerField(help_text=f"posts with a failed account in the last {ATTENTION_DAYS} days"),
         "reconnect": serializers.ListField(child=serializers.DictField(), help_text="accounts needing reconnect"),
+        "approvals": serializers.IntegerField(help_text="posts waiting for approval (0 for people who can't approve)"),
+        "rejected": serializers.IntegerField(help_text="this user's posts sent back, last 7 days"),
         "total": serializers.IntegerField(),
     }))
     def get(self, request):
@@ -579,4 +662,10 @@ class AttentionView(APIView):
                          .filter(status=SocialAccount.Status.NEEDS_REAUTH)
                          .order_by("platform", "display_name")
                          .values("id", "platform", "display_name"))
-        return Response({"failed_posts": failed, "reconnect": reconnect, "total": failed + len(reconnect)})
+        user = request.user
+        approvals = (Post.objects.for_tenant(tenant).filter(approval=Post.Approval.PENDING).count()
+                     if user.can_approve else 0)
+        rejected = Post.objects.for_tenant(tenant).filter(
+            approval=Post.Approval.REJECTED, created_by=user.user_id, approval_at__gte=since).count()
+        return Response({"failed_posts": failed, "reconnect": reconnect, "approvals": approvals,
+                         "rejected": rejected, "total": failed + len(reconnect) + approvals + rejected})

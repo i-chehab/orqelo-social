@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { api, type ServerConfig } from "../api";
 import { setTimeZone } from "./tz";
 
@@ -17,3 +17,8 @@ export async function loadConfig(): Promise<void> {
     /* keep defaults: browser time zone, features off */
   }
 }
+
+/** This user's scheduled posts wait for an approver. */
+export const needsApproval = computed(() => !!serverConfig.value?.require_approval && !serverConfig.value.can_approve);
+/** This user can approve, and the workspace uses approval (or has posts waiting). */
+export const isApprover = computed(() => !!serverConfig.value?.approvals_supported && !!serverConfig.value.can_approve);

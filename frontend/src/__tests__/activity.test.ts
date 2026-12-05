@@ -65,3 +65,13 @@ group("currentUserId", () => {
     expect(currentUserId()).toBeNull();
   });
 });
+
+group("approval activity", () => {
+  const base = { id: 1, at: "2026-12-01T10:00:00Z", actor: "9", actor_name: "Boss", account_name: "", platform: "" as const };
+  it("describes submit, approve and send back", () => {
+    expect(describe({ ...base, action: "submitted", detail: {} })).toEqual(["Sent for approval"]);
+    expect(describe({ ...base, action: "approved", detail: { late: true, note: "ok" } }))
+      .toEqual(["Approved; its time had passed, so it goes out now", "Note: ok"]);
+    expect(describe({ ...base, action: "rejected", detail: { note: "Fix price" } })).toEqual(["Sent back: Fix price"]);
+  });
+});

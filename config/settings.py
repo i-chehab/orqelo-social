@@ -131,6 +131,7 @@ SPECTACULAR_SETTINGS = {
         "SnippetKindEnum": "apps.posts.models.Snippet.Kind",
         "ActivityActionEnum": "apps.posts.models.PostActivity.Action",
         "BulkActionEnum": ["cancel", "delete"],
+        "ApprovalEnum": "apps.posts.models.Post.Approval",
     },
 }
 

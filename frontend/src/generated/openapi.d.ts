@@ -228,14 +228,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Server feature switches the UI needs to know (none are secrets). */
+        /**
+         * @description Server feature switches the UI needs to know (none are secrets), and the
+         *     workspace's own settings.
+         */
         get: operations["v1_config_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Workspace settings. Only approvers may change them. */
+        patch: operations["v1_config_partial_update"];
         trace?: never;
     };
     "/api/v1/connect/{provider}/": {
@@ -356,6 +360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/{id}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Approve a post waiting for approval (or one rejected earlier). If its
+         *     time has passed it goes out now.
+         */
+        post: operations["v1_posts_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/posts/{id}/cancel/": {
         parameters: {
             query?: never;
@@ -382,6 +406,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["v1_posts_publish_now_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posts/{id}/reject/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send a waiting post back to its author with a note. */
+        post: operations["v1_posts_reject_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -528,9 +569,12 @@ export interface components {
          *     * `published` - Published
          *     * `in_inbox` - In Inbox
          *     * `failed` - Failed
+         *     * `submitted` - Submitted
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
          * @enum {string}
          */
-        ActivityActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
+        ActivityActionEnum: "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed" | "submitted" | "approved" | "rejected";
         Analytics: {
             /** Format: date-time */
             from: string;
@@ -549,6 +593,17 @@ export interface components {
             best_times_basis: number;
             timezone: string;
         };
+        /**
+         * @description * `` - Not needed
+         *     * `pending` - Pending
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         * @enum {string}
+         */
+        ApprovalEnum: "pending" | "approved" | "rejected";
+        ApproveInput: {
+            note?: string;
+        };
         Attention: {
             /** @description posts with a failed account in the last 7 days */
             failed_posts: number;
@@ -556,6 +611,10 @@ export interface components {
             reconnect: {
                 [key: string]: unknown;
             }[];
+            /** @description posts waiting for approval (0 for people who can't approve) */
+            approvals: number;
+            /** @description this user's posts sent back, last 7 days */
+            rejected: number;
             total: number;
         };
         BestTime: {
@@ -566,6 +625,8 @@ export interface components {
             /** Format: double */
             avg_engagement: number;
         };
+        /** @enum {unknown} */
+        BlankEnum: "";
         /**
          * @description * `cancel` - cancel
          *     * `delete` - delete
@@ -714,6 +775,9 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["SocialAccount"][];
         };
+        PatchedConfigUpdate: {
+            require_approval?: boolean;
+        };
         PatchedPost: {
             readonly id?: number;
             format?: components["schemas"]["PostFormatEnum"];
@@ -723,10 +787,16 @@ export interface components {
             readonly media?: components["schemas"]["MediaAsset"][];
             readonly targets?: components["schemas"]["PostTarget"][];
             readonly created_by?: string;
+            readonly created_by_name?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+            readonly approval?: components["schemas"]["ApprovalEnum"] | components["schemas"]["BlankEnum"];
+            readonly approval_by_name?: string;
+            /** Format: date-time */
+            readonly approval_at?: string | null;
+            readonly approval_note?: string;
             account_ids?: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -782,10 +852,16 @@ export interface components {
             readonly media: components["schemas"]["MediaAsset"][];
             readonly targets: components["schemas"]["PostTarget"][];
             readonly created_by: string;
+            readonly created_by_name: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            readonly approval: components["schemas"]["ApprovalEnum"] | components["schemas"]["BlankEnum"];
+            readonly approval_by_name: string;
+            /** Format: date-time */
+            readonly approval_at: string | null;
+            readonly approval_note: string;
             account_ids: number[];
             media_ids?: number[];
             /** @description Per-account options keyed by account id, e.g. {"12": {"share_to_feed": true}} */
@@ -856,6 +932,10 @@ export interface components {
          * @enum {string}
          */
         PostTargetStatusEnum: "draft" | "scheduled" | "queued" | "publishing" | "processing" | "published" | "in_inbox" | "failed" | "cancelled";
+        RejectInput: {
+            /** @description What to change; the author sees it */
+            note: string;
+        };
         RetryInput: {
             /** @description Only these failed targets; default all failed */
             target_ids?: number[];
@@ -868,6 +948,10 @@ export interface components {
             ai_captions: boolean;
             /** @description The business time zone, or "" if Orqelo sent none */
             timezone: string;
+            require_approval: boolean;
+            /** @description Orqelo sends the user's permissions, so approval can be required */
+            approvals_supported: boolean;
+            can_approve: boolean;
         };
         Slot: {
             weekday: number;
@@ -1268,6 +1352,31 @@ export interface operations {
             };
         };
     };
+    v1_config_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedConfigUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedConfigUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedConfigUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConfig"];
+                };
+            };
+        };
+    };
     v1_connect_create: {
         parameters: {
             query?: never;
@@ -1417,6 +1526,7 @@ export interface operations {
             query?: {
                 /** @description has a target on this account */
                 account?: number;
+                approval?: "approved" | "pending" | "rejected";
                 /** @description scheduled_at >= from */
                 from?: string;
                 /** @description A page number within the paginated result set. */
@@ -1594,6 +1704,34 @@ export interface operations {
             };
         };
     };
+    v1_posts_approve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApproveInput"];
+                "multipart/form-data": components["schemas"]["ApproveInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+        };
+    };
     v1_posts_cancel_create: {
         parameters: {
             query?: never;
@@ -1627,6 +1765,34 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+        };
+    };
+    v1_posts_reject_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["RejectInput"];
+                "multipart/form-data": components["schemas"]["RejectInput"];
+            };
+        };
         responses: {
             200: {
                 headers: {

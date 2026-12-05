@@ -15,8 +15,12 @@ class Command(BaseCommand):
         parser.add_argument("--user", default="dev-user")
         parser.add_argument("--name", default="Dev Tenant")
         parser.add_argument("--hours", type=int, default=12)
+        parser.add_argument("--user-name", default="", help="display name (user_name claim)")
+        parser.add_argument("--perms", default=None,
+                            help='comma-separated, e.g. "social_studio:read,social_studio:write"; '
+                                 "omit to send no perms claim (everyone can approve)")
 
-    def handle(self, *args, tenant, user, name, hours, **opts):
+    def handle(self, *args, tenant, user, name, hours, user_name, perms, **opts):
         if not settings.DEBUG:
             raise CommandError("dev_token only runs with DJANGO_DEBUG=true.")
         cfg = settings.ORQELO_JWT
@@ -25,4 +29,8 @@ class Command(BaseCommand):
             "iss": cfg["ISSUER"], "aud": cfg["AUDIENCE"],
             "exp": int(time.time()) + hours * 3600,
         }
+        if user_name:
+            claims["user_name"] = user_name
+        if perms is not None:
+            claims["perms"] = [p.strip() for p in perms.split(",") if p.strip()]
         self.stdout.write(jwt.encode(claims, cfg["KEY"], algorithm=cfg["ALGORITHM"]))

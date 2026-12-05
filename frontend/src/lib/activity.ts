@@ -55,6 +55,15 @@ export function describe(a: PostActivity): string[] {
       return [t("Sent to the TikTok inbox of {account}", { account: a.account_name })];
     case "failed":
       return [t("Failed on {account}", { account: a.account_name })];
+    case "submitted":
+      return [when ? t("Sent for approval, for {when}", { when }) : t("Sent for approval")];
+    case "approved": {
+      const lines = [d.late ? t("Approved; its time had passed, so it goes out now") : t("Approved")];
+      if (d.note) lines.push(t("Note: {note}", { note: d.note }));
+      return lines;
+    }
+    case "rejected":
+      return [t("Sent back: {note}", { note: d.note ?? "" })];
     default:
       return [a.action];
   }

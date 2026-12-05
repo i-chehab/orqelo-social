@@ -4,7 +4,7 @@ import { api, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
-import { hasBusinessTimeZone } from "../lib/config";
+import { hasBusinessTimeZone, serverConfig } from "../lib/config";
 import { browserTimeZone, timeZone as businessTz } from "../lib/tz";
 
 const browserTz = browserTimeZone;
@@ -36,6 +36,19 @@ onMounted(async () => {
 
 function errorText(e: unknown): string {
   return e instanceof ApiError ? ApiError.summarize(e.status, e.fields) : (e as Error).message;
+}
+
+const approvalBusy = ref(false);
+async function setApproval(on: boolean) {
+  approvalBusy.value = true;
+  try {
+    serverConfig.value = await api.updateConfig({ require_approval: on });
+    toast(on ? t("Posts by people who can't approve now wait for an approver.") : t("Approval turned off. Posts already waiting still need approving."), "good", 6000);
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  } finally {
+    approvalBusy.value = false;
+  }
 }
 
 async function addSnip() {
@@ -163,6 +176,17 @@ async function save() {
         </div>
       </div>
       <p class="hint">{{ $tn(total, "{n} posting time per week.", "{n} posting times per week.") }}</p>
+    </section>
+
+    <section v-if="serverConfig?.approvals_supported" class="card block stack">
+      <h2>{{ $t("Approval") }}</h2>
+      <label class="check">
+        <input type="checkbox" :checked="serverConfig.require_approval" :disabled="!serverConfig.can_approve || approvalBusy"
+               @change="setApproval(($event.target as HTMLInputElement).checked)" />
+        {{ $t("Posts need approval before they go out") }}
+      </label>
+      <p class="hint">{{ $t("When on, posts scheduled by people without approval rights wait until an approver (Orqelo role with Social Studio approve) approves them. Approvers' own posts go out as scheduled.") }}</p>
+      <p v-if="!serverConfig.can_approve" class="hint">{{ $t("Only approvers can change this.") }}</p>
     </section>
 
     <section class="card block stack">

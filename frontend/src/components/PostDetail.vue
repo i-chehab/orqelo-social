@@ -11,6 +11,7 @@ import { toast } from "../lib/toast";
 import PlatformLabel from "./PlatformLabel.vue";
 import StatusBadge from "./StatusBadge.vue";
 import { vDialog } from "../lib/dialog";
+import { isApprover, needsApproval } from "../lib/config";
 
 const props = defineProps<{ post: Post }>();
 const emit = defineEmits<{ close: []; changed: [post: Post | null] }>();
@@ -38,7 +39,16 @@ const cancellable = computed(() => props.post.targets.some((t) => ["draft", "sch
 const failed = computed(() => props.post.targets.filter((t) => t.status === "failed"));
 // Publish now re-sends every account, so only offer it when nothing failed
 // (failed accounts get their own retry, which leaves the others alone).
-const canPublishNow = computed(() => editable.value && !failed.value.length);
+const canPublishNow = computed(() => editable.value && !failed.value.length && !needsApproval.value);
+const rejecting = ref(false);
+const note = ref("");
+const approve = () => run(() => api.posts.approve(props.post.id), t("Approved."));
+async function reject() {
+  if (!note.value.trim()) return;
+  await run(() => api.posts.reject(props.post.id, note.value.trim()), t("Sent back to the author."));
+  rejecting.value = false;
+  note.value = "";
+}
 // The worker stopped mid-call: the platform may have posted it already.
 const MAYBE_SENT = "Worker stopped mid-publish";
 
@@ -83,6 +93,38 @@ function remove() {
       </header>
 
       <div class="body stack">
+        <div v-if="post.approval === 'pending'" class="approval warn" role="status">
+          <p>
+            <b>{{ $t("Waiting for approval") }}</b>
+            <span v-if="post.created_by_name"> · {{ $t("from {name}", { name: post.created_by_name }) }}</span>
+          </p>
+          <p class="muted">{{ $t("It won't go out until someone who can approve posts approves it.") }}</p>
+          <div v-if="isApprover" class="row">
+            <button class="btn primary sm" :disabled="busy" @click="approve">{{ $t("Approve") }}</button>
+            <button class="btn sm" :disabled="busy" @click="rejecting = !rejecting">{{ $t("Send back") }}</button>
+          </div>
+          <div v-if="rejecting" class="stack">
+            <label class="field">
+              <span>{{ $t("What should change?") }}</span>
+              <textarea v-model="note" class="input" rows="2" maxlength="1000" dir="auto" />
+            </label>
+            <div class="row">
+              <button class="btn sm danger" :disabled="busy || !note.trim()" @click="reject">{{ $t("Send back") }}</button>
+              <button class="btn ghost sm" @click="rejecting = false">{{ $t("Cancel") }}</button>
+            </div>
+          </div>
+        </div>
+        <div v-else-if="post.approval === 'rejected'" class="approval bad" role="status">
+          <p><b>{{ $t("Sent back") }}</b><span v-if="post.approval_by_name"> · {{ post.approval_by_name }}</span></p>
+          <p dir="auto">{{ post.approval_note }}</p>
+          <p class="muted">{{ $t("Edit the post and save it to send it for approval again.") }}</p>
+          <div v-if="isApprover" class="row">
+            <button class="btn sm" :disabled="busy" @click="approve">{{ $t("Approve anyway") }}</button>
+          </div>
+        </div>
+        <p v-else-if="post.approval === 'approved' && post.approval_by_name" class="muted small">
+          {{ $t("Approved by {name}", { name: post.approval_by_name }) }}
+        </p>
         <div v-if="post.media.length" class="media">
           <template v-for="m in post.media" :key="m.id">
             <video v-if="m.kind === 'video'" :src="m.public_url" muted preload="metadata" />
@@ -189,4 +231,9 @@ function remove() {
 .ev-err { color: var(--bad); word-break: break-word; }
 .ev-meta { font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
 .foot { display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.approval { border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.approval p { margin: 0; }
+.approval.warn { background: var(--warn-soft); }
+.approval.bad { background: var(--bad-soft); }
+.small { font-size: 12.5px; }
 </style>

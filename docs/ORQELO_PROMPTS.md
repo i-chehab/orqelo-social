@@ -307,6 +307,39 @@ Report: files, gates, screenshots, and a list of every reference feature with
 "ported / changed / dropped (why)".
 ```
 
+## Follow-up A — approvals (servers-backend), after prompts 1–3 are merged
+
+Social Studio can hold posts for approval, but only once Orqelo says who may
+approve. Until then the setting is hidden and nothing changes.
+
+```
+Social Studio now supports approval before publishing. Orqelo needs to send
+who can approve, and alert people. Commits need my OK.
+
+1. New permission social_studio:approve (same pattern as the other three:
+   seededRoleGrants, migration for global and per-tenant roles, RBAC matrix).
+   Grants: super_admin, admin/Tenant Admin yes; user/Member and agent no.
+2. In the Social Studio proxy's token, add the claim
+     perms: the user's social_studio:* permissions, as a JSON array of strings,
+            e.g. ["social_studio:read","social_studio:write","social_studio:approve"]
+   Always send it (an empty array is fine). Extend the exact-claim-set test.
+3. In the Social Studio webhook receiver, handle three new event types (today
+   they're ignored with 200). Body data: post_id, author_id (Orqelo user id,
+   string), author_name, caption_preview, scheduled_at, platforms; post.approved
+   and post.rejected also carry approver_name and note.
+     post.approval_requested -> in-app + email to users holding
+                                social_studio:approve in that tenant
+                                ("<author> sent a post for approval")
+     post.rejected           -> in-app + email to author_id only
+                                ("Your post was sent back: <note>")
+     post.approved           -> in-app to author_id only
+   Same DedupKey scheme (event id + user id), same text caps and HTML escaping,
+   SendEmailForUser, en + ar strings. Link to /social-studio/posts?open=<post_id>.
+4. Tests for each type, including: an author who isn't in the tenant any more
+   gets nothing and the event still returns 200.
+Run the usual gates (RBAC-001/002/007, census, secret inventory, i18n coverage).
+```
+
 ## Later (after the replace-vs-add-on decision)
 - **Prompt 5 — Plan limits, billing and tenant lifecycle**: map plans to the
   `limits` claim; if it's a paid add-on, the Stripe item + the missing webhook

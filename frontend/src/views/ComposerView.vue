@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { api, ApiError, type Snippet, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount, type TikTokCreatorInfo } from "../api";
 import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } from "../lib/tiktok";
-import { hasBusinessTimeZone, serverConfig } from "../lib/config";
+import { hasBusinessTimeZone, serverConfig, needsApproval } from "../lib/config";
 import { timeZone } from "../lib/tz";
 import { insertSnippet } from "../lib/snippets";
 import PlatformLabel from "../components/PlatformLabel.vue";
@@ -380,7 +380,9 @@ async function save(mode: "draft" | "schedule" | "now") {
     if (!props.id) createdId.value = post.id; // retries update this post instead of creating another
     if (mode === "now") post = await api.posts.publishNow(post.id);
     toast(
-      mode === "now" ? t("Publishing now.") : mode === "schedule" ? t("Scheduled.") : t("Draft saved."),
+      mode === "now" ? t("Publishing now.")
+        : mode === "schedule" ? (post.approval === "pending" ? t("Sent for approval.") : t("Scheduled."))
+          : t("Draft saved."),
       "good",
     );
     if (directPost.value && mode !== "draft")
@@ -757,12 +759,13 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             </template>
             <template v-else>{{ $t("By posting, you agree to TikTok's Music Usage Confirmation.") }}</template>
           </p>
+          <p v-if="needsApproval" class="hint approval-hint">{{ $t("An approver checks posts before they go out. Scheduling sends this one for approval.") }}</p>
           <button class="btn primary" :disabled="!canSend || !when" @click="save('schedule')">
-            {{ busy ? $t("Saving…") : $t("Schedule") }}
+            {{ busy ? $t("Saving…") : needsApproval ? $t("Submit for approval") : $t("Schedule") }}
           </button>
           <button class="btn" :disabled="!canSend" :title="$t('Next free posting time from Settings')" @click="addToQueue">{{ $t("Add to queue") }}</button>
           <div class="row">
-            <button class="btn grow" :disabled="!canSend" @click="save('now')">{{ $t("Publish now") }}</button>
+            <button v-if="!needsApproval" class="btn grow" :disabled="!canSend" @click="save('now')">{{ $t("Publish now") }}</button>
             <button class="btn grow" :disabled="!canDraft" @click="save('draft')">{{ $t("Save draft") }}</button>
           </div>
           <p v-if="uploading" class="hint">{{ $t("Waiting for uploads to finish…") }}</p>
@@ -877,4 +880,5 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .cover { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
 .cover video { width: 72px; height: 128px; object-fit: cover; border-radius: 6px; background: #111; flex: none; }
 .cover .field { flex: 1; }
+.approval-hint { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 6px; margin: 0; }
 </style>

@@ -12,14 +12,17 @@ import { weekdayName } from "../lib/slots";
 import { toast } from "../lib/toast";
 import { attention, refreshAttention } from "../lib/attention";
 import { t, tn } from "../i18n";
+import { serverConfig } from "../lib/config";
 
 const route = useRoute();
 const router = useRouter();
 
 type View = "calendar" | "list";
-type Tab = "upcoming" | "drafts" | "failed" | "published" | "inbox";
-const TABS: { id: Tab; label: string; params: { status?: TargetStatus; unscheduled?: boolean } }[] = [
+type Tab = "upcoming" | "approval" | "returned" | "drafts" | "failed" | "published" | "inbox";
+const ALL_TABS: { id: Tab; label: string; params: { status?: TargetStatus; unscheduled?: boolean; approval?: "pending" | "rejected" } }[] = [
   { id: "upcoming", label: "Scheduled", params: { status: "scheduled" } },
+  { id: "approval", label: "Waiting for approval", params: { approval: "pending" } },
+  { id: "returned", label: "Sent back", params: { approval: "rejected" } },
   { id: "drafts", label: "Drafts", params: { unscheduled: true } },
   { id: "failed", label: "Failed", params: { status: "failed" } },
   { id: "inbox", label: "In app inbox", params: { status: "in_inbox" } },
@@ -28,7 +31,11 @@ const TABS: { id: Tab; label: string; params: { status?: TargetStatus; unschedul
 const WEEKDAYS = computed(() => Array.from({ length: 7 }, (_, i) => weekdayName(i, "short")));
 
 const view = computed<View>(() => (route.query.view === "list" ? "list" : "calendar"));
-const tab = computed<Tab>(() => (TABS.some((t) => t.id === route.query.tab) ? (route.query.tab as Tab) : "upcoming"));
+// Approval tabs only where approval is in use (or something is still waiting).
+const TABS = computed(() => ALL_TABS.filter((x) =>
+  !["approval", "returned"].includes(x.id) || serverConfig.value?.require_approval
+  || (x.id === "approval" ? !!attention.value?.approvals : !!attention.value?.rejected)));
+const tab = computed<Tab>(() => (ALL_TABS.some((t) => t.id === route.query.tab) ? (route.query.tab as Tab) : "upcoming"));
 const month = ref(startOfMonth(todayIn()));
 const posts = ref<Post[]>([]);
 const loading = ref(false);
@@ -60,6 +67,10 @@ function overall(p: Post): TargetStatus {
   return order.find((s) => p.targets.some((t) => t.status === s)) ?? "draft";
 }
 
+function approvalText(p: Post): string {
+  return p.approval === "pending" ? t("Waiting for approval") : p.approval === "rejected" ? t("Sent back") : "";
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
@@ -70,7 +81,7 @@ async function load() {
       const to = startOfDayIn(new Date(grid[41].getFullYear(), grid[41].getMonth(), grid[41].getDate() + 1));
       posts.value = (await api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 })).results;
     } else {
-      const t = TABS.find((x) => x.id === tab.value)!;
+      const t = ALL_TABS.find((x) => x.id === tab.value)!;
       const filters = { q: search.value.trim() || undefined, account: accountFilter.value || undefined };
       posts.value = (await api.posts.list({ ...t.params, ...filters, page_size: 100 })).results;
       picked.value = picked.value.filter((id) => posts.value.some((p) => p.id === id));
@@ -244,6 +255,14 @@ onMounted(async () => {
         {{ $tn(attention.failed_posts, "{n} post failed in the last 7 days.", "{n} posts failed in the last 7 days.") }}
         <RouterLink :to="{ name: 'posts', query: { view: 'list', tab: 'failed' } }">{{ $t("Review and retry") }}</RouterLink>
       </span>
+      <span v-if="attention.approvals">
+        {{ $tn(attention.approvals, "{n} post is waiting for your approval.", "{n} posts are waiting for your approval.") }}
+        <RouterLink :to="{ name: 'posts', query: { view: 'list', tab: 'approval' } }">{{ $t("Review") }}</RouterLink>
+      </span>
+      <span v-if="attention.rejected">
+        {{ $tn(attention.rejected, "{n} of your posts was sent back.", "{n} of your posts were sent back.") }}
+        <RouterLink :to="{ name: 'posts', query: { view: 'list', tab: 'returned' } }">{{ $t("See why") }}</RouterLink>
+      </span>
       <span v-if="attention.reconnect.length">
         {{ $tn(attention.reconnect.length, "{n} account needs reconnecting:", "{n} accounts need reconnecting:") }}
         {{ attention.reconnect.map((a) => a.display_name || a.platform).join(", ") }}.
@@ -274,10 +293,11 @@ onMounted(async () => {
           <span class="num">{{ d.getDate() }}</span>
           <button
             v-for="p in byDay.get(calendarKey(d)) ?? []" :key="p.id"
-            class="ev" :class="[STATUS_TONE[overall(p)], { movable: movable(p) }]" :title="p.caption"
+            class="ev" :class="[STATUS_TONE[overall(p)], { movable: movable(p), waiting: p.approval === 'pending', returned: p.approval === 'rejected' }]"
+            :title="approvalText(p) ? `${approvalText(p)} · ${p.caption}` : p.caption"
             :draggable="movable(p)" @dragstart="onDragStart($event, p)" @dragend="dragging = null; dropDay = null"
             :data-post-id="p.id"
-            :aria-label="`${fmtDateTime(p.scheduled_at!)} · ${p.caption || $t(FORMAT_LABELS[p.format])}`"
+            :aria-label="[fmtDateTime(p.scheduled_at!), approvalText(p), p.caption || $t(FORMAT_LABELS[p.format])].filter(Boolean).join(' · ')"
             :aria-keyshortcuts="movable(p) ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined"
             @keydown="onEventKey($event, p)"
             @click="select(p)"
@@ -329,7 +349,8 @@ onMounted(async () => {
               </span>
             </span>
             <span class="fmt muted">{{ $t(FORMAT_LABELS[p.format]) }}</span>
-            <StatusBadge :status="overall(p)" />
+            <span v-if="approvalText(p)" class="badge-ap" :class="p.approval">{{ approvalText(p) }}</span>
+            <StatusBadge v-else :status="overall(p)" />
           </button>
         </li>
       </ul>
@@ -408,4 +429,9 @@ onMounted(async () => {
 .bulkbar { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--line); min-height: 44px; }
 .rows li.pickable { display: flex; align-items: center; gap: 4px; padding-inline-start: 14px; }
 .rows li.pickable .rowbtn { flex: 1; }
+.ev.waiting { outline: 1px dashed var(--warn); outline-offset: -1px; }
+.ev.returned { outline: 1px dashed var(--bad); outline-offset: -1px; }
+.badge-ap { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge-ap.pending { background: var(--warn-soft); color: var(--warn); }
+.badge-ap.rejected { background: var(--bad-soft); color: var(--bad); }
 </style>

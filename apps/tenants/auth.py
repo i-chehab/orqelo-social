@@ -7,6 +7,10 @@ Expected claims:
     user_name - the user's display name (optional; shown in post activity)
     tz - the business's IANA time zone, e.g. "Asia/Beirut" (optional; the
          calendar, composer, queue and CSV import use it)
+    perms - the user's social_studio:* permissions (optional), e.g.
+            ["social_studio:read", "social_studio:write", "social_studio:approve"].
+            Absent = unknown: everyone counts as an approver and approval
+            can't be required.
     limits - plan limits (optional), e.g. {"accounts": 5, "posts_per_month": 300,
              "ai_captions_per_month": 100}; a missing key means unlimited
     iss, aud, exp - standard
@@ -38,6 +42,18 @@ class OrqeloPrincipal:
     user_id: str
     tenant: Tenant
     user_name: str = ""
+    perms: frozenset[str] | None = None  # None = Orqelo didn't say
+
+    APPROVE = "social_studio:approve"
+
+    @property
+    def can_approve(self) -> bool:
+        return self.perms is None or self.APPROVE in self.perms
+
+    @property
+    def approval_enforced(self) -> bool:
+        """Posts by this user must wait for an approver."""
+        return self.tenant.require_approval and not self.can_approve
 
     is_authenticated = True
     is_anonymous = False
@@ -86,9 +102,11 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
         if changed:
             tenant.save(update_fields=changed)
         user_name = claims.get("user_name")
+        perms = claims.get("perms")
         return OrqeloPrincipal(
             user_id=str(claims["sub"]), tenant=tenant,
             user_name=user_name[:150] if isinstance(user_name, str) else "",
+            perms=frozenset(p for p in perms if isinstance(p, str)) if isinstance(perms, list) else None,
         ), claims
 
     def authenticate_header(self, request):

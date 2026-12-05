@@ -13,6 +13,9 @@ class Tenant(models.Model):
     # The business's IANA time zone, from Orqelo's "tz" claim; "" = unknown
     # (the UI then uses the browser's).
     timezone = models.CharField(max_length=64, blank=True)
+    # Posts scheduled by people without social_studio:approve wait for an
+    # approver before they go out. Only works when Orqelo sends the perms claim.
+    require_approval = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

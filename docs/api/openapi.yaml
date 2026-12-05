@@ -434,9 +434,36 @@ paths:
   /api/v1/config/:
     get:
       operationId: v1_config_retrieve
-      description: Server feature switches the UI needs to know (none are secrets).
+      description: |-
+        Server feature switches the UI needs to know (none are secrets), and the
+        workspace's own settings.
       tags:
       - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerConfig'
+          description: ''
+    patch:
+      operationId: v1_config_partial_update
+      description: Workspace settings. Only approvers may change them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConfigUpdate'
       security:
       - OrqeloJWT: []
       responses:
@@ -617,6 +644,14 @@ paths:
         schema:
           type: integer
         description: has a target on this account
+      - in: query
+        name: approval
+        schema:
+          type: string
+          enum:
+          - approved
+          - pending
+          - rejected
       - in: query
         name: from
         schema:
@@ -815,6 +850,41 @@ paths:
                 items:
                   $ref: '#/components/schemas/PostActivity'
           description: ''
+  /api/v1/posts/{id}/approve/:
+    post:
+      operationId: v1_posts_approve_create
+      description: |-
+        Approve a post waiting for approval (or one rejected earlier). If its
+        time has passed it goes out now.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApproveInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApproveInput'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
   /api/v1/posts/{id}/cancel/:
     post:
       operationId: v1_posts_cancel_create
@@ -848,6 +918,40 @@ paths:
         required: true
       tags:
       - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+  /api/v1/posts/{id}/reject/:
+    post:
+      operationId: v1_posts_reject_create
+      description: Send a waiting post back to its author with a note.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RejectInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RejectInput'
+        required: true
       security:
       - OrqeloJWT: []
       responses:
@@ -1178,6 +1282,9 @@ components:
       - published
       - in_inbox
       - failed
+      - submitted
+      - approved
+      - rejected
       type: string
       description: |-
         * `created` - Created
@@ -1188,6 +1295,9 @@ components:
         * `published` - Published
         * `in_inbox` - In Inbox
         * `failed` - Failed
+        * `submitted` - Submitted
+        * `approved` - Approved
+        * `rejected` - Rejected
     Analytics:
       type: object
       properties:
@@ -1224,6 +1334,23 @@ components:
       - timezone
       - to
       - totals
+    ApprovalEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `` - Not needed
+        * `pending` - Pending
+        * `approved` - Approved
+        * `rejected` - Rejected
+    ApproveInput:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 1000
     Attention:
       type: object
       properties:
@@ -1236,11 +1363,19 @@ components:
             type: object
             additionalProperties: {}
           description: accounts needing reconnect
+        approvals:
+          type: integer
+          description: posts waiting for approval (0 for people who can't approve)
+        rejected:
+          type: integer
+          description: this user's posts sent back, last 7 days
         total:
           type: integer
       required:
+      - approvals
       - failed_posts
       - reconnect
+      - rejected
       - total
     BestTime:
       type: object
@@ -1260,6 +1395,9 @@ components:
       - hour
       - posts
       - weekday
+    BlankEnum:
+      enum:
+      - ''
     BulkActionEnum:
       enum:
       - cancel
@@ -1551,6 +1689,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SocialAccount'
+    PatchedConfigUpdate:
+      type: object
+      properties:
+        require_approval:
+          type: boolean
     PatchedPost:
       type: object
       properties:
@@ -1578,6 +1721,9 @@ components:
         created_by:
           type: string
           readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -1585,6 +1731,22 @@ components:
         updated_at:
           type: string
           format: date-time
+          readOnly: true
+        approval:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        approval_by_name:
+          type: string
+          readOnly: true
+        approval_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approval_note:
+          type: string
           readOnly: true
         account_ids:
           type: array
@@ -1697,6 +1859,9 @@ components:
         created_by:
           type: string
           readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -1704,6 +1869,22 @@ components:
         updated_at:
           type: string
           format: date-time
+          readOnly: true
+        approval:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ApprovalEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        approval_by_name:
+          type: string
+          readOnly: true
+        approval_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approval_note:
+          type: string
           readOnly: true
         account_ids:
           type: array
@@ -1738,8 +1919,13 @@ components:
           description: 'Alt text per image, keyed by media id. Read: the stored values.'
       required:
       - account_ids
+      - approval
+      - approval_at
+      - approval_by_name
+      - approval_note
       - created_at
       - created_by
+      - created_by_name
       - id
       - media
       - targets
@@ -1882,6 +2068,15 @@ components:
         * `in_inbox` - In Inbox
         * `failed` - Failed
         * `cancelled` - Cancelled
+    RejectInput:
+      type: object
+      properties:
+        note:
+          type: string
+          description: What to change; the author sees it
+          maxLength: 1000
+      required:
+      - note
     RetryInput:
       type: object
       properties:
@@ -1906,10 +2101,20 @@ components:
         timezone:
           type: string
           description: The business time zone, or "" if Orqelo sent none
+        require_approval:
+          type: boolean
+        approvals_supported:
+          type: boolean
+          description: Orqelo sends the user's permissions, so approval can be required
+        can_approve:
+          type: boolean
       required:
       - ai_captions
       - analytics_meta
+      - approvals_supported
+      - can_approve
       - linkedin_organizations
+      - require_approval
       - tiktok_direct_post
       - tiktok_photos
       - timezone

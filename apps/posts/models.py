@@ -35,10 +35,24 @@ class Post(models.Model):
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="posts")
     created_by = models.CharField(max_length=64)  # Orqelo user ID
+    created_by_name = models.CharField(max_length=150, blank=True)  # from the token, at the time
     format = models.CharField(max_length=20, choices=Format.choices, default=Format.FEED)
     caption = models.TextField(blank=True)
     media = models.ManyToManyField(MediaAsset, through="PostMedia", blank=True)
     scheduled_at = models.DateTimeField(null=True, blank=True)  # null = draft
+
+    class Approval(models.TextChoices):
+        NONE = "", "Not needed"
+        PENDING = "pending"    # scheduled by someone who can't approve; targets stay drafts
+        APPROVED = "approved"
+        REJECTED = "rejected"  # approval_note says why; the author edits and saves to resubmit
+
+    approval = models.CharField(max_length=10, choices=Approval.choices, blank=True, default="",
+                                db_index=True)
+    approval_by = models.CharField(max_length=64, blank=True)       # approver's Orqelo user ID
+    approval_by_name = models.CharField(max_length=150, blank=True)
+    approval_at = models.DateTimeField(null=True, blank=True)
+    approval_note = models.CharField(max_length=1000, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -112,6 +126,9 @@ class PostActivity(models.Model):
         PUBLISHED = "published"      # per account; detail: url?
         IN_INBOX = "in_inbox"        # per account (TikTok inbox)
         FAILED = "failed"            # per account; detail: error
+        SUBMITTED = "submitted"      # sent for approval; detail: scheduled_at
+        APPROVED = "approved"        # detail: note?, late? (time had passed: goes out now)
+        REJECTED = "rejected"        # detail: note
 
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="activity")
     at = models.DateTimeField(auto_now_add=True, db_index=True)

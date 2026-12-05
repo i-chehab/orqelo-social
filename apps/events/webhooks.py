@@ -44,6 +44,7 @@ TARGET_FAILED = "post_target.failed"
 TARGET_IN_INBOX = "post_target.in_inbox"
 ACCOUNT_NEEDS_REAUTH = "account.needs_reauth"
 ACCOUNT_REMOVED = "account.removed"  # data["reason"]: platform_data_deletion
+# post.approval_requested / post.approved / post.rejected: see apps/posts/approval.py
 
 
 def enabled() -> bool:

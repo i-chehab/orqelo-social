@@ -111,12 +111,23 @@ export interface Post {
   /** Alt text per image, keyed by media id (only ones that have it). */
   media_alt: Record<string, string>;
   created_by: string;
+  /** Author's display name from Orqelo at the time; may be "". */
+  created_by_name: string;
   created_at: string;
   updated_at: string;
+  /** "" = no approval needed; pending posts don't go out until approved. */
+  approval: Approval;
+  approval_by_name: string;
+  approval_at: string | null;
+  /** Why it was sent back (or the approver's note). */
+  approval_note: string;
 }
 
+export type Approval = "" | "pending" | "approved" | "rejected";
+
 export type ActivityAction =
-  | "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed";
+  | "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed"
+  | "submitted" | "approved" | "rejected";
 
 export interface PostActivity {
   id: number;
@@ -139,6 +150,8 @@ export interface PostActivity {
     accounts?: string[];
     url?: string;
     error?: string;
+    note?: string;
+    late?: boolean;
   };
 }
 
@@ -146,6 +159,10 @@ export interface Attention {
   /** Posts with an account that failed in the last 7 days. */
   failed_posts: number;
   reconnect: { id: number; platform: Platform; display_name: string }[];
+  /** Posts waiting for approval (0 for people who can't approve). */
+  approvals: number;
+  /** This user's posts sent back in the last 7 days. */
+  rejected: number;
   total: number;
 }
 
@@ -178,6 +195,11 @@ export interface ServerConfig {
   ai_captions: boolean;
   /** The business time zone from Orqelo, or "" if none was sent. */
   timezone: string;
+  /** Posts by people who can't approve wait for an approver. */
+  require_approval: boolean;
+  /** Orqelo sends permissions, so approval can be turned on. */
+  approvals_supported: boolean;
+  can_approve: boolean;
 }
 
 export interface PostInput {
@@ -370,6 +392,7 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
+  updateConfig: (input: { require_approval: boolean }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
   snippets: {
     list: () => request<Snippet[]>("GET", "/api/v1/snippets/"),
@@ -395,7 +418,7 @@ export const api = {
       ),
   },
   posts: {
-    list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; q?: string; account?: number; page_size?: number; page?: number } = {}) =>
+    list: (params: { from?: string; to?: string; status?: TargetStatus; unscheduled?: boolean; q?: string; account?: number; approval?: Exclude<Approval, "">; page_size?: number; page?: number } = {}) =>
       request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),
     bulk: (action: "cancel" | "delete", ids: number[]) =>
       request<{ done: number[]; skipped: Record<string, string> }>("POST", "/api/v1/posts/bulk/", { action, ids }),
@@ -409,5 +432,7 @@ export const api = {
     retry: (id: number, targetIds?: number[]) =>
       request<Post>("POST", `/api/v1/posts/${id}/retry/`, targetIds ? { target_ids: targetIds } : {}),
     activity: (id: number) => request<PostActivity[]>("GET", `/api/v1/posts/${id}/activity/`),
+    approve: (id: number, note = "") => request<Post>("POST", `/api/v1/posts/${id}/approve/`, { note }),
+    reject: (id: number, note: string) => request<Post>("POST", `/api/v1/posts/${id}/reject/`, { note }),
   },
 };

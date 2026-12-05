@@ -56,6 +56,7 @@ function signOut() {
         <RouterLink to="/posts">
           {{ $t("Posts") }}
           <span v-if="attention?.failed_posts" class="badge-n" :title="$tn(attention.failed_posts, '{n} post failed recently', '{n} posts failed recently')">{{ attention.failed_posts }}</span>
+          <span v-if="attention?.approvals" class="badge-n warn" :title="$tn(attention.approvals, '{n} post waiting for approval', '{n} posts waiting for approval')">{{ attention.approvals }}</span>
         </RouterLink>
         <RouterLink to="/analytics">{{ $t("Analytics") }}</RouterLink>
         <RouterLink to="/media">{{ $t("Media") }}</RouterLink>
@@ -114,5 +115,6 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
   .toasts { inset-inline: 12px; }
 }
 .toast.bad { background: var(--bad); }
+.badge-n.warn { background: var(--warn); }
 .badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
 </style>
