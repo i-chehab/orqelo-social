@@ -165,11 +165,149 @@ When done, list files changed, gates run and results.
 
 ---
 
-## Later (after the replace-vs-add-on decision)
+## Prompt 4 — Dashboard views (tenant-dashboard), in three sessions
 
-- **Prompt 4 — Dashboard views** (tenant-dashboard): views, routes, nav, i18n
-  and an API service for `/api/social-studio/*`. I'll write it from this repo's
-  screens once prompt 1 is merged, so it matches the real proxy.
+The port is big, so it's split: **4a** foundation + Posts + Accounts, **4b**
+Composer + Media, **4c** Analytics, Import, Settings. Run them one after the
+other (each builds on the last), after prompt 1 is merged.
+
+Before 4a, put the reference implementation where the session can read it
+(it can't see this repo otherwise):
+
+```bash
+git clone https://github.com/i-chehab/orqelo-social ~/social-studio-ref   # or: git -C ~/social-studio-ref pull
+```
+
+### Prompt 4a — foundation, Posts, Accounts
+
+```
+Goal: Social Studio screens inside tenant-dashboard, talking to the backend
+proxy /api/social-studio/* (merged: feat/social-studio-proxy). This session
+builds the foundation, the Posts screens and Accounts. Commits need my OK.
+
+Reference implementation (read-only, do not copy its styling):
+~/social-studio-ref/frontend/src  (Vue 3 + TS; views/, components/, lib/, api.ts,
+i18n/ar.ts) and the API contract ~/social-studio-ref/docs/api/openapi.yaml.
+Its paths are /api/v1/<rest>; through Orqelo they are /api/social-studio/<rest>
+(same rest, same trailing slashes, same query strings).
+
+Port the behaviour, rebuild the UI with tenant-dashboard's own kit (radix-vue
+wrappers, Tailwind tokens, lucide icons), vue-i18n (en.json + ar.json under
+socialStudio.*), vue-query, and the existing API client (cookie auth, CSRF,
+X-Tenant-ID). Use logical Tailwind utilities (ms-/me-/ps-/pe-/start-/end-) so
+Arabic RTL works. The Arabic strings in ~/social-studio-ref/frontend/src/i18n/ar.ts
+are reviewed: reuse them.
+
+1. Feature + routes: views under src/views/social-studio/, routes /social-studio/*
+   via defineProtectedRoute with requiredFeature social_studio and permissions
+   social_studio:read (pages), :write (compose/edit actions), :accounts (Accounts
+   connect/disconnect). Nav section in src/config/navigation.ts. Hide write
+   buttons when the user lacks :write; hide connect/disconnect without :accounts.
+2. API service src/services/socialStudio/: generate types from openapi.yaml with
+   openapi-typescript into a generated file (add an npm script and a CI check that
+   it's current, like the reference's gen:api). Keep the reference's error shapes
+   (DRF field errors, {detail}, 409 on publishing posts, 429 throttles).
+3. Business time zone: port lib/tz.ts as is (it has tests; port them). All
+   calendar days, times shown and times sent use GET /config/ `timezone`, not the
+   browser's. Show the zone name next to times when it differs from the browser.
+4. Posts: calendar (month), list with search q / account / status filters and
+   bulk actions (POST /posts/bulk/), drawer with targets, retry, cancel,
+   publish-now and the activity timeline (GET /posts/{id}/activity/). Drag a
+   scheduled post to another day keeps its time of day (lib/tz sameTimeOnDay), and
+   Shift+arrow keys do the same from the keyboard (not Alt: Alt+arrows is browser
+   Back). The drawer is a modal: Esc closes, focus is trapped and returned.
+   Attention banner + nav badge from GET /attention/ (failed / in TikTok inbox /
+   needs reconnect in the last 7 days), polled every 60 s while visible.
+5. Accounts: list, usage (GET /usage/), connect via POST /connect/{provider}/
+   with return_url = absolute URL of the Accounts page, then window.location to
+   authorize_url. On return, read ?{provider}=connected&count=N&skipped=M or
+   ?{provider}=error&reason=... (see AccountsView.vue REASONS), toast, and strip
+   the query. Disconnect = DELETE /accounts/{id}/ (409 while a post is publishing:
+   show the message). Show needs_reauth accounts with a Reconnect button.
+   app.orqelo.com must be in Social Studio's ORQELO_RETURN_URL_HOSTS.
+6. Per-tenant localStorage keys (calendar/list view, filters) go in
+   TENANT_SCOPED_*_STORAGE_KEYS.
+7. Port the reference unit tests for what you ported (tz, activity, attention,
+   dates); add component tests in the repo's style. Run the dashboard's lint,
+   type check, i18n coverage and ONB/a11y gates.
+
+Out of scope here: Composer, Media, Analytics, Import, Settings (4b, 4c). Link
+"New post" to /social-studio/compose even though it lands in 4b.
+
+Report: files, gates, screenshots of calendar + drawer in en and ar, anything you
+couldn't match.
+```
+
+### Prompt 4b — Composer, Media
+
+```
+Continue the Social Studio port (4a merged). Same rules as 4a: reference in
+~/social-studio-ref/frontend/src, Orqelo's UI kit, vue-i18n socialStudio.*,
+logical Tailwind for RTL, commits need my OK.
+
+1. Media library (MediaView.vue, components/MediaLibrary.vue): upload with
+   progress (multipart POST /media/, up to 1 GB video, 8 MB image; JPEG/PNG/MP4/
+   MOV; the server re-measures and may answer 400), grid, kind/unused filters, delete (400 with a
+   detail when the file is used in a post). The picker is a modal (Esc, focus trap).
+2. Composer (ComposerView.vue + lib/compose.ts, platforms.ts, tiktok.ts,
+   media.ts, snippets.ts): port lib/ files with their tests unchanged in
+   behaviour. Keep ALL of these, they are platform rules, not style:
+   - Per-platform checks before scheduling (mediaSpecProblem/checkPlatform):
+     Instagram JPEG only, image ratio 4:5..1.91:1, reels 3 s-15 min/300 MB,
+     stories 3-60 s/100 MB; Facebook reels >= 540x960; caption limits.
+   - TikTok (required by TikTok's direct-post audit): show the creator's
+     nickname/avatar from GET /accounts/{id}/tiktok-creator/ before posting;
+     privacy level has NO default and must be picked from the creator's
+     allowed options; comments/duet/stitch default OFF and are disabled when the
+     creator has them off; max video duration from creator info; commercial
+     content toggle with "Your brand" / "Branded content" and the label TikTok
+     will show; branded content can't be private; the consent sentence (Music Usage
+     Confirmation, plus the Branded Content Policy link when branded content is
+     on), worded as in ComposerView.vue.
+   - "Made with AI" checkbox (sends is_aigc / containsSyntheticMedia /
+     is_ai_generated via options).
+   - Alt text per image (media_alt); LinkedIn link posts need a title; Instagram
+     reel cover frame slider (cover_ms) for reels and single-video feed posts.
+   - Saved text (snippets) menu; AI captions (POST /ai/captions/; 503 detail is
+     user-facing, e.g. budget used up / not turned on).
+   - Schedule in the business time zone, "next free slot" from GET /queue/next/,
+     preview per platform (components/PostPreview.vue).
+   - Editing a post that has started publishing is locked (the reference's
+     `locked`).
+3. Tests: port compose/tiktok/platforms/media tests; component tests for the
+   TikTok section (no default privacy, interactions off, consent text present).
+
+Report: files, gates, screenshots (composer en/ar, TikTok section), gaps.
+```
+
+### Prompt 4c — Analytics, Import, Settings
+
+```
+Finish the Social Studio port (4b merged). Same rules as before.
+
+1. Analytics (AnalyticsView.vue): 7/30/90-day ranges, totals per platform
+   (only metrics a platform reported; "not collected" for platforms without a
+   fetcher), top posts, Best times card (GET /analytics/ best_times in the
+   business time zone, with its "not enough posts" state), Export CSV
+   (GET /analytics/export/ -> download the blob with the server's filename).
+2. Import (ImportView.vue + lib/csv.ts): CSV bulk import with the preview and
+   per-row errors from POST /import/ (commit=false previews, then commit=true), time zone defaulting to the
+   business zone.
+3. Settings (SettingsView.vue): posting queue slots (GET/PUT /queue/slots/),
+   saved text (snippets CRUD), business time zone display (it comes from the
+   tenant's Orqelo settings; link there instead of editing it here).
+4. Remove anything left from the reference that doesn't apply inside Orqelo
+   (its own token handling, VITE_DEV_TOKEN, standalone login screen).
+5. Full pass: i18n coverage (en + ar) for socialStudio.*, a11y gate, RTL
+   screenshots of every Social Studio page, and a short e2e (Playwright or the
+   repo's tool) that opens each page with the feature granted and checks it
+   renders without console errors.
+
+Report: files, gates, screenshots, and a list of every reference feature with
+"ported / changed / dropped (why)".
+```
+
+## Later (after the replace-vs-add-on decision)
 - **Prompt 5 — Plan limits, billing and tenant lifecycle**: map plans to the
   `limits` claim; if it's a paid add-on, the Stripe item + the missing webhook
   sync + purchase UI; and the suspend / resume / delete calls (integration plan
