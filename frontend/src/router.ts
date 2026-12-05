@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import AuthView from "./views/AuthView.vue";
-import { ready, signedIn, start } from "./lib/session";
+import { me, ready, signedIn, start } from "./lib/session";
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -30,6 +30,7 @@ export const router = createRouter({
     { path: "/problems", name: "problems", component: () => import("./views/ProblemsView.vue") },
     { path: "/activity", name: "activity", component: () => import("./views/ActivityView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
+    { path: "/staff", name: "staff", component: () => import("./views/StaffView.vue"), meta: { staff: true } },
   ],
 });
 
@@ -41,5 +42,6 @@ router.beforeEach(async (to) => {
     return true;
   }
   if (!signedIn.value) return { name: "login", query: to.fullPath !== "/posts" ? { next: to.fullPath } : {} };
+  if (to.meta.staff && !me.value?.is_staff) return "/posts";
   return true;
 });

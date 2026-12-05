@@ -103,16 +103,42 @@ link, a phone code or Google. Set in production:
 
 New workspaces get a free trial (`STUDIO_TRIAL_DAYS`, the `STUDIO_TRIAL_PLAN`
 plan's limits). When it ends the workspace is read-only and nothing is
-published until a plan is active. Plans (name, price, limits) are edited in
-the Django admin (`/admin/`, Billing > Plans); the three starting plans are
-placeholders.
+published until a plan is active. The three starting plans are placeholders:
+set real names, prices and limits in the admin panel (below), Plans tab.
 
-When someone picks a plan in the app, an Upgrade request appears in the admin
-(and is emailed to `STUDIO_SALES_EMAIL`). After the payment arrives (OMT, Whish,
-bank transfer…), either use the request's action "Payment received: activate
-this plan for 1 month", or run:
+When someone picks a plan in the app, it shows up under Plan requests in the
+admin panel (and is emailed to `STUDIO_SALES_EMAIL`). After the payment
+arrives (OMT, Whish, bank transfer…), open the workspace, pick the plan and
+the months paid, and press "Payment received: switch on". Or run:
 
     python manage.py set_plan <workspace id> <plan code> --months 1
+
+### Admin panel (`/staff`)
+
+The page for whoever runs the product. Give yourself access once (sign up in
+the app first, with the email you'll use):
+
+    python manage.py make_staff you@example.com          # --remove to take it away
+
+An "Admin panel" link then appears in the top bar. It has:
+
+- **Overview**: paying workspaces, trials, monthly revenue (the price of every
+  active plan, not money received), new workspaces, open plan requests, trials
+  ending and renewals due this week.
+- **Workspaces**: search by name, ID, email or phone; filter by status. Open
+  one to see its usage and people, switch a plan on after a payment, extend a
+  trial, cancel a plan (read-only, they can still export), or suspend it
+  (nobody signs in, nothing publishes; for abuse or disputes). Resuming marks
+  posts whose time passed as missed instead of sending them late.
+- **Plan requests**: open ones first; close one without changing the plan.
+- **People**: everyone with an account; block someone (signs them out
+  everywhere) or unblock.
+- **Plans**: edit names, prices and limits, add plans, hide one from the
+  plans page. New limits apply to every workspace on the plan at once.
+
+Plan changes show in the customer's activity log as done by the "Social
+Studio team", and every staff action is in the server log with the staff
+member's ID. The Django admin (`/admin/`) still works for anything else.
 
 Renewing extends from the current paid-until date. An hourly job moves
 unpaid workspaces to "payment due" (3 days' grace) and then "ended".

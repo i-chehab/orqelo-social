@@ -107,8 +107,9 @@ plan (`ai_captions_per_month`).
 
 ## 6. Plans and payments
 
-Manual for now. Plans live in the Django admin (`/admin/` → Billing → Plans).
-A workspace's limits come from its plan: `accounts`, `posts_per_month`,
+Manual for now. Plans, requests and workspaces are managed in the app's
+admin panel at `/staff` (see the runbook; give yourself access with
+`python manage.py make_staff <email>`). A workspace's limits come from its plan: `accounts`, `posts_per_month`,
 `ai_captions_per_month`, `seats`.
 
 | Setting | |
@@ -117,8 +118,8 @@ A workspace's limits come from its plan: `accounts`, `posts_per_month`,
 | `STUDIO_SALES_EMAIL` | Receives "Choose plan" requests |
 | `STUDIO_SALES_CONTACT` | Shown on the plans page (WhatsApp link or email) |
 
-After a payment: admin → Upgrade requests → "Payment received", or
-`python manage.py set_plan <workspace id> <plan code> --months 1`.
+After a payment: admin panel → the workspace → "Payment received: switch on",
+or `python manage.py set_plan <workspace id> <plan code> --months 1`.
 
 ## 7. Legal pages
 

@@ -2742,6 +2742,337 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/staff/overview/:
+    get:
+      operationId: v1_staff_overview_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffOverview'
+          description: ''
+  /api/v1/staff/plans/:
+    get:
+      operationId: v1_staff_plans_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPlans'
+          description: ''
+    post:
+      operationId: v1_staff_plans_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffPlanInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffPlanInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffPlanInput'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPlanOut'
+          description: ''
+  /api/v1/staff/plans/{id}/:
+    patch:
+      operationId: v1_staff_plans_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPlanInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPlanInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStaffPlanInput'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPlanOut'
+          description: ''
+  /api/v1/staff/requests/:
+    get:
+      operationId: v1_staff_requests_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffRequests'
+          description: ''
+  /api/v1/staff/requests/{id}/dismiss/:
+    post:
+      operationId: v1_staff_requests_dismiss_create
+      description: Handled without changing the plan (they changed their mind, didn't
+        pay...).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffRequestOut'
+          description: ''
+  /api/v1/staff/users/:
+    get:
+      operationId: v1_staff_users_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUsers'
+          description: ''
+  /api/v1/staff/users/{id}/active/:
+    post:
+      operationId: v1_staff_users_active_create
+      description: Block a person from signing in (signs them out everywhere), or
+        let them back.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUserActive'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffUserActive'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffUserActive'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserOut'
+          description: ''
+  /api/v1/staff/workspaces/:
+    get:
+      operationId: v1_staff_workspaces_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaces'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/:
+    get:
+      operationId: v1_staff_workspace_detail
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaceDetail'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/cancel/:
+    post:
+      operationId: v1_staff_workspaces_cancel_create
+      description: 'The workspace stops paying: read-only now (they can still export).'
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaceChanged'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/extend-trial/:
+    post:
+      operationId: v1_staff_workspaces_extend_trial_create
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffExtendTrial'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffExtendTrial'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffExtendTrial'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaceChanged'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/plan/:
+    post:
+      operationId: v1_staff_workspaces_plan_create
+      description: 'Payment received (or a deal): this plan, for N months or until
+        a date.'
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffSetPlan'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffSetPlan'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffSetPlan'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaceChanged'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/resume/:
+    post:
+      operationId: v1_staff_workspaces_resume_create
+      description: Back on. Posts whose time passed meanwhile are marked missed, never
+        sent late.
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffResumed'
+          description: ''
+  /api/v1/staff/workspaces/{wid}/suspend/:
+    post:
+      operationId: v1_staff_workspaces_suspend_create
+      description: 'Abuse or a dispute: nobody can sign in to it and nothing publishes.'
+      parameters:
+      - in: path
+        name: wid
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffWorkspaceChanged'
+          description: ''
   /api/v1/team/:
     get:
       operationId: v1_team_retrieve
@@ -3250,6 +3581,8 @@ components:
           type: boolean
         locale:
           type: string
+        is_staff:
+          type: boolean
         email_prefs:
           $ref: '#/components/schemas/EmailPrefs'
         workspace:
@@ -3266,6 +3599,7 @@ components:
       - google
       - has_password
       - id
+      - is_staff
       - locale
       - name
       - phone
@@ -3383,7 +3717,7 @@ components:
           format: date-time
           nullable: true
         source:
-          $ref: '#/components/schemas/SourceEnum'
+          $ref: '#/components/schemas/BestTimeSuggestionSourceEnum'
         slot:
           allOf:
           - $ref: '#/components/schemas/BestTimeSlot'
@@ -3392,6 +3726,16 @@ components:
       - scheduled_at
       - slot
       - source
+    BestTimeSuggestionSourceEnum:
+      enum:
+      - best_time
+      - queue
+      - none
+      type: string
+      description: |-
+        * `best_time` - best_time
+        * `queue` - queue
+        * `none` - none
     Billing:
       type: object
       properties:
@@ -4776,6 +5120,29 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedStaffPlanInput:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        name_ar:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        is_public:
+          type: boolean
+        sort:
+          type: integer
     PhoneStart:
       type: object
       properties:
@@ -5517,16 +5884,452 @@ components:
         * `active` - Active
         * `needs_reauth` - Needs Reauth
         * `disabled` - Disabled
-    SourceEnum:
+    StaffExtendTrial:
+      type: object
+      properties:
+        days:
+          type: integer
+          maximum: 90
+          minimum: 1
+      required:
+      - days
+    StaffMember:
+      type: object
+      properties:
+        user:
+          type: integer
+        name:
+          type: string
+        contact:
+          type: string
+        role:
+          type: string
+        active:
+          type: boolean
+      required:
+      - active
+      - contact
+      - name
+      - role
+      - user
+    StaffOverview:
+      type: object
+      properties:
+        workspaces:
+          type: object
+          additionalProperties:
+            type: integer
+          description: studio workspaces by status, plus total and orqelo
+        signups:
+          type: object
+          additionalProperties:
+            type: integer
+          description: last 7 and 30 days
+        users:
+          type: integer
+        monthly_revenue:
+          type: object
+          additionalProperties:
+            type: string
+            format: decimal
+            pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: price of every active plan, by currency (what's paid, not collected)
+        open_requests:
+          type: integer
+        trials_ending:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffWorkspace'
+        renewals_due:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffWorkspace'
+        published_30d:
+          type: integer
+        failed_30d:
+          type: integer
+      required:
+      - failed_30d
+      - monthly_revenue
+      - open_requests
+      - published_30d
+      - renewals_due
+      - signups
+      - trials_ending
+      - users
+      - workspaces
+    StaffPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        name_ar:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        is_public:
+          type: boolean
+        sort:
+          type: integer
+        workspaces:
+          type: integer
+      required:
+      - code
+      - currency
+      - id
+      - is_public
+      - limits
+      - name
+      - name_ar
+      - price_monthly
+      - sort
+      - workspaces
+    StaffPlanInput:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        name_ar:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        is_public:
+          type: boolean
+        sort:
+          type: integer
+    StaffPlanOut:
+      type: object
+      properties:
+        plan:
+          $ref: '#/components/schemas/StaffPlan'
+      required:
+      - plan
+    StaffPlans:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffPlan'
+      required:
+      - results
+    StaffRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        workspace:
+          type: string
+        workspace_name:
+          type: string
+        plan:
+          type: string
+        plan_name:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        by:
+          type: string
+        contact:
+          type: string
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        handled_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - by
+      - contact
+      - created_at
+      - currency
+      - handled_at
+      - id
+      - note
+      - plan
+      - plan_name
+      - price_monthly
+      - workspace
+      - workspace_name
+    StaffRequestOut:
+      type: object
+      properties:
+        request:
+          $ref: '#/components/schemas/StaffRequest'
+      required:
+      - request
+    StaffRequests:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRequest'
+      required:
+      - results
+    StaffResumed:
+      type: object
+      properties:
+        workspace:
+          $ref: '#/components/schemas/StaffWorkspace'
+        missed:
+          type: integer
+      required:
+      - missed
+      - workspace
+    StaffSetPlan:
+      type: object
+      properties:
+        plan:
+          type: string
+        months:
+          type: integer
+          maximum: 36
+          minimum: 1
+        until:
+          type: string
+          format: date-time
+          description: instead of months
+      required:
+      - plan
+    StaffUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        email_verified:
+          type: boolean
+        phone:
+          type: string
+          nullable: true
+        google:
+          type: boolean
+        active:
+          type: boolean
+        is_staff:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffUserWorkspace'
+      required:
+      - active
+      - created_at
+      - email
+      - email_verified
+      - google
+      - id
+      - is_staff
+      - last_login_at
+      - name
+      - phone
+      - workspaces
+    StaffUserActive:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
+    StaffUserOut:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/StaffUser'
+      required:
+      - user
+    StaffUserWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+      required:
+      - id
+      - name
+      - role
+    StaffUsers:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffUser'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+      required:
+      - count
+      - next
+      - results
+    StaffWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        source:
+          $ref: '#/components/schemas/StaffWorkspaceSourceEnum'
+        active:
+          type: boolean
+        status:
+          type: string
+        blocked:
+          type: boolean
+        plan:
+          type: string
+          nullable: true
+        plan_name:
+          type: string
+          nullable: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_until:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        owner:
+          type: string
+          nullable: true
+        members:
+          type: integer
+        accounts:
+          type: integer
+      required:
+      - accounts
+      - active
+      - blocked
+      - created_at
+      - id
+      - members
+      - name
+      - owner
+      - paid_until
+      - plan
+      - plan_name
+      - source
+      - status
+      - trial_ends_at
+    StaffWorkspaceChanged:
+      type: object
+      properties:
+        workspace:
+          $ref: '#/components/schemas/StaffWorkspace'
+      required:
+      - workspace
+    StaffWorkspaceDetail:
+      type: object
+      properties:
+        workspace:
+          $ref: '#/components/schemas/StaffWorkspace'
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        usage:
+          type: object
+          additionalProperties: {}
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffMember'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRequest'
+        accounts_by_platform:
+          type: object
+          additionalProperties:
+            type: integer
+        published_30d:
+          type: integer
+        failed_30d:
+          type: integer
+      required:
+      - accounts_by_platform
+      - failed_30d
+      - limits
+      - members
+      - published_30d
+      - requests
+      - usage
+      - workspace
+    StaffWorkspaceSourceEnum:
       enum:
-      - best_time
-      - queue
-      - none
+      - orqelo
+      - studio
       type: string
       description: |-
-        * `best_time` - best_time
-        * `queue` - queue
-        * `none` - none
+        * `orqelo` - Orqelo
+        * `studio` - Studio
+    StaffWorkspaces:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffWorkspace'
+        count:
+          type: integer
+        next:
+          type: integer
+          nullable: true
+      required:
+      - count
+      - next
+      - results
     SwitchInput:
       type: object
       properties:

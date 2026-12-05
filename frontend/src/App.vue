@@ -110,6 +110,7 @@ async function resend() {
         <RouterLink v-if="mode === 'studio'" to="/team">{{ $t("Team") }}</RouterLink>
         <RouterLink v-if="mode === 'studio'" to="/billing">{{ $t("Plan") }}</RouterLink>
         <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
+        <RouterLink v-if="me?.is_staff" to="/staff">{{ $t("Admin panel") }}</RouterLink>
       </nav>
       <div class="spacer" />
       <select v-if="me && me.workspaces.length" class="input ws" :value="me.workspace ?? ''" :aria-label="$t('Workspace')" @change="onWorkspace">

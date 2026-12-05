@@ -20,6 +20,9 @@ class User(models.Model):
     # Emails this person gets: {"problems": bool, "approvals": bool, "plan": bool}; missing = on.
     email_prefs = models.JSONField(default=dict, blank=True)
     is_active = models.BooleanField(default=True)
+    # Runs the product: sees every workspace in the staff pages (/staff).
+    # Set with `manage.py make_staff <email>`; never from the API.
+    is_staff = models.BooleanField(default=False)
     # Bumped to sign the person out everywhere (password reset, "sign out all").
     token_version = models.PositiveIntegerField(default=0)
     last_login_at = models.DateTimeField(null=True, blank=True)

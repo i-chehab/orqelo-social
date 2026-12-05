@@ -1,5 +1,5 @@
 import type { AuditEntry, PostActivity } from "../api";
-import { t } from "../i18n";
+import { intlLocale, t } from "../i18n";
 import { describe as describePost } from "./activity";
 import { PLATFORMS } from "./platforms";
 
@@ -47,6 +47,15 @@ export function describeEntry(e: AuditEntry): string[] {
       return [t("Made {name} the owner", { name: d.name ?? "" })];
     case "export_started":
       return [d.include_media === false ? t("Exported the workspace (without media)") : t("Exported the workspace")];
+    case "plan_requested":
+      return [t("Asked for the {plan} plan", { plan: d.plan ?? "" })];
+    case "plan_changed": {
+      const when = (iso?: string) => (iso ? new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium" }).format(new Date(iso)) : "");
+      if (d.status === "active") return [t("Plan switched on: {plan}, paid until {date}", { plan: d.plan ?? "", date: when(d.paid_until) })];
+      if (d.status === "trial") return [t("Free trial extended until {date}", { date: when(d.trial_ends_at) })];
+      if (d.status === "canceled") return [t("Plan cancelled")];
+      return [t("Plan changed")];
+    }
     case "report_created":
       return [t("Made the report for {month}", { month: d.month ?? "" })];
     default:
@@ -66,5 +75,6 @@ export const ACTION_GROUPS: { label: string; actions: [string, string][] }[] = [
     ["media_deleted", "File deleted"], ["settings_changed", "Settings changed"], ["report_created", "Report made"],
     ["export_started", "Workspace exported"], ["member_invited", "Person invited"], ["member_joined", "Person joined"],
     ["member_role_changed", "Role changed"], ["member_removed", "Person removed"], ["owner_changed", "Owner changed"],
+    ["plan_requested", "Plan requested"], ["plan_changed", "Plan changed"],
   ] },
 ];

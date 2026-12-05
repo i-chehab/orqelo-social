@@ -27,6 +27,7 @@ from apps.exports.api import ExportFileView, ExportsView
 from apps.identity import api as auth_api
 from apps.identity import team as team_api
 from apps.billing import api as billing_api
+from apps.staff import api as staff_api
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant, TenantExport, TenantExportStatus
 from config.metrics import metrics_view
 
@@ -83,6 +84,20 @@ urlpatterns = [
     path("api/v1/team/", team_api.TeamView.as_view()),
     path("api/v1/billing/", billing_api.BillingView.as_view()),
     path("api/v1/billing/request/", billing_api.UpgradeRequestView.as_view()),
+    path("api/v1/staff/overview/", staff_api.OverviewView.as_view()),
+    path("api/v1/staff/workspaces/", staff_api.WorkspacesView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/", staff_api.WorkspaceDetailView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/plan/", staff_api.SetPlanView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/extend-trial/", staff_api.ExtendTrialView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/cancel/", staff_api.CancelPlanView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/suspend/", staff_api.SuspendView.as_view()),
+    path("api/v1/staff/workspaces/<str:wid>/resume/", staff_api.ResumeView.as_view()),
+    path("api/v1/staff/requests/", staff_api.RequestsView.as_view()),
+    path("api/v1/staff/requests/<int:pk>/dismiss/", staff_api.DismissRequestView.as_view()),
+    path("api/v1/staff/users/", staff_api.UsersView.as_view()),
+    path("api/v1/staff/users/<int:pk>/active/", staff_api.UserActiveView.as_view()),
+    path("api/v1/staff/plans/", staff_api.PlansView.as_view()),
+    path("api/v1/staff/plans/<int:pk>/", staff_api.PlanDetailView.as_view()),
     path("api/v1/team/invites/", team_api.InvitesView.as_view()),
     path("api/v1/team/invites/<int:pk>/", team_api.InviteDetailView.as_view()),
     path("api/v1/team/members/<int:user_id>/", team_api.MemberView.as_view()),

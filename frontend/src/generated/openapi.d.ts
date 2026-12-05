@@ -1383,6 +1383,236 @@ export interface paths {
         patch: operations["v1_snippets_partial_update"];
         trace?: never;
     };
+    "/api/v1/staff/overview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_overview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/plans/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_plans_retrieve"];
+        put?: never;
+        post: operations["v1_staff_plans_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/plans/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["v1_staff_plans_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/staff/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/requests/{id}/dismiss/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Handled without changing the plan (they changed their mind, didn't pay...). */
+        post: operations["v1_staff_requests_dismiss_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/users/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_users_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/users/{id}/active/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Block a person from signing in (signs them out everywhere), or let them back. */
+        post: operations["v1_staff_users_active_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_workspaces_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_staff_workspace_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The workspace stops paying: read-only now (they can still export). */
+        post: operations["v1_staff_workspaces_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/extend-trial/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_staff_workspaces_extend_trial_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/plan/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Payment received (or a deal): this plan, for N months or until a date. */
+        post: operations["v1_staff_workspaces_plan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/resume/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Back on. Posts whose time passed meanwhile are marked missed, never sent late. */
+        post: operations["v1_staff_workspaces_resume_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/workspaces/{wid}/suspend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Abuse or a dispute: nobody can sign in to it and nothing publishes. */
+        post: operations["v1_staff_workspaces_suspend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team/": {
         parameters: {
             query?: never;
@@ -1645,6 +1875,7 @@ export interface components {
             has_password: boolean;
             google: boolean;
             locale: string;
+            is_staff: boolean;
             email_prefs: components["schemas"]["EmailPrefs"];
             workspace: string | null;
             workspaces: components["schemas"]["AuthWorkspace"][];
@@ -1695,9 +1926,16 @@ export interface components {
         BestTimeSuggestion: {
             /** Format: date-time */
             scheduled_at: string | null;
-            source: components["schemas"]["SourceEnum"];
+            source: components["schemas"]["BestTimeSuggestionSourceEnum"];
             slot: components["schemas"]["BestTimeSlot"] | null;
         };
+        /**
+         * @description * `best_time` - best_time
+         *     * `queue` - queue
+         *     * `none` - none
+         * @enum {string}
+         */
+        BestTimeSuggestionSourceEnum: "best_time" | "queue" | "none";
         Billing: {
             plan: components["schemas"]["BillingPlan"];
             status: string;
@@ -2348,6 +2586,19 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        PatchedStaffPlanInput: {
+            code?: string;
+            name?: string;
+            name_ar?: string;
+            /** Format: decimal */
+            price_monthly?: string;
+            currency?: string;
+            limits?: {
+                [key: string]: number;
+            };
+            is_public?: boolean;
+            sort?: number;
+        };
         PhoneStart: {
             phone: string;
             locale?: components["schemas"]["ReportLanguageEnum"];
@@ -2667,13 +2918,186 @@ export interface components {
          * @enum {string}
          */
         SocialAccountStatusEnum: "active" | "needs_reauth" | "disabled";
+        StaffExtendTrial: {
+            days: number;
+        };
+        StaffMember: {
+            user: number;
+            name: string;
+            contact: string;
+            role: string;
+            active: boolean;
+        };
+        StaffOverview: {
+            /** @description studio workspaces by status, plus total and orqelo */
+            workspaces: {
+                [key: string]: number;
+            };
+            /** @description last 7 and 30 days */
+            signups: {
+                [key: string]: number;
+            };
+            users: number;
+            /** @description price of every active plan, by currency (what's paid, not collected) */
+            monthly_revenue: {
+                [key: string]: string;
+            };
+            open_requests: number;
+            trials_ending: components["schemas"]["StaffWorkspace"][];
+            renewals_due: components["schemas"]["StaffWorkspace"][];
+            published_30d: number;
+            failed_30d: number;
+        };
+        StaffPlan: {
+            id: number;
+            code: string;
+            name: string;
+            name_ar: string;
+            /** Format: decimal */
+            price_monthly: string;
+            currency: string;
+            limits: {
+                [key: string]: number;
+            };
+            is_public: boolean;
+            sort: number;
+            workspaces: number;
+        };
+        StaffPlanInput: {
+            code?: string;
+            name?: string;
+            name_ar?: string;
+            /** Format: decimal */
+            price_monthly?: string;
+            currency?: string;
+            limits?: {
+                [key: string]: number;
+            };
+            is_public?: boolean;
+            sort?: number;
+        };
+        StaffPlanOut: {
+            plan: components["schemas"]["StaffPlan"];
+        };
+        StaffPlans: {
+            results: components["schemas"]["StaffPlan"][];
+        };
+        StaffRequest: {
+            id: number;
+            workspace: string;
+            workspace_name: string;
+            plan: string;
+            plan_name: string;
+            /** Format: decimal */
+            price_monthly: string;
+            currency: string;
+            by: string;
+            contact: string;
+            note: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            handled_at: string | null;
+        };
+        StaffRequestOut: {
+            request: components["schemas"]["StaffRequest"];
+        };
+        StaffRequests: {
+            results: components["schemas"]["StaffRequest"][];
+        };
+        StaffResumed: {
+            workspace: components["schemas"]["StaffWorkspace"];
+            missed: number;
+        };
+        StaffSetPlan: {
+            plan: string;
+            months?: number;
+            /**
+             * Format: date-time
+             * @description instead of months
+             */
+            until?: string;
+        };
+        StaffUser: {
+            id: number;
+            name: string;
+            email: string | null;
+            email_verified: boolean;
+            phone: string | null;
+            google: boolean;
+            active: boolean;
+            is_staff: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_login_at: string | null;
+            workspaces: components["schemas"]["StaffUserWorkspace"][];
+        };
+        StaffUserActive: {
+            active: boolean;
+        };
+        StaffUserOut: {
+            user: components["schemas"]["StaffUser"];
+        };
+        StaffUserWorkspace: {
+            id: string;
+            name: string;
+            role: string;
+        };
+        StaffUsers: {
+            results: components["schemas"]["StaffUser"][];
+            count: number;
+            next: number | null;
+        };
+        StaffWorkspace: {
+            id: string;
+            name: string;
+            source: components["schemas"]["StaffWorkspaceSourceEnum"];
+            active: boolean;
+            status: string;
+            blocked: boolean;
+            plan: string | null;
+            plan_name: string | null;
+            /** Format: date-time */
+            trial_ends_at: string | null;
+            /** Format: date-time */
+            paid_until: string | null;
+            /** Format: date-time */
+            created_at: string;
+            owner: string | null;
+            members: number;
+            accounts: number;
+        };
+        StaffWorkspaceChanged: {
+            workspace: components["schemas"]["StaffWorkspace"];
+        };
+        StaffWorkspaceDetail: {
+            workspace: components["schemas"]["StaffWorkspace"];
+            limits: {
+                [key: string]: number;
+            };
+            usage: {
+                [key: string]: unknown;
+            };
+            members: components["schemas"]["StaffMember"][];
+            requests: components["schemas"]["StaffRequest"][];
+            accounts_by_platform: {
+                [key: string]: number;
+            };
+            published_30d: number;
+            failed_30d: number;
+        };
         /**
-         * @description * `best_time` - best_time
-         *     * `queue` - queue
-         *     * `none` - none
+         * @description * `orqelo` - Orqelo
+         *     * `studio` - Studio
          * @enum {string}
          */
-        SourceEnum: "best_time" | "queue" | "none";
+        StaffWorkspaceSourceEnum: "orqelo" | "studio";
+        StaffWorkspaces: {
+            results: components["schemas"]["StaffWorkspace"][];
+            count: number;
+            next: number | null;
+        };
         SwitchInput: {
             workspace: string;
         };
@@ -5176,6 +5600,339 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Snippet"];
+                };
+            };
+        };
+    };
+    v1_staff_overview_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffOverview"];
+                };
+            };
+        };
+    };
+    v1_staff_plans_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlans"];
+                };
+            };
+        };
+    };
+    v1_staff_plans_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffPlanInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffPlanInput"];
+                "multipart/form-data": components["schemas"]["StaffPlanInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanOut"];
+                };
+            };
+        };
+    };
+    v1_staff_plans_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStaffPlanInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStaffPlanInput"];
+                "multipart/form-data": components["schemas"]["PatchedStaffPlanInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPlanOut"];
+                };
+            };
+        };
+    };
+    v1_staff_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRequests"];
+                };
+            };
+        };
+    };
+    v1_staff_requests_dismiss_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffRequestOut"];
+                };
+            };
+        };
+    };
+    v1_staff_users_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUsers"];
+                };
+            };
+        };
+    };
+    v1_staff_users_active_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffUserActive"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffUserActive"];
+                "multipart/form-data": components["schemas"]["StaffUserActive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUserOut"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaces"];
+                };
+            };
+        };
+    };
+    v1_staff_workspace_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaceDetail"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaceChanged"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_extend_trial_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffExtendTrial"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffExtendTrial"];
+                "multipart/form-data": components["schemas"]["StaffExtendTrial"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaceChanged"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_plan_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffSetPlan"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffSetPlan"];
+                "multipart/form-data": components["schemas"]["StaffSetPlan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaceChanged"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_resume_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffResumed"];
+                };
+            };
+        };
+    };
+    v1_staff_workspaces_suspend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffWorkspaceChanged"];
                 };
             };
         };

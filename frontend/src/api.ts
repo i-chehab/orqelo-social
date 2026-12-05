@@ -205,7 +205,8 @@ export interface MonthlyReport {
 export type AuditAction =
   | "account_connected" | "account_disconnected" | "post_deleted" | "media_deleted"
   | "settings_changed" | "report_created" | "export_started"
-  | "member_invited" | "member_joined" | "member_role_changed" | "member_removed" | "owner_changed";
+  | "member_invited" | "member_joined" | "member_role_changed" | "member_removed" | "owner_changed"
+  | "plan_requested" | "plan_changed";
 
 /** One line of the workspace activity log: a post event or a workspace event. */
 export interface AuditEntry {
@@ -344,6 +345,8 @@ export interface Me {
   has_password: boolean;
   google: boolean;
   locale: string;
+  /** Runs the product: can open the staff pages (/staff). */
+  is_staff: boolean;
   /** Which emails this person gets. */
   email_prefs: { problems: boolean; approvals: boolean; plan: boolean };
   /** The workspace this session is in. */
@@ -372,6 +375,50 @@ export interface Billing {
   contact: string;
   pending_request: string | null;
 }
+
+// ---- staff pages (/staff): people who run Social Studio
+export type PlanStatus = "" | "trial" | "active" | "past_due" | "expired" | "canceled";
+export type PlanLimits = Partial<Record<"accounts" | "posts_per_month" | "ai_captions_per_month" | "seats", number>>;
+export interface StaffWorkspace {
+  id: string; name: string; source: "orqelo" | "studio"; active: boolean; status: PlanStatus;
+  /** Trial or plan ended: the workspace is read-only. */
+  blocked: boolean;
+  plan: string | null; plan_name: string | null; trial_ends_at: string | null; paid_until: string | null;
+  created_at: string; owner: string | null; members: number; accounts: number;
+}
+export interface StaffRequest {
+  id: number; workspace: string; workspace_name: string; plan: string; plan_name: string;
+  price_monthly: string; currency: string; by: string; contact: string; note: string;
+  created_at: string; handled_at: string | null;
+}
+export interface StaffMember { user: number; name: string; contact: string; role: Role; active: boolean }
+export interface StaffWorkspaceDetail {
+  workspace: StaffWorkspace; limits: PlanLimits;
+  usage: Record<string, { used: number; limit: number | null }>;
+  members: StaffMember[]; requests: StaffRequest[]; accounts_by_platform: Record<string, number>;
+  published_30d: number; failed_30d: number;
+}
+export interface StaffUser {
+  id: number; name: string; email: string | null; email_verified: boolean; phone: string | null; google: boolean;
+  active: boolean; is_staff: boolean; created_at: string; last_login_at: string | null;
+  workspaces: { id: string; name: string; role: Role }[];
+}
+export interface StaffPlan {
+  id: number; code: string; name: string; name_ar: string; price_monthly: string; currency: string;
+  limits: PlanLimits; is_public: boolean; sort: number; workspaces: number;
+}
+export interface StaffOverview {
+  workspaces: Record<"trial" | "active" | "past_due" | "expired" | "canceled" | "total" | "orqelo" | "suspended", number>;
+  signups: Record<"7d" | "30d", number>;
+  users: number;
+  /** Prices of the active plans, by currency (what's due each month, not what was collected). */
+  monthly_revenue: Record<string, string | number>;
+  open_requests: number;
+  trials_ending: StaffWorkspace[];
+  renewals_due: StaffWorkspace[];
+  published_30d: number; failed_30d: number;
+}
+export interface Paged<T> { results: T[]; count: number; next: number | null }
 
 export interface AuthOptions {
   app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean; trial_days: number;
@@ -603,6 +650,13 @@ export function hasToken(): boolean {
   return !!config.getToken();
 }
 
+/** Query string from defined, non-empty values. */
+function query(p: Record<string, string | number | undefined>): string {
+  return new URLSearchParams(
+    Object.entries(p).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]),
+  ).toString();
+}
+
 async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   // Marks our own requests: the server requires it where a cookie signs in.
   const headers: Record<string, string> = { "X-Requested-With": "fetch" };
@@ -690,6 +744,28 @@ export const api = {
   billing: {
     get: () => request<Billing>("GET", "/api/v1/billing/"),
     request: (plan: string, note: string) => request<{ ok: boolean }>("POST", "/api/v1/billing/request/", { plan, note }),
+  },
+  staff: {
+    overview: () => request<StaffOverview>("GET", "/api/v1/staff/overview/"),
+    workspaces: (p: { q?: string; status?: string; source?: string; offset?: number } = {}) =>
+      request<Paged<StaffWorkspace>>("GET", `/api/v1/staff/workspaces/?${query(p)}`),
+    workspace: (id: string) => request<StaffWorkspaceDetail>("GET", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/`),
+    setPlan: (id: string, plan: string, opts: { months?: number; until?: string }) =>
+      request<{ workspace: StaffWorkspace }>("POST", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/plan/`, { plan, ...opts }),
+    extendTrial: (id: string, days: number) =>
+      request<{ workspace: StaffWorkspace }>("POST", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/extend-trial/`, { days }),
+    cancel: (id: string) => request<{ workspace: StaffWorkspace }>("POST", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/cancel/`),
+    suspend: (id: string) => request<{ workspace: StaffWorkspace }>("POST", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/suspend/`),
+    resume: (id: string) =>
+      request<{ workspace: StaffWorkspace; missed: number }>("POST", `/api/v1/staff/workspaces/${encodeURIComponent(id)}/resume/`),
+    requests: (all = false) => request<{ results: StaffRequest[] }>("GET", `/api/v1/staff/requests/${all ? "?all=true" : ""}`),
+    dismiss: (id: number) => request<{ request: StaffRequest }>("POST", `/api/v1/staff/requests/${id}/dismiss/`),
+    users: (p: { q?: string; offset?: number } = {}) => request<Paged<StaffUser>>("GET", `/api/v1/staff/users/?${query(p)}`),
+    setUserActive: (id: number, active: boolean) =>
+      request<{ user: StaffUser }>("POST", `/api/v1/staff/users/${id}/active/`, { active }),
+    plans: () => request<{ results: StaffPlan[] }>("GET", "/api/v1/staff/plans/"),
+    createPlan: (p: Partial<StaffPlan>) => request<{ plan: StaffPlan }>("POST", "/api/v1/staff/plans/", p),
+    updatePlan: (id: number, p: Partial<StaffPlan>) => request<{ plan: StaffPlan }>("PATCH", `/api/v1/staff/plans/${id}/`, p),
   },
   team: {
     get: () => request<{ members: TeamMember[]; invites: TeamInvite[] }>("GET", "/api/v1/team/"),
