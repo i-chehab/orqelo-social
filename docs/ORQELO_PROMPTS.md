@@ -324,6 +324,14 @@ Finish the Social Studio port (4b merged). Same rules as before.
      the composer's tracked-links hint + campaign field.
    - Analytics: comparison with the previous period and best post per
      platform (comparison, top_by_platform).
+   - Analytics: "Hashtags that worked" (GET /analytics/hashtags/) and the
+     Monthly reports card (GET/POST /reports/, download GET /reports/{id}/
+     as a blob, DELETE; automatic switch via PATCH /config/
+     monthly_report_language). Composer: hashtag chips from the same API.
+   - Media: select several files -> "Schedule as N posts" dialog
+     (POST /posts/bulk-create/ with dry_run for the preview times).
+   - Settings: Link in bio editor (GET/PUT /bio/). The public page itself
+     stays on Social Studio's host (/l/<slug>/); just link to public_url.
 5. Remove anything left from the reference that doesn't apply inside Orqelo
    (its own token handling, VITE_DEV_TOKEN, standalone login screen).
 6. Full pass: i18n coverage (en + ar) for socialStudio.*, a11y gate, RTL
