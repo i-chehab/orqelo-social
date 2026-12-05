@@ -1679,14 +1679,51 @@ components:
           description: measured posts the suggestion is based on
         timezone:
           type: string
+        comparison:
+          $ref: '#/components/schemas/AnalyticsComparison'
+        top_by_platform:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: {}
+          description: up to 3 best posts per platform
       required:
       - best_times
       - best_times_basis
+      - comparison
       - from
       - posts
       - timezone
       - to
+      - top_by_platform
       - totals
+    AnalyticsComparison:
+      type: object
+      properties:
+        previous_from:
+          type: string
+          format: date-time
+        previous_to:
+          type: string
+          format: date-time
+        current:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+          description: 'per platform: posts, measured, avg (first-day, per post)'
+        previous:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+      required:
+      - current
+      - previous
+      - previous_from
+      - previous_to
     ApprovalEnum:
       enum:
       - pending

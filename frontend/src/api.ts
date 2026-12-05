@@ -93,6 +93,23 @@ export interface Analytics {
   best_times_basis: number;
   /** Time zone best_times hours are in. */
   timezone: string;
+  /** This period vs the same length just before, on first-day (1-day) numbers per post. */
+  comparison: {
+    previous_from: string;
+    previous_to: string;
+    current: Partial<Record<Platform, PeriodSummary>>;
+    previous: Partial<Record<Platform, PeriodSummary>>;
+  };
+  /** Up to 3 best measured posts per platform. */
+  top_by_platform: Partial<Record<Platform, AnalyticsRow[]>>;
+}
+
+export interface PeriodSummary {
+  posts: number;
+  /** Posts with first-day numbers. */
+  measured: number;
+  /** Average first-day value per measured post (only metrics the platform reported). */
+  avg?: Partial<Record<"views" | "reach" | "likes" | "comments" | "shares" | "saved" | "engagement", number>>;
 }
 
 export interface BestTime {

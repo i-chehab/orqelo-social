@@ -553,6 +553,14 @@ const ar: Record<string, string> = {
   "Links to your own sites get UTM tags when posts go out, so your website analytics shows which platform and campaign sent each visit. Other links are never changed, nor are links that already have UTM tags.": "تحصل الروابط إلى مواقعك على وسوم UTM عند النشر، فتُظهر تحليلات موقعك أي منصة وحملة جلبت كل زيارة. لا تتغير الروابط الأخرى، ولا الروابط التي فيها وسوم UTM أصلاً.",
   "Your sites (leave empty to turn off)": "مواقعك (اتركها فارغة لإيقاف التتبّع)",
   "Default campaign (utm_campaign)": "الحملة الافتراضية (utm_campaign)",
+  "Compared with the {n} days before": "مقارنة بالـ{n} يوماً التي قبلها",
+  "Interactions per post": "التفاعلات لكل منشور",
+  "Views per post": "المشاهدات لكل منشور",
+  "was {n}": "كان {n}",
+  "Per post, using each post's first-day numbers, so recent posts compare fairly with older ones. Interactions = likes, comments, shares and saves.": "لكل منشور، بحسب أرقام يومه الأول، لتكون المقارنة عادلة بين المنشورات الحديثة والأقدم. التفاعلات = الإعجابات والتعليقات والمشاركات والحفظ.",
+  "Best post on each platform": "أفضل منشور على كل منصة",
+  "{e} interactions": "{e} تفاعل",
+  "{v} views": "{v} مشاهدة",
 };
 
 export default ar;

@@ -726,6 +726,30 @@ export interface components {
             /** @description measured posts the suggestion is based on */
             best_times_basis: number;
             timezone: string;
+            comparison: components["schemas"]["AnalyticsComparison"];
+            /** @description up to 3 best posts per platform */
+            top_by_platform: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+        };
+        AnalyticsComparison: {
+            /** Format: date-time */
+            previous_from: string;
+            /** Format: date-time */
+            previous_to: string;
+            /** @description per platform: posts, measured, avg (first-day, per post) */
+            current: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            previous: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
         };
         /**
          * @description * `` - Not needed

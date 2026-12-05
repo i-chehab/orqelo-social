@@ -202,3 +202,23 @@ def test_csv_export(api, tenant, yt):
     second = dict(zip(rows[0], rows[2]))
     assert second["snapshot"] == "" and second["engagement"] == ""
     assert api("t2").get("/api/v1/analytics/export/").content.decode("utf-8-sig").count("\n") == 1
+
+
+def test_comparison_uses_first_day_numbers(api, tenant, yt):
+    # current period: 2 posts with d1 (likes 10, 30), one also has d7 (ignored for the comparison)
+    a = published(tenant, yt, "C1", 3)
+    PostMetric.objects.create(target=a, kind="d1", metrics={"likes": 10, "views": 100})
+    PostMetric.objects.create(target=a, kind="d7", metrics={"likes": 999, "views": 9999})
+    b = published(tenant, yt, "C2", 5)
+    PostMetric.objects.create(target=b, kind="d1", metrics={"likes": 30, "views": 300})
+    published(tenant, yt, "C3", 6)  # no numbers yet
+    # previous 30 days: 1 post, likes 5
+    c = published(tenant, yt, "P1", 40)
+    PostMetric.objects.create(target=c, kind="d1", metrics={"likes": 5, "views": 50})
+    published(tenant, yt, "OLD", 70)
+    body = api().get("/api/v1/analytics/").json()
+    cmp = body["comparison"]
+    assert cmp["current"]["youtube"] == {"posts": 3, "measured": 2, "avg": {"likes": 20.0, "views": 200.0, "engagement": 20.0}}
+    assert cmp["previous"]["youtube"] == {"posts": 1, "measured": 1, "avg": {"likes": 5.0, "views": 50.0, "engagement": 5.0}}
+    top = body["top_by_platform"]["youtube"]
+    assert [r["target_id"] for r in top] == [a.id, b.id]  # unmeasured C3 left out

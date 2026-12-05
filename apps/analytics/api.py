@@ -34,6 +34,34 @@ def engagement(m: dict) -> int:
     return sum(m.get(k, 0) or 0 for k in ("likes", "comments", "shares", "saved"))
 
 
+def first_day_summary(targets) -> dict[str, dict]:
+    """Per platform: posts, how many have first-day numbers, and the average
+    first-day value per post of each metric reported. Comparing periods on the
+    1-day snapshot only keeps it fair: recent posts don't have 7-day numbers
+    yet, so totals would always make the latest period look worse."""
+    out: dict[str, dict] = {}
+    sums: dict[str, dict[str, list[int]]] = {}
+    for t in targets:
+        plat = t.account.platform
+        agg = out.setdefault(plat, {"posts": 0, "measured": 0})
+        agg["posts"] += 1
+        d1 = next((m.metrics for m in t.metrics.all() if m.kind == "d1"), None)
+        if d1 is None:
+            continue
+        agg["measured"] += 1
+        s = sums.setdefault(plat, {})
+        for k in METRIC_KEYS:
+            if d1.get(k) is not None:
+                s.setdefault(k, []).append(d1[k])
+        s.setdefault("engagement", []).append(engagement(d1))
+    for plat, s in sums.items():
+        out[plat]["avg"] = {k: round(sum(v) / len(v), 1) for k, v in s.items() if v}
+    return out
+
+
+TOP_PER_PLATFORM = 3
+
+
 # Best times: only suggest slots backed by the tenant's own measured posts.
 BEST_MIN_POSTS = 8        # measured posts in the range before we say anything
 BEST_MIN_PER_SLOT = 2     # a slot needs at least this many posts to be ranked
@@ -117,12 +145,24 @@ class AnalyticsView(APIView):
         })),
         "best_times_basis": serializers.IntegerField(help_text="measured posts the suggestion is based on"),
         "timezone": serializers.CharField(),
+        "comparison": inline_serializer("AnalyticsComparison", {
+            "previous_from": serializers.DateTimeField(),
+            "previous_to": serializers.DateTimeField(),
+            "current": serializers.DictField(child=serializers.DictField(),
+                                             help_text="per platform: posts, measured, avg (first-day, per post)"),
+            "previous": serializers.DictField(child=serializers.DictField()),
+        }),
+        "top_by_platform": serializers.DictField(child=serializers.ListField(child=serializers.DictField()),
+                                                 help_text=f"up to {TOP_PER_PLATFORM} best posts per platform"),
     }))
     def get(self, request):
         start, end = window(request)
         totals: dict[str, dict] = {}
         rows = []
-        for t in published_targets(request, start, end):
+        current = list(published_targets(request, start, end))
+        prev_start = start - (end - start)
+        previous = list(published_targets(request, prev_start, start))
+        for t in current:
             r = row_for(t)
             plat, m = r["platform"], r["metrics"]
             # Only metrics a platform actually reported appear in its totals,
@@ -138,10 +178,17 @@ class AnalyticsView(APIView):
         tz, tz_name = tenant_tz(request.user.tenant)
         best = best_times(rows, tz)
         rows.sort(key=lambda r: (r["engagement"], r["metrics"].get("views", 0)), reverse=True)
+        top: dict[str, list] = {}
+        for r in rows:
+            if r["snapshot"] and len(top.setdefault(r["platform"], [])) < TOP_PER_PLATFORM:
+                top[r["platform"]].append(r)
         return Response({
             "from": start, "to": end, "totals": totals, "posts": rows[:50],
             "best_times": best, "best_times_basis": sum(1 for r in rows if r["snapshot"]),
             "timezone": tz_name,
+            "comparison": {"previous_from": prev_start, "previous_to": start,
+                           "current": first_day_summary(current), "previous": first_day_summary(previous)},
+            "top_by_platform": {k: v for k, v in top.items() if v},
         })
 
 

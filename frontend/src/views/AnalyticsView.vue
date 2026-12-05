@@ -4,6 +4,7 @@ import { api, type Analytics, type Platform } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import { fmtDateTime } from "../lib/dates";
 import { fmtNum } from "../lib/numbers";
+import { changeTone, pctChange } from "../lib/compare";
 import { FORMAT_LABELS } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 
@@ -23,6 +24,18 @@ const grand = computed(() => {
   }
   return t;
 });
+
+const cmpPlatforms = computed(() => {
+  const c = data.value?.comparison;
+  return c ? ([...new Set([...Object.keys(c.current), ...Object.keys(c.previous)])] as Platform[]) : [];
+});
+const cur = (p: Platform) => data.value?.comparison.current[p];
+const prev = (p: Platform) => data.value?.comparison.previous[p];
+const topPlatforms = computed(() => Object.keys(data.value?.top_by_platform ?? {}) as Platform[]);
+function fmtPct(pct: number | null): string {
+  if (pct === null) return "";
+  return `${pct > 0 ? "▲" : pct < 0 ? "▼" : "="} ${Math.abs(pct)}%`;
+}
 
 const since = () => new Date(Date.now() - days.value * 86_400_000).toISOString();
 
@@ -114,6 +127,47 @@ onMounted(load);
         </p>
       </section>
 
+      <section v-if="cmpPlatforms.length" class="card block">
+        <h2>{{ $t("Compared with the {n} days before", { n: days }) }}</h2>
+        <table class="tbl">
+          <thead><tr><th>{{ $t("Platform") }}</th><th>{{ $t("Posts") }}</th><th>{{ $t("Interactions per post") }}</th><th>{{ $t("Views per post") }}</th></tr></thead>
+          <tbody>
+            <tr v-for="p in cmpPlatforms" :key="p">
+              <td><PlatformLabel :platform="p" /></td>
+              <td>
+                {{ cur(p)?.posts ?? 0 }}
+                <span class="delta" :class="changeTone(pctChange(cur(p)?.posts ?? 0, prev(p)?.posts ?? 0))">{{ fmtPct(pctChange(cur(p)?.posts ?? 0, prev(p)?.posts ?? 0)) }}</span>
+                <span class="muted small">{{ $t("was {n}", { n: prev(p)?.posts ?? 0 }) }}</span>
+              </td>
+              <td v-for="k in (['engagement', 'views'] as const)" :key="k">
+                <template v-if="cur(p)?.avg?.[k] !== undefined">
+                  {{ fmtNum(cur(p)!.avg![k]) }}
+                  <span class="delta" :class="changeTone(pctChange(cur(p)?.avg?.[k], prev(p)?.avg?.[k]))">{{ fmtPct(pctChange(cur(p)?.avg?.[k], prev(p)?.avg?.[k])) }}</span>
+                  <span v-if="prev(p)?.avg?.[k] !== undefined" class="muted small">{{ $t("was {n}", { n: fmtNum(prev(p)!.avg![k]) }) }}</span>
+                </template>
+                <span v-else class="muted">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint">{{ $t("Per post, using each post's first-day numbers, so recent posts compare fairly with older ones. Interactions = likes, comments, shares and saves.") }}</p>
+      </section>
+
+      <section v-if="topPlatforms.length" class="card block">
+        <h2>{{ $t("Best post on each platform") }}</h2>
+        <div class="tops">
+          <div v-for="p in topPlatforms" :key="p" class="top-col">
+            <h3><PlatformLabel :platform="p" /></h3>
+            <ol>
+              <li v-for="r in data.top_by_platform[p]" :key="r.target_id">
+                <RouterLink :to="{ name: 'posts', query: { open: String(r.post_id) } }" dir="auto">{{ r.caption_preview || $t(FORMAT_LABELS[r.format]) }}</RouterLink>
+                <small class="muted">{{ $t("{e} interactions", { e: fmtNum(r.engagement) }) }}<template v-if="r.metrics.views !== undefined"> · {{ $t("{v} views", { v: fmtNum(r.metrics.views) }) }}</template></small>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
       <section class="card block">
         <h2>{{ $t("Best times to post") }}</h2>
         <template v-if="data.best_times.length">
@@ -183,6 +237,15 @@ td a.small { margin-inline-start: 8px; }
 .best { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
 .best li { display: list-item; }
 .best li > div { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.delta { font-size: 12px; font-weight: 600; margin-inline: 6px 4px; }
+.delta.up { color: var(--good); }
+.delta.down { color: var(--bad); }
+.delta.flat { color: var(--ink-2); }
+.tops { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.top-col h3 { margin: 0 0 6px; font-size: 14px; }
+.top-col ol { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 8px; }
+.top-col li a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.top-col li small { display: block; }
 @media (max-width: 760px) {
   .tbl th:nth-child(n+5), .tbl td:nth-child(n+5) { display: none; }
 }
