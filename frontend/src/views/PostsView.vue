@@ -5,6 +5,7 @@ import { api, type CalendarNote, type Post, type SocialAccount, type TargetStatu
 import PlatformLabel from "../components/PlatformLabel.vue";
 import NoteDialog from "../components/NoteDialog.vue";
 import PostDetail from "../components/PostDetail.vue";
+import BulkEditDialog from "../components/BulkEditDialog.vue";
 import { notePart, notesByDay } from "../lib/notes";
 import { seasonsBetween, seasonsByDay, type Season } from "../lib/seasons";
 import StatusBadge from "../components/StatusBadge.vue";
@@ -160,6 +161,7 @@ const accountFilter = ref<number | 0>(0);
 const accounts = ref<SocialAccount[]>([]);
 const picked = ref<number[]>([]);
 const bulkBusy = ref(false);
+const bulkEditing = ref(false);
 let searchTimer: number | undefined;
 watch(search, () => { window.clearTimeout(searchTimer); searchTimer = window.setTimeout(load, 300); });
 watch(accountFilter, () => load());
@@ -393,6 +395,7 @@ onMounted(async () => {
         <label class="check"><input type="checkbox" :checked="allPicked" :indeterminate="picked.length > 0 && !allPicked" @change="togglePickAll" />
           {{ picked.length ? $tn(picked.length, "{n} selected", "{n} selected") : $t("Select all") }}</label>
         <template v-if="picked.length">
+          <button class="btn sm" :disabled="bulkBusy" @click="bulkEditing = true">{{ $t("Edit") }}</button>
           <button class="btn sm" :disabled="bulkBusy" @click="bulk('cancel')">{{ $t("Cancel") }}</button>
           <button class="btn sm danger" :disabled="bulkBusy" @click="bulk('delete')">{{ $t("Delete") }}</button>
         </template>
@@ -423,6 +426,8 @@ onMounted(async () => {
 
     <NoteDialog v-if="noteEdit" :note="noteEdit.note" :day="noteEdit.day" @close="noteEdit = null" @saved="onNotesSaved" />
     <PostDetail v-if="open" :post="open" @close="close" @changed="onChanged" />
+    <BulkEditDialog v-if="bulkEditing" :ids="picked" :posts="posts" :accounts="accounts"
+      @close="bulkEditing = false" @done="bulkEditing = false; picked = []; load()" />
   </main>
 </template>
 

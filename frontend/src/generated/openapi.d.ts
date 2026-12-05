@@ -780,6 +780,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posts/bulk-edit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Change several posts the same way. Each one goes through the normal
+         *     edit (checks, plan limits, approval, timeline); posts that can't take
+         *     the change are skipped with the reason. dry_run checks without saving.
+         */
+        post: operations["v1_posts_bulk_edit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems/": {
         parameters: {
             query?: never;
@@ -1177,6 +1198,25 @@ export interface components {
         BulkCreateResult: {
             times: (string | null)[];
             created: number[];
+        };
+        BulkEditInput: {
+            ids: number[];
+            /** @description move scheduled posts by this much (±) */
+            shift_minutes?: number;
+            /** @description appended to the caption (and to per-account captions) */
+            add_text?: string;
+            add_account_ids?: number[];
+            remove_account_ids?: number[];
+            /** @default false */
+            dry_run: boolean;
+        };
+        BulkEditResult: {
+            done: number[];
+            /** @description post id: reason */
+            skipped: {
+                [key: string]: string;
+            };
+            dry_run: boolean;
         };
         BulkImportInput: {
             /** Format: uri */
@@ -3323,6 +3363,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkCreateResult"];
+                };
+            };
+        };
+    };
+    v1_posts_bulk_edit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEditInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["BulkEditInput"];
+                "multipart/form-data": components["schemas"]["BulkEditInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEditResult"];
                 };
             };
         };

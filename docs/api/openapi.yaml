@@ -1702,6 +1702,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkCreateResult'
           description: ''
+  /api/v1/posts/bulk-edit/:
+    post:
+      operationId: v1_posts_bulk_edit_create
+      description: |-
+        Change several posts the same way. Each one goes through the normal
+        edit (checks, plan limits, approval, timeline); posts that can't take
+        the change are skipped with the reason. dry_run checks without saving.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkEditInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkEditInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkEditInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkEditResult'
+          description: ''
   /api/v1/problems/:
     get:
       operationId: v1_problems_retrieve
@@ -2599,6 +2629,52 @@ components:
       required:
       - created
       - times
+    BulkEditInput:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 100
+        shift_minutes:
+          type: integer
+          description: move scheduled posts by this much (±)
+        add_text:
+          type: string
+          description: appended to the caption (and to per-account captions)
+          maxLength: 500
+        add_account_ids:
+          type: array
+          items:
+            type: integer
+        remove_account_ids:
+          type: array
+          items:
+            type: integer
+        dry_run:
+          type: boolean
+          default: false
+      required:
+      - ids
+    BulkEditResult:
+      type: object
+      properties:
+        done:
+          type: array
+          items:
+            type: integer
+        skipped:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'post id: reason'
+        dry_run:
+          type: boolean
+      required:
+      - done
+      - dry_run
+      - skipped
     BulkImportInput:
       type: object
       properties:

@@ -515,6 +515,15 @@ class PostSerializer(serializers.ModelSerializer):
         return post
 
 
+def _first_error(detail) -> str:
+    """The first readable message in a DRF error structure."""
+    if isinstance(detail, dict):
+        return _first_error(next(iter(detail.values()))) if detail else "Couldn't change it."
+    if isinstance(detail, list):
+        return _first_error(detail[0]) if detail else "Couldn't change it."
+    return str(detail)[:300]
+
+
 def _set_media(post: Post, media: list[MediaAsset], alts: dict | None = None) -> None:
     alts = alts or {}
     PostMedia.objects.filter(post=post).delete()
@@ -841,6 +850,90 @@ class PostViewSet(viewsets.ModelViewSet):
                     activity.record(post, activity.A.CANCELLED, request.user, count=n)
             done.append(pid)
         return Response({"done": done, "skipped": skipped})
+
+    @extend_schema(
+        request=inline_serializer("BulkEditInput", {
+            "ids": serializers.ListField(child=serializers.IntegerField(), max_length=100),
+            "shift_minutes": serializers.IntegerField(required=False, help_text="move scheduled posts by this much (±)"),
+            "add_text": serializers.CharField(required=False, max_length=500,
+                                              help_text="appended to the caption (and to per-account captions)"),
+            "add_account_ids": serializers.ListField(child=serializers.IntegerField(), required=False),
+            "remove_account_ids": serializers.ListField(child=serializers.IntegerField(), required=False),
+            "dry_run": serializers.BooleanField(required=False, default=False),
+        }),
+        responses=inline_serializer("BulkEditResult", {
+            "done": serializers.ListField(child=serializers.IntegerField()),
+            "skipped": serializers.DictField(child=serializers.CharField(), help_text="post id: reason"),
+            "dry_run": serializers.BooleanField(),
+        }),
+    )
+    @action(detail=False, methods=["post"], url_path="bulk-edit")
+    def bulk_edit(self, request):
+        """Change several posts the same way. Each one goes through the normal
+        edit (checks, plan limits, approval, timeline); posts that can't take
+        the change are skipped with the reason. dry_run checks without saving."""
+        d = request.data
+        ids = d.get("ids")
+        if not isinstance(ids, list) or not ids or len(ids) > 100 or not all(isinstance(i, int) for i in ids):
+            raise serializers.ValidationError({"ids": "1 to 100 post IDs."})
+        shift = d.get("shift_minutes")
+        if shift is not None and (not isinstance(shift, int) or isinstance(shift, bool) or abs(shift) > 366 * 24 * 60):
+            raise serializers.ValidationError({"shift_minutes": "Whole minutes, up to a year either way."})
+        text = (d.get("add_text") or "").strip()
+        if len(text) > 500:
+            raise serializers.ValidationError({"add_text": "Up to 500 characters."})
+        add, remove = d.get("add_account_ids") or [], d.get("remove_account_ids") or []
+        if not all(isinstance(i, int) for i in [*add, *remove]):
+            raise serializers.ValidationError({"add_account_ids": "Account IDs."})
+        if not (shift or text or add or remove):
+            raise serializers.ValidationError({"detail": "Nothing to change."})
+        dry = bool(d.get("dry_run"))
+        posts = {p.id: p for p in Post.objects.for_tenant(request.user.tenant).filter(id__in=ids)}
+        done, skipped = [], {}
+        with transaction.atomic():
+            for pid in dict.fromkeys(ids):
+                post = posts.get(pid)
+                if post is None:
+                    skipped[str(pid)] = "Not found."
+                    continue
+                data: dict = {}
+                if shift:
+                    if not post.scheduled_at:
+                        skipped[str(pid)] = "Not scheduled (a draft): no time to move."
+                        continue
+                    data["scheduled_at"] = post.scheduled_at + timezone.timedelta(minutes=shift)
+                targets = list(post.targets.all())
+                if text and text not in (post.caption or ""):
+                    data["caption"] = f"{post.caption.rstrip()}\n\n{text}" if (post.caption or "").strip() else text
+                    overrides = {str(t.account_id): f"{t.caption_override.rstrip()}\n\n{text}"
+                                 for t in targets if t.caption_override.strip() and text not in t.caption_override}
+                    if overrides:
+                        data["target_captions"] = {**{str(t.account_id): t.caption_override for t in targets}, **overrides}
+                if add or remove:
+                    current = [t.account_id for t in targets]
+                    new = [a for a in current if a not in remove] + [a for a in add if a not in current]
+                    if not new:
+                        skipped[str(pid)] = "That would leave the post with no accounts."
+                        continue
+                    if new == current:
+                        skipped[str(pid)] = "Accounts already as asked."
+                        continue
+                    data["account_ids"] = new
+                if not data:
+                    skipped[str(pid)] = "Already has that text."
+                    continue
+                ser = PostSerializer(post, data=data, partial=True, context=self.get_serializer_context())
+                try:
+                    with transaction.atomic():
+                        ser.is_valid(raise_exception=True)
+                        ser.save()
+                except serializers.ValidationError as exc:
+                    skipped[str(pid)] = _first_error(exc.detail)
+                    continue
+                done.append(pid)
+            if dry:
+                transaction.set_rollback(True)
+        return Response({"done": done, "skipped": skipped, "dry_run": dry})
 
     @extend_schema(
         request=inline_serializer("RetryInput", {

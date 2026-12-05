@@ -324,6 +324,14 @@ export interface Attention {
   total: number;
 }
 
+/** What a bulk edit changes; leave out what stays. */
+export interface BulkEdit {
+  shift_minutes?: number;
+  add_text?: string;
+  add_account_ids?: number[];
+  remove_account_ids?: number[];
+}
+
 export interface BestTimeSuggestion {
   scheduled_at: string | null;
   /** best_time: from your measured posts; queue: next posting time (not enough data); none. */
@@ -696,6 +704,8 @@ export const api = {
       request<Page<Post>>("GET", `/api/v1/posts/${qs(params)}`),
     bulk: (action: "cancel" | "delete", ids: number[]) =>
       request<{ done: number[]; skipped: Record<string, string> }>("POST", "/api/v1/posts/bulk/", { action, ids }),
+    bulkEdit: (input: BulkEdit & { ids: number[]; dry_run?: boolean }) =>
+      request<{ done: number[]; skipped: Record<string, string>; dry_run: boolean }>("POST", "/api/v1/posts/bulk-edit/", input),
     get: (id: number) => request<Post>("GET", `/api/v1/posts/${id}/`),
     create: (input: PostInput) => request<Post>("POST", "/api/v1/posts/", input),
     update: (id: number, input: Partial<PostInput>) => request<Post>("PATCH", `/api/v1/posts/${id}/`, input),
