@@ -76,6 +76,14 @@ function approvalText(p: Post): string {
 const notes = ref<CalendarNote[]>([]);
 const noteDays = computed(() => notesByDay(notes.value, days.value.map(calendarKey)));
 const noteEdit = ref<{ note: CalendarNote | null; day: string } | null>(null);
+// Phones: tapping a day lists its posts under the grid (the bars are too small to tap).
+const pickedDay = ref(calendarKey(todayIn()));
+const pickedPosts = computed(() => byDay.value.get(pickedDay.value) ?? []);
+const pickedNotes = computed(() => noteDays.value.get(pickedDay.value) ?? []);
+const pickedLabel = computed(() => {
+  const [y, m, d] = pickedDay.value.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+});
 function onNotesSaved() {
   noteEdit.value = null;
   load();
@@ -303,7 +311,8 @@ onMounted(async () => {
         <div v-for="w in WEEKDAYS" :key="w" class="wd">{{ w }}</div>
         <div
           v-for="(d, i) in days" :key="d.toISOString()" class="day"
-          :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today), drop: dropDay === calendarKey(d) }"
+          :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today), drop: dropDay === calendarKey(d), picked: pickedDay === calendarKey(d) }"
+          @click="pickedDay = calendarKey(d)"
           @dragover="onDragOver($event, d)" @dragleave="dropDay = null" @drop.prevent="onDrop(d)"
         >
           <span class="num">{{ d.getDate() }}</span>
@@ -332,6 +341,25 @@ onMounted(async () => {
             <span v-if="p.repeat_weeks" class="rep" :title="$tn(p.repeat_weeks, 'Repeats every week', 'Repeats every {n} weeks')" aria-hidden="true">↻</span>
           </button>
         </div>
+      </div>
+      <div class="agenda" aria-live="polite">
+        <div class="agenda-head">
+          <h3>{{ pickedLabel }}</h3>
+          <span class="spacer" />
+          <button class="btn sm" @click="noteEdit = { note: null, day: pickedDay }">{{ $t("Add a note") }}</button>
+        </div>
+        <button v-for="n in pickedNotes" :key="'n' + n.id" class="agenda-note" :class="'n-' + n.color" dir="auto"
+          @click="noteEdit = { note: n, day: pickedDay }">{{ n.title }}</button>
+        <p v-if="!pickedPosts.length" class="muted small">{{ $t("No posts this day.") }}</p>
+        <button v-for="p in pickedPosts" :key="p.id" class="agenda-row" @click="select(p)">
+          <span class="t">{{ fmtTime(p.scheduled_at!) }}</span>
+          <span class="what">
+            <span class="cap" dir="auto">{{ p.caption || $t(FORMAT_LABELS[p.format]) }}</span>
+            <span class="accs"><PlatformLabel v-for="t in p.targets" :key="t.id" :platform="t.platform" /></span>
+          </span>
+          <span v-if="approvalText(p)" class="badge-ap" :class="p.approval">{{ approvalText(p) }}</span>
+          <StatusBadge v-else :status="overall(p)" />
+        </button>
       </div>
     </section>
 
@@ -431,7 +459,28 @@ onMounted(async () => {
 .cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .accs { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; }
 .fmt { font-size: 13px; }
+.agenda { display: none; }
 @media (max-width: 760px) {
+  .cal { padding: 10px; }
+  .cal-head { flex-wrap: wrap; padding: 0 0 10px; gap: 6px; }
+  .cal-head h2 { min-width: 0; flex: 1; font-size: 16px; }
+  .cal-head > .spacer, .cal-head > .btn:not(.ghost):last-of-type { display: none; }
+  .drag-hint { display: none; }
+  .wd { padding: 6px 2px; text-align: center; font-size: 11px; }
+  .day { cursor: pointer; }
+  .day .ev, .day .note { pointer-events: none; }
+  .day .note { font-size: 0; min-height: 4px; height: 4px; padding: 0; }
+  .day.picked { box-shadow: inset 0 0 0 2px var(--primary); }
+  .agenda { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+  .agenda-head { display: flex; align-items: center; gap: 8px; }
+  .agenda-head h3 { margin: 0; font-size: 15px; }
+  .agenda-note { border: 0; border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 13px; font-weight: 600; text-align: start; }
+  .agenda-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+    padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+    font: inherit; text-align: start; cursor: pointer; min-height: 48px;
+  }
+  .agenda-row .t { font-weight: 600; font-size: 13px; }
   .rowbtn { grid-template-columns: 1fr auto; }
   .when, .fmt { display: none; }
   .day { min-height: 64px; padding: 4px; }

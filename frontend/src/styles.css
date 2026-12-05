@@ -91,3 +91,10 @@ textarea.input { resize: vertical; min-height: 140px; line-height: 1.55; }
 .n-red { background: #fee2e2; color: #991b1b; }
 .n-purple { background: #ede9fe; color: #5b21b6; }
 .n-gray { background: #e5e7eb; color: #374151; }
+
+/* Phones: wide tables scroll sideways inside their card instead of widening the page. */
+@media (max-width: 760px) {
+  .card table { display: block; max-width: 100%; overflow-x: auto; }
+  .page-head { gap: 8px; }
+  .page-head h1 { font-size: 20px; }
+}

@@ -114,12 +114,19 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
   background: var(--ink); color: #fff; box-shadow: var(--shadow-lg); cursor: pointer;
 }
 .toast.good { background: var(--good); }
-@media (max-width: 640px) {
-  .topbar { gap: 8px; padding: 0 12px; }
+@media (max-width: 760px) {
+  /* Two rows: brand + actions, then the nav as a strip that scrolls sideways. */
+  .topbar { flex-wrap: wrap; height: auto; gap: 8px; padding: 8px 12px 0; }
   .brand-text { display: none; }
-  nav a { padding: 6px 8px; }
+  nav {
+    order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -12px; padding: 0 8px 6px; white-space: nowrap;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { padding: 6px 8px; flex: none; }
   .topbar .btn { padding: 0 10px; }
-  .toasts { inset-inline: 12px; }
+  .toasts { inset-inline: 12px; top: 100px; }
+  .toast { max-width: none; }
 }
 .toast.bad { background: var(--bad); }
 .badge-n.warn { background: var(--warn); }

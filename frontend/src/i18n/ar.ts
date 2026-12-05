@@ -706,6 +706,8 @@ const ar: Record<string, string> = {
   "{used} of {limit} accounts on your plan are connected ({pct}%).": "{used} من {limit} حسابات في خطتك مربوطة ({pct}%).",
   "{used} of {limit} posts this month are used ({pct}%).": "استُخدم {used} من {limit} منشوراً هذا الشهر ({pct}%).",
   "{used} of {limit} AI captions this month are used ({pct}%).": "استُخدم {used} من {limit} نصاً بالذكاء الاصطناعي هذا الشهر ({pct}%).",
+  // mobile
+  "No posts this day.": "لا منشورات في هذا اليوم.",
 };
 
 export default ar;
