@@ -34,6 +34,8 @@ export interface MediaAsset {
   /** Number of posts using the file (in list responses). */
   used_in?: number;
   original_name?: string;
+  /** Labels for finding files again; lower-case. */
+  tags: string[];
 }
 
 export interface PostTarget {
@@ -388,9 +390,14 @@ export const api = {
   connect: (provider: Provider, returnUrl: string) =>
     request<{ authorize_url: string }>("POST", `/api/v1/connect/${provider}/`, { return_url: returnUrl }),
   media: {
-    list: (params: { kind?: "image" | "video"; unused?: boolean; page?: number; page_size?: number } = {}) =>
+    list: (params: { kind?: "image" | "video"; unused?: boolean; q?: string; tag?: string; page?: number; page_size?: number } = {}) =>
       request<Page<MediaAsset>>("GET", `/api/v1/media/${qs(params)}`),
     remove: (id: number) => request<void>("DELETE", `/api/v1/media/${id}/`),
+    update: (id: number, input: { original_name?: string; tags?: string[] }) =>
+      request<MediaAsset>("PATCH", `/api/v1/media/${id}/`, input),
+    tags: () => request<{ tag: string; count: number }[]>("GET", "/api/v1/media/tags/"),
+    bulkTag: (ids: number[], add: string[], remove: string[] = []) =>
+      request<{ updated: number }>("POST", "/api/v1/media/bulk-tag/", { ids, add, remove }),
     upload: (file: File, meta: { width?: number; height?: number; duration_seconds?: number }) => {
       const form = new FormData();
       form.append("file", file);

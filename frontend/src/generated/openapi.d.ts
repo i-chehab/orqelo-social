@@ -309,6 +309,44 @@ export interface paths {
         delete: operations["v1_media_destroy"];
         options?: never;
         head?: never;
+        /** @description Media library. Files in use by a post can't be deleted. */
+        patch: operations["v1_media_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/media/bulk-tag/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add and/or remove tags on several files at once. */
+        post: operations["v1_media_bulk_tag_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/tags/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Every tag in this workspace's library with how many files have it,
+         *     most used first.
+         */
+        get: operations["v1_media_tags_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -739,6 +777,8 @@ export interface components {
             /** @description Number of posts using this file (list only) */
             readonly used_in: number;
             readonly original_name: string;
+            /** @description Labels; trimmed, lower-cased, max 20 of 40 characters */
+            tags?: string[];
             /** Format: uri */
             file: string;
         };
@@ -748,6 +788,18 @@ export interface components {
          * @enum {string}
          */
         MediaAssetKindEnum: "image" | "video";
+        MediaBulkTag: {
+            ids: number[];
+            add?: string[];
+            remove?: string[];
+        };
+        MediaBulkTagResult: {
+            updated: number;
+        };
+        MediaTag: {
+            tag: string;
+            count: number;
+        };
         NextSlot: {
             /** Format: date-time */
             scheduled_at: string | null;
@@ -799,6 +851,11 @@ export interface components {
         };
         PatchedConfigUpdate: {
             require_approval?: boolean;
+        };
+        /** @description Rename a file or change its tags. */
+        PatchedMediaUpdate: {
+            original_name?: string;
+            tags?: string[];
         };
         PatchedPost: {
             readonly id?: number;
@@ -1473,6 +1530,10 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description text in the file name or a tag */
+                q?: string;
+                /** @description has this tag (repeat for all of several) */
+                tag?: string[];
                 /** @description only files not in any post */
                 unused?: boolean;
             };
@@ -1556,6 +1617,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    v1_media_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this media asset. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["PatchedMediaUpdate"];
+                "application/json": components["schemas"]["PatchedMediaUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAsset"];
+                };
+            };
+        };
+    };
+    v1_media_bulk_tag_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["MediaBulkTag"];
+                "application/json": components["schemas"]["MediaBulkTag"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaBulkTagResult"];
+                };
+            };
+        };
+    };
+    v1_media_tags_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaTag"][];
+                };
             };
         };
     };

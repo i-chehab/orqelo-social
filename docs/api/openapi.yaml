@@ -558,6 +558,18 @@ paths:
         schema:
           type: integer
       - in: query
+        name: q
+        schema:
+          type: string
+        description: text in the file name or a tag
+      - in: query
+        name: tag
+        schema:
+          type: array
+          items:
+            type: string
+        description: has this tag (repeat for all of several)
+      - in: query
         name: unused
         schema:
           type: boolean
@@ -618,6 +630,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/MediaAsset'
           description: ''
+    patch:
+      operationId: v1_media_partial_update
+      description: Media library. Files in use by a post can't be deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this media asset.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMediaUpdate'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMediaUpdate'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAsset'
+          description: ''
     delete:
       operationId: v1_media_destroy
       description: Media library. Files in use by a post can't be deleted.
@@ -635,6 +676,49 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/media/bulk-tag/:
+    post:
+      operationId: v1_media_bulk_tag_create
+      description: Add and/or remove tags on several files at once.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MediaBulkTag'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaBulkTag'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaBulkTagResult'
+          description: ''
+  /api/v1/media/tags/:
+    get:
+      operationId: v1_media_tags_list
+      description: |-
+        Every tag in this workspace's library with how many files have it,
+        most used first.
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MediaTag'
+          description: ''
   /api/v1/posts/:
     get:
       operationId: v1_posts_list
@@ -1617,6 +1701,11 @@ components:
         original_name:
           type: string
           readOnly: true
+        tags:
+          type: array
+          items:
+            type: string
+          description: Labels; trimmed, lower-cased, max 20 of 40 characters
         file:
           type: string
           format: uri
@@ -1639,6 +1728,41 @@ components:
       description: |-
         * `image` - Image
         * `video` - Video
+    MediaBulkTag:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 200
+        add:
+          type: array
+          items:
+            type: string
+        remove:
+          type: array
+          items:
+            type: string
+      required:
+      - ids
+    MediaBulkTagResult:
+      type: object
+      properties:
+        updated:
+          type: integer
+      required:
+      - updated
+    MediaTag:
+      type: object
+      properties:
+        tag:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - tag
     NextSlot:
       type: object
       properties:
@@ -1722,6 +1846,17 @@ components:
       properties:
         require_approval:
           type: boolean
+    PatchedMediaUpdate:
+      type: object
+      description: Rename a file or change its tags.
+      properties:
+        original_name:
+          type: string
+          maxLength: 255
+        tags:
+          type: array
+          items:
+            type: string
     PatchedPost:
       type: object
       properties:

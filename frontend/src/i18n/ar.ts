@@ -506,6 +506,16 @@ const ar: Record<string, string> = {
   "Earlier copy": "النسخة السابقة",
   "Stop repeating": "إيقاف التكرار",
   "It won't repeat any more.": "لن يتكرر بعد الآن.",
+  "Search names and tags": "ابحث في الأسماء والوسوم",
+  "Tags": "الوسوم",
+  "Tags to add, separated by commas": "وسوم للإضافة، افصل بينها بفواصل",
+  "Tags to add": "وسوم للإضافة",
+  "Add tags": "إضافة وسوم",
+  "Clear": "مسح",
+  "No files match.": "لا ملفات مطابقة.",
+  "Tags, separated by commas": "وسوم، افصل بينها بفواصل",
+  "Tagged {n} file.": "تم وسم ملف واحد.",
+  "Tagged {n} files.": "تم وسم {n} ملفات.",
 };
 
 export default ar;

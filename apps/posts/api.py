@@ -15,7 +15,7 @@ from apps.publishing.adapters import PermanentError, get_adapter
 from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
-from . import activity, approval, bulk, probe, storage
+from . import activity, approval, bulk, media_tags, probe, storage
 from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
@@ -38,11 +38,20 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         model = MediaAsset
         fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes",
-            "width", "height", "duration_seconds", "created_at", "used_in", "original_name", "file",
+            "width", "height", "duration_seconds", "created_at", "used_in", "original_name", "tags", "file",
         ]
         read_only_fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes", "created_at", "original_name",
         ]
+
+    tags = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False,
+                                 help_text="Labels; trimmed, lower-cased, max 20 of 40 characters")
+
+    def validate_tags(self, value):
+        try:
+            return media_tags.normalize(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
 
     def validate_file(self, f):
         # The type comes from the file's bytes, not the name or the browser's
@@ -81,11 +90,38 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         )
 
 
-@extend_schema_view(list=extend_schema(parameters=[
-    OpenApiParameter("kind", str, enum=["image", "video"]),
-    OpenApiParameter("unused", bool, description="only files not in any post"),
-]))
+class MediaUpdateSerializer(serializers.ModelSerializer):
+    """Rename a file or change its tags."""
+
+    tags = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False)
+
+    class Meta:
+        model = MediaAsset
+        fields = ["original_name", "tags"]
+        extra_kwargs = {"original_name": {"max_length": 255}}
+
+    def validate_tags(self, value):
+        try:
+            return media_tags.normalize(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+
+    def to_representation(self, instance):
+        instance.used_in = instance.postmedia_set.values("post").distinct().count()
+        return MediaAssetSerializer(instance, context=self.context).data
+
+
+@extend_schema_view(
+    list=extend_schema(parameters=[
+        OpenApiParameter("kind", str, enum=["image", "video"]),
+        OpenApiParameter("unused", bool, description="only files not in any post"),
+        OpenApiParameter("q", str, description="text in the file name or a tag"),
+        OpenApiParameter("tag", str, description="has this tag (repeat for all of several)", many=True),
+    ]),
+    partial_update=extend_schema(request=MediaUpdateSerializer, responses=MediaAssetSerializer),
+)
 class MediaAssetViewSet(
+    mixins.UpdateModelMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
@@ -98,6 +134,12 @@ class MediaAssetViewSet(
     queryset = MediaAsset.objects.none()
     pagination_class = PostPagination
     parser_classes = [parsers.MultiPartParser, parsers.JSONParser]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_serializer_class(self):
+        if self.action == "partial_update":
+            return MediaUpdateSerializer
+        return MediaAssetSerializer
 
     def get_throttles(self):
         if self.action == "create":
@@ -115,7 +157,53 @@ class MediaAssetViewSet(
             qs = qs.filter(kind=p["kind"])
         if p.get("unused") in ("1", "true"):
             qs = qs.filter(used_in=0)
+        for tag in p.getlist("tag")[:5]:
+            if (tag := media_tags.clean(tag)):
+                qs = qs.filter(tags__contains=[tag])
+        if (q := p.get("q", "").strip()[:100]):
+            qs = qs.filter(Q(original_name__icontains=q) | Q(tags__contains=[media_tags.clean(q)]))
         return qs
+
+    @extend_schema(responses=inline_serializer("MediaTag", {
+        "tag": serializers.CharField(), "count": serializers.IntegerField()}, many=True))
+    @action(detail=False, methods=["get"], pagination_class=None)
+    def tags(self, request):
+        """Every tag in this workspace's library with how many files have it,
+        most used first."""
+        counts: dict[str, int] = {}
+        for tags in MediaAsset.objects.for_tenant(request.user.tenant).exclude(tags=[]).values_list("tags", flat=True):
+            for t in tags:
+                counts[t] = counts.get(t, 0) + 1
+        return Response([{"tag": t, "count": n} for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))])
+
+    @extend_schema(request=inline_serializer("MediaBulkTag", {
+        "ids": serializers.ListField(child=serializers.IntegerField(), max_length=200),
+        "add": serializers.ListField(child=serializers.CharField(), required=False),
+        "remove": serializers.ListField(child=serializers.CharField(), required=False),
+    }), responses=inline_serializer("MediaBulkTagResult", {"updated": serializers.IntegerField()}))
+    @action(detail=False, methods=["post"], url_path="bulk-tag")
+    def bulk_tag(self, request):
+        """Add and/or remove tags on several files at once."""
+        ids = request.data.get("ids")
+        if not isinstance(ids, list) or not ids or len(ids) > 200 or not all(isinstance(i, int) for i in ids):
+            raise serializers.ValidationError({"ids": "1 to 200 file IDs."})
+        try:
+            add = media_tags.normalize(request.data.get("add") or [])
+            remove = set(media_tags.normalize(request.data.get("remove") or []))
+        except ValueError as exc:
+            raise serializers.ValidationError({"tags": str(exc)})
+        updated = 0
+        with transaction.atomic():
+            for a in MediaAsset.objects.for_tenant(request.user.tenant).filter(id__in=ids).select_for_update():
+                try:
+                    new = media_tags.normalize([t for t in a.tags if t not in remove] + add)
+                except ValueError as exc:
+                    raise serializers.ValidationError({"tags": f"{a.original_name or a.id}: {exc}"})
+                if new != a.tags:
+                    a.tags = new
+                    a.save(update_fields=["tags"])
+                    updated += 1
+        return Response({"updated": updated})
 
     def perform_destroy(self, asset):
         if asset.used_in:

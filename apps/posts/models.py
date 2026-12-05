@@ -1,3 +1,4 @@
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 from apps.accounts.models import SocialAccount
@@ -19,9 +20,14 @@ class MediaAsset(models.Model):
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
     duration_seconds = models.FloatField(null=True, blank=True)
+    # Labels for finding files again ("menu", "ramadan 2027"); see media_tags.normalize.
+    tags = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = TenantScopedQuerySet.as_manager()
+
+    class Meta:
+        indexes = [GinIndex(fields=["tags"], name="media_tags_gin")]
 
 
 class Post(models.Model):
