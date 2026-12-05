@@ -71,6 +71,12 @@ platforms download it from `S3_PUBLIC_BASE_URL`. Reports are under
 API; if your provider supports it, block public reads on `*/reports/*` (for
 example a bucket policy on that prefix) so they're private even if a key leaks.
 
+## Public link-in-bio pages
+
+`/l/<slug>/` and `/l/<slug>/go/<link>` are public (GET only) and served on the
+same host as the OAuth callbacks (see `deploy/nginx/social-studio.conf`).
+Nothing else under that host is public.
+
 ## Smoke test (after every deploy)
 
 `scripts/orqelo_smoke.py` talks to Social Studio exactly the way Orqelo's proxy

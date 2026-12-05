@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { FORMAT_LABELS } from "../lib/platforms";
+import BioCard from "../components/BioCard.vue";
 import { api, type PostTemplate, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
@@ -249,6 +250,8 @@ async function save() {
         <label class="check"><input type="radio" :checked="locale === 'ar'" @change="setLocale('ar')" /> العربية</label>
       </div>
     </section>
+
+    <BioCard />
 
     <section id="tracking" class="card block stack">
       <div>

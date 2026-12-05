@@ -457,6 +457,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/Attention'
           description: ''
+  /api/v1/bio/:
+    get:
+      operationId: v1_bio_retrieve
+      description: The workspace's public link-in-bio page settings.
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BioPage'
+          description: ''
+    put:
+      operationId: v1_bio_update
+      description: The workspace's public link-in-bio page settings.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BioPage'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BioPage'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BioPage'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BioPage'
+          description: ''
   /api/v1/calendar-notes/:
     get:
       operationId: v1_calendar_notes_list
@@ -2137,6 +2178,55 @@ components:
       - hour
       - posts
       - weekday
+    BioPage:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        slug:
+          type: string
+          maxLength: 40
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          maxLength: 80
+        bio:
+          type: string
+          maxLength: 300
+        language:
+          type: string
+          maxLength: 2
+        avatar_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 500
+          - type: string
+            maxLength: 0
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/Link'
+        show_recent_posts:
+          type: boolean
+        public_url:
+          type: string
+          readOnly: true
+        clicks:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+          description: clicks per link id, last 30 days
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - clicks
+      - public_url
+      - slug
+      - title
+      - updated_at
     BlankEnum:
       enum:
       - ''
@@ -2531,6 +2621,22 @@ components:
         * `en` - en
         * `ar` - ar
         * `ar+en` - ar+en
+    Link:
+      type: object
+      properties:
+        id:
+          type: string
+          maxLength: 40
+        title:
+          type: string
+          maxLength: 80
+        url:
+          type: string
+          format: uri
+          maxLength: 500
+      required:
+      - title
+      - url
     MediaAsset:
       type: object
       properties:

@@ -238,6 +238,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bio/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The workspace's public link-in-bio page settings. */
+        get: operations["v1_bio_retrieve"];
+        /** @description The workspace's public link-in-bio page settings. */
+        put: operations["v1_bio_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/calendar-notes/": {
         parameters: {
             query?: never;
@@ -948,6 +966,23 @@ export interface components {
             /** Format: double */
             avg_engagement: number;
         };
+        BioPage: {
+            enabled?: boolean;
+            slug: string;
+            title: string;
+            bio?: string;
+            language?: string;
+            avatar_url?: string;
+            links?: components["schemas"]["Link"][];
+            show_recent_posts?: boolean;
+            readonly public_url: string;
+            /** @description clicks per link id, last 30 days */
+            readonly clicks: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         /** @enum {unknown} */
         BlankEnum: "";
         /**
@@ -1135,6 +1170,12 @@ export interface components {
          * @enum {string}
          */
         LanguageEnum: "auto" | "en" | "ar" | "ar+en";
+        Link: {
+            id?: string;
+            title: string;
+            /** Format: uri */
+            url: string;
+        };
         MediaAsset: {
             readonly id: number;
             readonly kind: components["schemas"]["MediaAssetKindEnum"];
@@ -1987,6 +2028,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attention"];
+                };
+            };
+        };
+    };
+    v1_bio_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioPage"];
+                };
+            };
+        };
+    };
+    v1_bio_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BioPage"];
+                "application/x-www-form-urlencoded": components["schemas"]["BioPage"];
+                "multipart/form-data": components["schemas"]["BioPage"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioPage"];
                 };
             };
         };

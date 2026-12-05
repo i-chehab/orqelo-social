@@ -13,6 +13,9 @@ from apps.analytics.api import (
     AnalyticsExportView, AnalyticsView, HashtagsView, ReportFileView, ReportsView,
 )
 from apps.slots.api import NextSlotView, SlotsView
+from apps.bio.api import BioPageView
+from apps.bio.views import go as bio_go
+from apps.bio.views import public_page as bio_page
 from apps.comments.api import CommentViewSet
 from apps.posts.api import (
     AttentionView, BulkImportView, ProblemsView, CalendarNoteViewSet, MediaAssetViewSet, PostTemplateViewSet, PostViewSet,
@@ -44,6 +47,9 @@ router.register("comments", CommentViewSet, basename="comment")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("healthz", healthz),
+    path("l/<slug:slug>/", bio_page, name="bio-page"),
+    path("l/<slug:slug>/go/<str:link_id>", bio_go, name="bio-go"),
+    path("api/v1/bio/", BioPageView.as_view(), name="bio"),
     path("metrics", metrics_view),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),
     path("api/v1/ai/captions/", CaptionsView.as_view(), name="ai-captions"),

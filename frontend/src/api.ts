@@ -198,6 +198,23 @@ export interface MonthlyReport {
   created_at: string;
 }
 
+export interface BioLink { id?: string; title: string; url: string }
+
+export interface BioPage {
+  enabled: boolean;
+  slug: string;
+  title: string;
+  bio: string;
+  language: "en" | "ar";
+  avatar_url: string;
+  links: BioLink[];
+  show_recent_posts: boolean;
+  /** Where the page is, once it has an address. */
+  public_url: string;
+  /** Clicks per link id (or "post:<id>"), last 30 days. */
+  clicks: Record<string, number>;
+}
+
 export type ErrorKind = "account" | "content" | "gave_up" | "uncertain" | "internal";
 
 export interface Problem {
@@ -560,6 +577,10 @@ export const api = {
     return request<ImportResult>("POST", "/api/v1/import/", form);
   },
   analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
+  bio: {
+    get: () => request<BioPage>("GET", "/api/v1/bio/"),
+    save: (p: Omit<BioPage, "public_url" | "clicks">) => request<BioPage>("PUT", "/api/v1/bio/", p),
+  },
   reports: {
     list: () => request<MonthlyReport[]>("GET", "/api/v1/reports/"),
     create: (month: string, language: "en" | "ar") => request<MonthlyReport>("POST", "/api/v1/reports/", { month, language }),
