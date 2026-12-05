@@ -189,3 +189,30 @@ class Snippet(models.Model):
 
     class Meta:
         ordering = ["kind", "name"]
+
+
+class CalendarNote(models.Model):
+    """A label on calendar days: "Ramadan", "Summer sale", "Launch week"."""
+
+    class Color(models.TextChoices):
+        GRAY = "gray"
+        BLUE = "blue"
+        GREEN = "green"
+        AMBER = "amber"
+        RED = "red"
+        PURPLE = "purple"
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="calendar_notes")
+    title = models.CharField(max_length=80)
+    start_date = models.DateField()
+    end_date = models.DateField()  # inclusive; same as start_date for one day
+    color = models.CharField(max_length=10, choices=Color.choices, default=Color.BLUE)
+    created_by = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantScopedQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["start_date", "end_date", "id"]
+        indexes = [models.Index(fields=["tenant", "start_date", "end_date"])]

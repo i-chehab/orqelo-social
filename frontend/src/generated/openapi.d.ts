@@ -221,6 +221,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar-notes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Labels on calendar days (holidays, campaigns, launches). */
+        get: operations["v1_calendar_notes_list"];
+        put?: never;
+        /** @description Labels on calendar days (holidays, campaigns, launches). */
+        post: operations["v1_calendar_notes_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar-notes/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Labels on calendar days (holidays, campaigns, launches). */
+        get: operations["v1_calendar_notes_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Labels on calendar days (holidays, campaigns, launches). */
+        delete: operations["v1_calendar_notes_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Labels on calendar days (holidays, campaigns, launches). */
+        patch: operations["v1_calendar_notes_partial_update"];
+        trace?: never;
+    };
     "/api/v1/config/": {
         parameters: {
             query?: never;
@@ -720,6 +757,21 @@ export interface components {
                 [key: string]: string;
             };
         };
+        CalendarNote: {
+            readonly id: number;
+            title: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description inclusive; defaults to start_date
+             */
+            end_date?: string;
+            color?: components["schemas"]["ColorEnum"];
+            readonly created_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         CaptionVariants: {
             variants: {
                 [key: string]: {
@@ -745,6 +797,16 @@ export interface components {
          * @enum {string}
          */
         CaptionsInputFormatEnum: "feed" | "carousel" | "reel" | "story";
+        /**
+         * @description * `gray` - Gray
+         *     * `blue` - Blue
+         *     * `green` - Green
+         *     * `amber` - Amber
+         *     * `red` - Red
+         *     * `purple` - Purple
+         * @enum {string}
+         */
+        ColorEnum: "gray" | "blue" | "green" | "amber" | "red" | "purple";
         ConnectStart: {
             /** Format: uri */
             authorize_url: string;
@@ -848,6 +910,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["SocialAccount"][];
+        };
+        PatchedCalendarNote: {
+            readonly id?: number;
+            title?: string;
+            /** Format: date */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description inclusive; defaults to start_date
+             */
+            end_date?: string;
+            color?: components["schemas"]["ColorEnum"];
+            readonly created_by?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
         };
         PatchedConfigUpdate: {
             require_approval?: boolean;
@@ -1425,6 +1502,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attention"];
+                };
+            };
+        };
+    };
+    v1_calendar_notes_list: {
+        parameters: {
+            query?: {
+                /** @description notes ending on or after this day */
+                from?: string;
+                /** @description notes starting on or before this day */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarNote"][];
+                };
+            };
+        };
+    };
+    v1_calendar_notes_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarNote"];
+                "application/x-www-form-urlencoded": components["schemas"]["CalendarNote"];
+                "multipart/form-data": components["schemas"]["CalendarNote"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarNote"];
+                };
+            };
+        };
+    };
+    v1_calendar_notes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this calendar note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarNote"];
+                };
+            };
+        };
+    };
+    v1_calendar_notes_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this calendar note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_calendar_notes_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this calendar note. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCalendarNote"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCalendarNote"];
+                "multipart/form-data": components["schemas"]["PatchedCalendarNote"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarNote"];
                 };
             };
         };

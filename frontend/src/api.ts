@@ -133,6 +133,17 @@ export interface Post {
 
 export type Approval = "" | "pending" | "approved" | "rejected";
 
+export type NoteColor = "gray" | "blue" | "green" | "amber" | "red" | "purple";
+
+/** A label on calendar days ("Ramadan", "Summer sale"). Dates are YYYY-MM-DD, inclusive. */
+export interface CalendarNote {
+  id: number;
+  title: string;
+  start_date: string;
+  end_date: string;
+  color: NoteColor;
+}
+
 export type ActivityAction =
   | "created" | "edited" | "publish_now" | "retried" | "cancelled" | "published" | "in_inbox" | "failed"
   | "submitted" | "approved" | "rejected" | "repeated" | "repeat_stopped";
@@ -415,6 +426,12 @@ export const api = {
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
   updateConfig: (input: { require_approval: boolean }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
+  notes: {
+    list: (from: string, to: string) => request<CalendarNote[]>("GET", `/api/v1/calendar-notes/${qs({ from, to })}`),
+    create: (n: Omit<CalendarNote, "id">) => request<CalendarNote>("POST", "/api/v1/calendar-notes/", n),
+    update: (id: number, n: Partial<Omit<CalendarNote, "id">>) => request<CalendarNote>("PATCH", `/api/v1/calendar-notes/${id}/`, n),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/calendar-notes/${id}/`),
+  },
   snippets: {
     list: () => request<Snippet[]>("GET", "/api/v1/snippets/"),
     create: (s: Pick<Snippet, "kind" | "name" | "text">) => request<Snippet>("POST", "/api/v1/snippets/", s),

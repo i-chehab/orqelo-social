@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, type Post, type SocialAccount, type TargetStatus } from "../api";
+import { api, type CalendarNote, type Post, type SocialAccount, type TargetStatus } from "../api";
 import PlatformLabel from "../components/PlatformLabel.vue";
+import NoteDialog from "../components/NoteDialog.vue";
 import PostDetail from "../components/PostDetail.vue";
+import { notePart, notesByDay } from "../lib/notes";
 import StatusBadge from "../components/StatusBadge.vue";
 import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
 import { calendarKey, dayKey, sameTimeOnDay, startOfDayIn, timeZone, todayIn } from "../lib/tz";
@@ -71,6 +73,14 @@ function approvalText(p: Post): string {
   return p.approval === "pending" ? t("Waiting for approval") : p.approval === "rejected" ? t("Sent back") : "";
 }
 
+const notes = ref<CalendarNote[]>([]);
+const noteDays = computed(() => notesByDay(notes.value, days.value.map(calendarKey)));
+const noteEdit = ref<{ note: CalendarNote | null; day: string } | null>(null);
+function onNotesSaved() {
+  noteEdit.value = null;
+  load();
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
@@ -79,7 +89,12 @@ async function load() {
       const grid = days.value;
       const from = startOfDayIn(grid[0]);
       const to = startOfDayIn(new Date(grid[41].getFullYear(), grid[41].getMonth(), grid[41].getDate() + 1));
-      posts.value = (await api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 })).results;
+      const [res, ns] = await Promise.all([
+        api.posts.list({ from: from.toISOString(), to: to.toISOString(), page_size: 500 }),
+        api.notes.list(calendarKey(grid[0]), calendarKey(grid[41])).catch(() => [] as CalendarNote[]),
+      ]);
+      posts.value = res.results;
+      notes.value = ns;
     } else {
       const t = ALL_TABS.find((x) => x.id === tab.value)!;
       const filters = { q: search.value.trim() || undefined, account: accountFilter.value || undefined };
@@ -280,17 +295,24 @@ onMounted(async () => {
         <button class="btn ghost sm" :aria-label="$t('Next month')" @click="shiftMonth(1)"><span class="flip">›</span></button>
         <button class="btn sm" @click="month = startOfMonth(todayIn())">{{ $t("Today") }}</button>
         <span class="spacer" />
+        <button class="btn sm" @click="noteEdit = { note: null, day: calendarKey(todayIn()) }">{{ $t("Add a note") }}</button>
         <span v-if="loading" class="muted">{{ $t("Loading…") }}</span>
       </div>
       <p class="hint drag-hint">{{ $t("Drag a scheduled post to another day to move it, or focus it and press Shift + arrow keys.") }}</p>
       <div class="grid">
         <div v-for="w in WEEKDAYS" :key="w" class="wd">{{ w }}</div>
         <div
-          v-for="d in days" :key="d.toISOString()" class="day"
+          v-for="(d, i) in days" :key="d.toISOString()" class="day"
           :class="{ out: d.getMonth() !== month.getMonth(), today: sameDay(d, today), drop: dropDay === calendarKey(d) }"
           @dragover="onDragOver($event, d)" @dragleave="dropDay = null" @drop.prevent="onDrop(d)"
         >
           <span class="num">{{ d.getDate() }}</span>
+          <button
+            v-for="n in noteDays.get(calendarKey(d)) ?? []" :key="'n' + n.id"
+            class="note" :class="['n-' + n.color, 'p-' + notePart(n, calendarKey(d))]" dir="auto"
+            :title="n.title" :aria-label="$t('Note: {note}', { note: n.title })"
+            @click="noteEdit = { note: n, day: calendarKey(d) }"
+          >{{ i % 7 === 0 || ["start", "single"].includes(notePart(n, calendarKey(d))) ? n.title : "\u00a0" }}</button>
           <button
             v-for="p in byDay.get(calendarKey(d)) ?? []" :key="p.id"
             class="ev" :class="[STATUS_TONE[overall(p)], { movable: movable(p), waiting: p.approval === 'pending', returned: p.approval === 'rejected' }]"
@@ -357,6 +379,7 @@ onMounted(async () => {
       </ul>
     </section>
 
+    <NoteDialog v-if="noteEdit" :note="noteEdit.note" :day="noteEdit.day" @close="noteEdit = null" @saved="onNotesSaved" />
     <PostDetail v-if="open" :post="open" @close="close" @changed="onChanged" />
   </main>
 </template>
@@ -436,4 +459,9 @@ onMounted(async () => {
 .badge-ap.pending { background: var(--warn-soft); color: var(--warn); }
 .badge-ap.rejected { background: var(--bad-soft); color: var(--bad); }
 .ev .rep { flex: none; color: var(--ink-2); }
+.note { display: block; width: 100%; border: 0; font: inherit; font-size: 11.5px; font-weight: 600; text-align: start; padding: 1px 6px; margin-bottom: 2px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 18px; }
+.note.p-single { border-radius: 4px; }
+.note.p-start { border-start-start-radius: 4px; border-end-start-radius: 4px; margin-inline-end: -7px; width: calc(100% + 7px); }
+.note.p-middle { margin-inline: -7px; width: calc(100% + 14px); border-radius: 0; }
+.note.p-end { border-start-end-radius: 4px; border-end-end-radius: 4px; margin-inline-start: -7px; width: calc(100% + 7px); }
 </style>

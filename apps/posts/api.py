@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -16,7 +18,7 @@ from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import activity, approval, bulk, media_tags, probe, storage
-from .models import MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
+from .models import CalendarNote, MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
@@ -753,6 +755,65 @@ class SnippetViewSet(viewsets.ModelViewSet):
         tenant = self.request.user.tenant
         if Snippet.objects.for_tenant(tenant).count() >= MAX_SNIPPETS:
             raise serializers.ValidationError({"detail": f"You can keep up to {MAX_SNIPPETS} saved texts."})
+        serializer.save(tenant=tenant, created_by=self.request.user.user_id)
+
+
+MAX_NOTES = 500
+MAX_NOTE_DAYS = 62
+
+
+class CalendarNoteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CalendarNote
+        fields = ["id", "title", "start_date", "end_date", "color", "created_by", "created_at"]
+        read_only_fields = ["id", "created_by", "created_at"]
+        extra_kwargs = {"end_date": {"required": False, "help_text": "inclusive; defaults to start_date"}}
+
+    def validate_title(self, v):
+        v = " ".join(v.split())
+        if not v:
+            raise serializers.ValidationError("Give the note a title.")
+        return v
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None)) or start
+        if start and end < start:
+            raise serializers.ValidationError({"end_date": "The end can't be before the start."})
+        if start and (end - start).days >= MAX_NOTE_DAYS:
+            raise serializers.ValidationError({"end_date": f"A note can cover up to {MAX_NOTE_DAYS} days."})
+        attrs["end_date"] = end
+        return attrs
+
+
+@extend_schema_view(list=extend_schema(parameters=[
+    OpenApiParameter("from", OpenApiTypes.DATE, description="notes ending on or after this day"),
+    OpenApiParameter("to", OpenApiTypes.DATE, description="notes starting on or before this day"),
+]))
+class CalendarNoteViewSet(viewsets.ModelViewSet):
+    """Labels on calendar days (holidays, campaigns, launches)."""
+
+    serializer_class = CalendarNoteSerializer
+    queryset = CalendarNote.objects.none()
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        qs = CalendarNote.objects.for_tenant(self.request.user.tenant)
+        p = self.request.query_params
+        try:
+            if p.get("from"):
+                qs = qs.filter(end_date__gte=date.fromisoformat(p["from"]))
+            if p.get("to"):
+                qs = qs.filter(start_date__lte=date.fromisoformat(p["to"]))
+        except ValueError:
+            raise serializers.ValidationError("Use YYYY-MM-DD for from/to.")
+        return qs
+
+    def perform_create(self, serializer):
+        tenant = self.request.user.tenant
+        if CalendarNote.objects.for_tenant(tenant).count() >= MAX_NOTES:
+            raise serializers.ValidationError({"detail": f"You can keep up to {MAX_NOTES} calendar notes."})
         serializer.save(tenant=tenant, created_by=self.request.user.user_id)
 
 

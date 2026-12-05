@@ -518,6 +518,20 @@ const ar: Record<string, string> = {
   "Tagged {n} files.": "تم وسم {n} ملفات.",
   "First comment (optional)": "أول تعليق (اختياري)",
   "e.g. hashtags, added as a comment right after posting": "مثلاً الوسوم، تُضاف كتعليق مباشرة بعد النشر",
+  "Add a note": "إضافة ملاحظة",
+  "Edit note": "تعديل الملاحظة",
+  "Note deleted.": "حُذفت الملاحظة.",
+  "Mark holidays, campaigns or launches on the calendar. Notes aren't posted anywhere.": "علّم الأعياد والحملات والإطلاقات على التقويم. الملاحظات لا تُنشر في أي مكان.",
+  "e.g. Ramadan, Summer sale": "مثلاً رمضان، تخفيضات الصيف",
+  "From": "من",
+  "To": "إلى",
+  "Color": "اللون",
+  "Blue": "أزرق",
+  "Green": "أخضر",
+  "Amber": "كهرماني",
+  "Red": "أحمر",
+  "Purple": "بنفسجي",
+  "Gray": "رمادي",
 };
 
 export default ar;

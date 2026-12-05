@@ -431,6 +431,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/Attention'
           description: ''
+  /api/v1/calendar-notes/:
+    get:
+      operationId: v1_calendar_notes_list
+      description: Labels on calendar days (holidays, campaigns, launches).
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: notes ending on or after this day
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: notes starting on or before this day
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CalendarNote'
+          description: ''
+    post:
+      operationId: v1_calendar_notes_create
+      description: Labels on calendar days (holidays, campaigns, launches).
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarNote'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CalendarNote'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CalendarNote'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarNote'
+          description: ''
+  /api/v1/calendar-notes/{id}/:
+    get:
+      operationId: v1_calendar_notes_retrieve
+      description: Labels on calendar days (holidays, campaigns, launches).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this calendar note.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarNote'
+          description: ''
+    patch:
+      operationId: v1_calendar_notes_partial_update
+      description: Labels on calendar days (holidays, campaigns, launches).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this calendar note.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCalendarNote'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCalendarNote'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCalendarNote'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarNote'
+          description: ''
+    delete:
+      operationId: v1_calendar_notes_destroy
+      description: Labels on calendar days (holidays, campaigns, launches).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this calendar note.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/config/:
     get:
       operationId: v1_config_retrieve
@@ -1580,6 +1707,37 @@ components:
       required:
       - done
       - skipped
+    CalendarNote:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 80
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          description: inclusive; defaults to start_date
+        color:
+          $ref: '#/components/schemas/ColorEnum'
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - start_date
+      - title
     CaptionVariants:
       type: object
       properties:
@@ -1628,6 +1786,22 @@ components:
         * `carousel` - carousel
         * `reel` - reel
         * `story` - story
+    ColorEnum:
+      enum:
+      - gray
+      - blue
+      - green
+      - amber
+      - red
+      - purple
+      type: string
+      description: |-
+        * `gray` - Gray
+        * `blue` - Blue
+        * `green` - Green
+        * `amber` - Amber
+        * `red` - Red
+        * `purple` - Purple
     ConnectStart:
       type: object
       properties:
@@ -1841,6 +2015,31 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SocialAccount'
+    PatchedCalendarNote:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 80
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+          description: inclusive; defaults to start_date
+        color:
+          $ref: '#/components/schemas/ColorEnum'
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedConfigUpdate:
       type: object
       properties:

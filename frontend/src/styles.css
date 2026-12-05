@@ -83,3 +83,11 @@ textarea.input { resize: vertical; min-height: 140px; line-height: 1.55; }
 @media (max-width: 640px) { .page { padding: 16px 12px; } }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
 .page-head p { color: var(--muted); }
+
+/* calendar note colors (bar background / text) */
+.n-blue { background: #dbeafe; color: #1e40af; }
+.n-green { background: #dcfce7; color: #166534; }
+.n-amber { background: #fef3c7; color: #92400e; }
+.n-red { background: #fee2e2; color: #991b1b; }
+.n-purple { background: #ede9fe; color: #5b21b6; }
+.n-gray { background: #e5e7eb; color: #374151; }
