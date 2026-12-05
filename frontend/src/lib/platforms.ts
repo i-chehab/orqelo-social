@@ -17,6 +17,7 @@ export const PLATFORMS: Record<Platform, PlatformInfo> = {
   linkedin: { label: "LinkedIn", provider: "linkedin", color: "#1F6FA8", formats: ["feed", "carousel"], captionLimit: 3000 },
   youtube: { label: "YouTube", provider: "youtube", color: "#C23B32", formats: ["feed", "reel"], captionLimit: 5000 },
   tiktok: { label: "TikTok", provider: "tiktok", color: "#2B2B33", formats: ["feed", "carousel", "reel"], captionLimit: 2200 },
+  x: { label: "X", provider: "x", color: "#14171A", formats: ["feed", "carousel"], captionLimit: 280 },
 };
 
 export const PROVIDERS: { id: Provider; label: string; covers: string }[] = [
@@ -24,6 +25,7 @@ export const PROVIDERS: { id: Provider; label: string; covers: string }[] = [
   { id: "linkedin", label: "LinkedIn", covers: "Your personal profile" },
   { id: "youtube", label: "YouTube", covers: "Your channel" },
   { id: "tiktok", label: "TikTok", covers: "Your account (posts arrive as drafts until the app is audited)" },
+  { id: "x", label: "X", covers: "Your account" },
 ];
 
 export const FORMAT_LABELS: Record<PostFormat, string> = {
@@ -145,6 +147,13 @@ function checkShape(platform: Platform, format: PostFormat, media: MediaInfo[], 
       if (format !== "reel" && n >= 1 && n <= 35 && videos === 0) return null;
       if (format === "carousel") return t("Needs 1–35 images");
       return n === 1 && videos === 1 ? null : t("Needs one video, or images for a photo post");
+    case "x": {
+      const gifs = media.filter((m) => m.mime_type === "image/gif").length;
+      if (n === 0 && !caption.trim()) return t("Write something or add media");
+      if ((videos || gifs) && n > 1) return t("One video or GIF on its own, or up to 4 images");
+      if (format === "carousel") return images >= 2 && images <= 4 && videos === 0 ? null : t("Needs 2–4 images");
+      return n > 4 ? t("Up to 4 images") : null;
+    }
   }
 }
 

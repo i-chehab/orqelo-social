@@ -42,7 +42,7 @@ export function defaultOptions(): PlatformOptions {
 
 /** Platforms whose API can label a post as AI-generated (Instagram is_ai_generated,
  *  YouTube containsSyntheticMedia, TikTok is_aigc on direct posts). */
-export const AI_LABEL_PLATFORMS: Platform[] = ["instagram", "youtube", "tiktok"];
+export const AI_LABEL_PLATFORMS: Platform[] = ["instagram", "youtube", "tiktok", "x"];
 
 /** Only send options that mean something for this platform and format. */
 export function optionsFor(platform: Platform, format: PostFormat, opts: PlatformOptions): Record<string, unknown> {

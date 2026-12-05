@@ -20,7 +20,7 @@ from .api import (
 from .models import Report
 
 PLATFORM_NAMES = {"facebook": "Facebook", "instagram": "Instagram", "linkedin": "LinkedIn",
-                  "tiktok": "TikTok", "youtube": "YouTube"}
+                  "tiktok": "TikTok", "youtube": "YouTube", "x": "X"}
 
 T = {
     "en": {

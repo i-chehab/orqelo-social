@@ -6,11 +6,12 @@ Each provider module exposes:
     complete_connect(state: dict, code: str) -> int   # accounts saved
 """
 
-from . import linkedin, meta, tiktok, youtube
+from . import linkedin, meta, tiktok, x, youtube
 
 PROVIDERS = {
     meta.NAME: meta,
     linkedin.NAME: linkedin,
     youtube.NAME: youtube,
     tiktok.NAME: tiktok,
+    x.NAME: x,
 }

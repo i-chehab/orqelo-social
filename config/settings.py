@@ -265,6 +265,18 @@ LINKEDIN_API_VERSION = env("LINKEDIN_API_VERSION", default="202611")
 # the app (w_organization_social + rw_organization_admin). Off until then.
 LINKEDIN_ORGANIZATIONS = env.bool("LINKEDIN_ORGANIZATIONS", default=False)
 
+# X (Twitter) OAuth 2.0 app, confidential client (Developer Console > Keys and
+# tokens). Pay-per-use: X bills the app per post, and a post with a link costs
+# about 13x one without (docs.x.com/x-api/getting-started/pricing).
+X_CLIENT_ID = env("X_CLIENT_ID", default="")
+X_CLIENT_SECRET = env("X_CLIENT_SECRET", default="")
+X_OAUTH_REDIRECT_URI = env("X_OAUTH_REDIRECT_URI", default="http://localhost:8000/oauth/x/callback")
+# Weighted character limit (X counts links as 23, most CJK and emoji as 2).
+# Premium accounts can post longer; the default fits every account.
+X_MAX_CHARS = env.int("X_MAX_CHARS", default=280)
+# false: refuse X posts containing a link (each one costs the app more).
+X_ALLOW_LINKS = env.bool("X_ALLOW_LINKS", default=True)
+
 # Google Cloud OAuth client (web application) with the YouTube Data API enabled.
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")

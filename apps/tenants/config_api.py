@@ -8,6 +8,8 @@ from rest_framework.views import APIView
 CONFIG_FIELDS = {
     "tiktok_direct_post": serializers.BooleanField(),
     "tiktok_photos": serializers.BooleanField(),
+    "x_max_chars": serializers.IntegerField(),
+    "x_allow_links": serializers.BooleanField(),
     "linkedin_organizations": serializers.BooleanField(),
     "analytics_meta": serializers.BooleanField(),
     "instagram_first_comment": serializers.BooleanField(),
@@ -97,6 +99,8 @@ class ConfigView(APIView):
         return {
             "tiktok_direct_post": settings.TIKTOK_DIRECT_POST,
             "tiktok_photos": settings.TIKTOK_PHOTOS,
+            "x_max_chars": settings.X_MAX_CHARS,
+            "x_allow_links": settings.X_ALLOW_LINKS,
             "linkedin_organizations": settings.LINKEDIN_ORGANIZATIONS,
             "analytics_meta": settings.ANALYTICS_META,
             "instagram_first_comment": settings.INSTAGRAM_FIRST_COMMENT,

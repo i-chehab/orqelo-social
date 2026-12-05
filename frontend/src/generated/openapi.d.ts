@@ -1574,18 +1574,20 @@ export interface components {
          *     * `linkedin` - LinkedIn
          *     * `youtube` - YouTube
          *     * `tiktok` - TikTok
+         *     * `x` - X
          * @enum {string}
          */
-        PlatformEnum: "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok";
+        PlatformEnum: "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok" | "x";
         /**
          * @description * `instagram` - instagram
          *     * `facebook` - facebook
          *     * `linkedin` - linkedin
          *     * `youtube` - youtube
          *     * `tiktok` - tiktok
+         *     * `x` - x
          * @enum {string}
          */
-        PlatformsEnum: "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok";
+        PlatformsEnum: "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok" | "x";
         Post: {
             readonly id: number;
             format?: components["schemas"]["PostFormatEnum"];
@@ -1782,6 +1784,8 @@ export interface components {
         ServerConfig: {
             tiktok_direct_post: boolean;
             tiktok_photos: boolean;
+            x_max_chars: number;
+            x_allow_links: boolean;
             linkedin_organizations: boolean;
             analytics_meta: boolean;
             instagram_first_comment: boolean;
@@ -2593,7 +2597,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: "linkedin" | "meta" | "tiktok" | "youtube";
+                provider: "linkedin" | "meta" | "tiktok" | "x" | "youtube";
             };
             cookie?: never;
         };

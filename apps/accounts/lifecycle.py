@@ -7,12 +7,14 @@ here either way. Endpoints (checked against each platform's docs, 2026-12):
            (form: client_key, client_secret, token)
   Meta     DELETE /{app-scoped user id}/permissions with the user token;
            removes the app for that person, so all their Pages lose access
+  X        POST https://api.x.com/2/oauth2/revoke (Basic client auth; form: token,
+           token_type_hint, client_id)
   LinkedIn no revoke call: we only delete the tokens (no documented
            endpoint confirmed for our app type)
 
 A revoke can cut off other accounts that share the same grant, so it is
 skipped while any other connected account (in any tenant) uses that identity:
-  Meta: same fb_user_id. TikTok and YouTube: same platform account ID.
+  Meta: same fb_user_id. TikTok, YouTube and X: same platform account ID.
 Note for YouTube: Google revokes the whole grant of the Google identity; two
 different channels on one identity are not detected here.
 """
@@ -30,6 +32,7 @@ TIMEOUT = 10
 
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 TIKTOK_REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/"
+X_REVOKE_URL = "https://api.x.com/2/oauth2/revoke"
 
 
 def _others_share_identity(account: SocialAccount) -> bool:
@@ -58,6 +61,14 @@ def revoke_remote(account: SocialAccount) -> str:
                 "client_key": settings.TIKTOK_CLIENT_KEY,
                 "client_secret": settings.TIKTOK_CLIENT_SECRET,
                 "token": account.access_token,
+            }, timeout=TIMEOUT)
+        elif account.platform == Platform.X:
+            if not (settings.X_CLIENT_ID and settings.X_CLIENT_SECRET):
+                return "not_configured"
+            resp = requests.post(X_REVOKE_URL, auth=(settings.X_CLIENT_ID, settings.X_CLIENT_SECRET), data={
+                "token": account.refresh_token or account.access_token,
+                "token_type_hint": "refresh_token" if account.refresh_token else "access_token",
+                "client_id": settings.X_CLIENT_ID,
             }, timeout=TIMEOUT)
         else:  # Facebook Page or Instagram via Facebook Login
             from apps.publishing.adapters.meta import graph_url

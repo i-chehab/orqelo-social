@@ -942,6 +942,7 @@ paths:
           - linkedin
           - meta
           - tiktok
+          - x
           - youtube
         required: true
       tags:
@@ -3430,6 +3431,7 @@ components:
       - linkedin
       - youtube
       - tiktok
+      - x
       type: string
       description: |-
         * `instagram` - Instagram
@@ -3437,6 +3439,7 @@ components:
         * `linkedin` - LinkedIn
         * `youtube` - YouTube
         * `tiktok` - TikTok
+        * `x` - X
     PlatformsEnum:
       enum:
       - instagram
@@ -3444,6 +3447,7 @@ components:
       - linkedin
       - youtube
       - tiktok
+      - x
       type: string
       description: |-
         * `instagram` - instagram
@@ -3451,6 +3455,7 @@ components:
         * `linkedin` - linkedin
         * `youtube` - youtube
         * `tiktok` - tiktok
+        * `x` - x
     Post:
       type: object
       properties:
@@ -3920,6 +3925,10 @@ components:
           type: boolean
         tiktok_photos:
           type: boolean
+        x_max_chars:
+          type: integer
+        x_allow_links:
+          type: boolean
         linkedin_organizations:
           type: boolean
         analytics_meta:
@@ -3969,6 +3978,8 @@ components:
       - timezone
       - utm_campaign
       - utm_domains
+      - x_allow_links
+      - x_max_chars
     Slot:
       type: object
       properties:

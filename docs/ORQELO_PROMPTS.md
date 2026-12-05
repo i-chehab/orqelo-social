@@ -274,7 +274,10 @@ logical Tailwind for RTL, commits need my OK.
      Confirmation, plus the Branded Content Policy link when branded content is
      on), worded as in ComposerView.vue.
    - "Made with AI" checkbox (sends is_aigc / containsSyntheticMedia /
-     is_ai_generated via options).
+     is_ai_generated / made_with_ai via options).
+   - X: count characters with lib/x.ts (links = 23, CJK/emoji = 2) against
+     config x_max_chars; block links when config x_allow_links is false;
+     1 video or 1 GIF alone, or up to 4 images.
    - Alt text per image (media_alt); LinkedIn link posts need a title; Instagram
      reel cover frame slider (cover_ms) for reels and single-video feed posts;
      Instagram first comment (only when config instagram_first_comment).

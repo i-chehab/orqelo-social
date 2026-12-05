@@ -11,6 +11,7 @@ class Platform(models.TextChoices):
     LINKEDIN = "linkedin", "LinkedIn"
     YOUTUBE = "youtube", "YouTube"
     TIKTOK = "tiktok", "TikTok"
+    X = "x", "X"
 
 
 class SocialAccount(models.Model):

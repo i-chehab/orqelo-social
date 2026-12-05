@@ -185,6 +185,16 @@ Sources: [Getting access](https://learn.microsoft.com/en-us/linkedin/shared/auth
 
 ---
 
+## X (Twitter)
+
+No app review: any developer account can post for users who connect.
+What gates it is money: the X API is pay-per-use, billed to the app. Buy
+credits and set a spending limit in the X Developer Console before inviting
+customers, and decide whether link posts (much pricier) are allowed
+(`X_ALLOW_LINKS`). Source: [X API pricing](https://docs.x.com/x-api/getting-started/pricing).
+
+---
+
 ## Suggested order
 
 1. Now: homepage + privacy policy + Business Verification (Meta) + Google domain

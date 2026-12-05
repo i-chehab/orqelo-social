@@ -24,6 +24,7 @@ const REASONS: Record<string, string> = {
   missing_code: "the platform didn't send a sign-in code",
   tenant_not_found: "your workspace wasn't found",
   account_limit: "your plan's account limit is reached",
+  pkce_expired: "the sign-in took too long; start again",
 };
 
 const grouped = computed(() =>
@@ -97,8 +98,8 @@ function health(a: SocialAccount): { text: string; tone: "good" | "warn" | "bad"
   if (a.status === "needs_reauth") return { text: t("Reconnect needed"), tone: "bad" };
   if (a.status === "disabled") return { text: t("Disabled"), tone: "bad" };
   const days = daysUntil(a.token_expires_at);
-  // Short-lived tokens that refresh on their own (YouTube, TikTok) aren't a warning.
-  if (days !== null && !["youtube", "tiktok"].includes(a.platform)) {
+  // Short-lived tokens that refresh on their own (YouTube, TikTok, X) aren't a warning.
+  if (days !== null && !["youtube", "tiktok", "x"].includes(a.platform)) {
     if (days < 0) return { text: t("Expired — reconnect"), tone: "bad" };
     if (days <= 7) return { text: tn(days, "Expires in {n} day", "Expires in {n} days"), tone: "warn" };
   }

@@ -15,6 +15,8 @@ PLATFORM_GUIDE = {
     "youtube": "YouTube: give a 'title' (max 100 characters, searchable, no clickbait) and a "
                "'caption' used as the description (2-4 sentences, then 3-5 hashtags).",
     "tiktok": "TikTok: very short, casual, a hook, 3-5 hashtags. Max 2200 characters.",
+    "x": "X: one punchy line or two, 0-2 hashtags, no link unless given. Max 280 characters "
+         "(a link counts as 23).",
 }
 
 SYSTEM = """You write social media captions for small businesses.

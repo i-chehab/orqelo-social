@@ -107,6 +107,21 @@ before uploads can be public. Also note the daily upload quota.
    `MEDIA_PUBLIC_BASE_URL`, then set `TIKTOK_PHOTOS=true`. A tunnel URL changes
    on restart, so use a stable storage domain for this.
 
+## 5. X (Twitter)
+
+1. console.x.com → create an app → **User authentication settings**: OAuth 2.0,
+   type **Web App (confidential client)**, permissions **Read and write**.
+2. Callback URL: `https://API/oauth/x/callback` (exact match).
+3. Scopes asked: `tweet.read tweet.write users.read media.write offline.access`.
+4. `.env`: `X_CLIENT_ID`, `X_CLIENT_SECRET` (the OAuth 2.0 ones, not the API
+   key), `X_OAUTH_REDIRECT_URI`.
+5. Billing: X API is pay-per-use. Buy credits and set a spending limit in the
+   console. At the time of writing a post costs $0.015 and a post with a link
+   $0.20 (docs.x.com/x-api/getting-started/pricing). Link tracking adds links,
+   so set `X_ALLOW_LINKS=false` if that cost matters. When credits run out the
+   posts retry and then fail with "X API credits are used up".
+6. Connect, post text, then an image, then a short video.
+
 ## When something fails
 
 - The post drawer shows each account's error text as the platform returned it.

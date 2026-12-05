@@ -82,6 +82,7 @@ def oauth_callback(request, provider):
     if not code:
         return back(result="error", reason="missing_code")
 
+    state["_raw"] = request.GET.get("state", "")  # PKCE providers look up their verifier by it
     try:
         count = module.complete_connect(state, code)
     except ConnectError as exc:

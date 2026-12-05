@@ -13,6 +13,7 @@ from .facebook import FacebookPageAdapter
 from .instagram import InstagramAdapter
 from .linkedin import LinkedInAdapter
 from .tiktok import TikTokAdapter
+from .x import XAdapter
 from .youtube import YouTubeAdapter
 
 REGISTRY: dict[str, type[BaseAdapter]] = {
@@ -21,6 +22,7 @@ REGISTRY: dict[str, type[BaseAdapter]] = {
     Platform.LINKEDIN: LinkedInAdapter,
     Platform.YOUTUBE: YouTubeAdapter,
     Platform.TIKTOK: TikTokAdapter,
+    Platform.X: XAdapter,
 }
 
 

@@ -53,8 +53,8 @@ watch([active, text], () => (expanded.value = false));
 
     <div v-if="account" class="frame" :class="{ vertical }">
       <div class="who">
-        <span class="avatar">{{ (account.display_name || "?").slice(0, 1).toUpperCase() }}</span>
-        <b>{{ account.display_name || account.external_id }}</b>
+        <span class="avatar">{{ (account.display_name || "?").replace(/^@/, "").slice(0, 1).toUpperCase() }}</span>
+        <b><bdi>{{ account.display_name || account.external_id }}</bdi></b>
       </div>
       <div v-if="first" class="media" :class="{ vertical, many: media.length > 1 }">
         <video v-if="first.kind === 'video'" :src="first.preview" muted preload="metadata" />

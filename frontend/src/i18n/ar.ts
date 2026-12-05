@@ -32,10 +32,12 @@ const ar: Record<string, string> = {
   "LinkedIn": "LinkedIn",
   "YouTube": "YouTube",
   "TikTok": "TikTok",
+  "X": "X",
   "Meta": "Meta",
   "Facebook Pages + linked Instagram accounts": "صفحات Facebook وحسابات Instagram المرتبطة بها",
   "Your personal profile": "ملفك الشخصي",
   "Your channel": "قناتك",
+  "Your account": "حسابك",
   "Your account (posts arrive as drafts until the app is audited)":
     "حسابك (تصل المنشورات كمسودات إلى أن يُراجَع التطبيق)",
   "Post": "منشور",
@@ -371,7 +373,7 @@ const ar: Record<string, string> = {
   "and Music Usage Confirmation.": "وتأكيد استخدام الموسيقى لدى TikTok.",
   "By posting, you agree to TikTok's Music Usage Confirmation.": "بالنشر، أنت توافق على تأكيد استخدام الموسيقى لدى TikTok.",
   "Made with AI": "مُنشأ بالذكاء الاصطناعي",
-  "Instagram, YouTube and TikTok show an AI label on the post.": "يعرض Instagram وYouTube وTikTok علامة الذكاء الاصطناعي على المنشور.",
+  "Instagram, YouTube, TikTok and X show an AI label on the post.": "يعرض Instagram وYouTube وTikTok وX علامة الذكاء الاصطناعي على المنشور.",
   "Labelled as AI-generated on {platforms}.": "سيُوسم كمحتوى مُنشأ بالذكاء الاصطناعي على {platforms}.",
   "{platforms} won't show an AI label.": "لن يعرض {platforms} علامة الذكاء الاصطناعي.",
   "Labelled on {labelled}; {unlabelled} won't show the label.": "يُوسم على {labelled}؛ ولن يعرض {unlabelled} العلامة.",
@@ -708,6 +710,14 @@ const ar: Record<string, string> = {
   "{used} of {limit} AI captions this month are used ({pct}%).": "استُخدم {used} من {limit} نصاً بالذكاء الاصطناعي هذا الشهر ({pct}%).",
   // mobile
   "No posts this day.": "لا منشورات في هذا اليوم.",
+  // X
+  "the sign-in took too long; start again": "استغرق تسجيل الدخول وقتاً طويلاً؛ ابدأ من جديد",
+  "Write something or add media": "اكتب شيئاً أو أضف وسائط",
+  "One video or GIF on its own, or up to 4 images": "فيديو واحد أو GIF واحد وحده، أو حتى 4 صور",
+  "Needs 2–4 images": "يحتاج 2–4 صور",
+  "Up to 4 images": "حتى 4 صور",
+  "X allows {limit} characters; this is {n} (links count as 23)": "يسمح X بـ{limit} حرفاً؛ هذا {n} (الرابط يُحسب 23)",
+  "Links aren't allowed in X posts on this server": "الروابط غير مسموحة في منشورات X على هذا الخادم",
 };
 
 export default ar;

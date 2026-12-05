@@ -8,6 +8,7 @@ import { timeZone } from "../lib/tz";
 import { insertSnippet } from "../lib/snippets";
 import { trackedLinks } from "../lib/utm";
 import { grabFrame } from "../lib/thumbnail";
+import { hasLink, xLength } from "../lib/x";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import { vDialog } from "../lib/dialog";
@@ -171,7 +172,7 @@ const aiLabelHint = computed(() => {
   const labelled = platforms.value.filter((p) =>
     AI_LABEL_PLATFORMS.includes(p) && (p !== "tiktok" || directPost.value));
   const unlabelled = platforms.value.filter((p) => !labelled.includes(p));
-  if (!platforms.value.length) return t("Instagram, YouTube and TikTok show an AI label on the post.");
+  if (!platforms.value.length) return t("Instagram, YouTube, TikTok and X show an AI label on the post.");
   const names = (ps: Platform[]) => ps.map((p) => t(PLATFORMS[p].label)).join(t(", "));
   if (!unlabelled.length) return t("Labelled as AI-generated on {platforms}.", { platforms: names(labelled) });
   if (!labelled.length) return t("{platforms} won't show an AI label.", { platforms: names(unlabelled) });
@@ -216,9 +217,19 @@ const issues = computed(() =>
     problem: targetErrors.value[String(a.id)]
       ?? checkPlatform(a.platform, format.value, mediaKinds.value, caption.value)
       ?? tiktokIssue(a)
+      ?? xIssue(a)
       ?? linkProblem(a.platform, format.value, options, mediaKinds.value),
   })),
 );
+function xIssue(a: SocialAccount): string | null {
+  if (a.platform !== "x") return null;
+  const text = captions[a.id] ?? caption.value;
+  const limit = serverConfig.value?.x_max_chars ?? 280;
+  const n = xLength(text);
+  if (n > limit) return t("X allows {limit} characters; this is {n} (links count as 23)", { limit, n });
+  if (serverConfig.value && !serverConfig.value.x_allow_links && hasLink(text)) return t("Links aren't allowed in X posts on this server");
+  return null;
+}
 const blocking = computed(() => issues.value.filter((i) => i.problem));
 const uploading = computed(() => items.value.some((i) => i.uploading));
 const failedUploads = computed(() => items.value.some((i) => i.error));
@@ -235,10 +246,16 @@ const hasOptions = computed(() =>
   platforms.value.includes("tiktok"),
 );
 
+const xLimit = computed(() => serverConfig.value?.x_max_chars ?? PLATFORMS.x.captionLimit);
+const limitOf = (p: Platform) => (p === "x" ? xLimit.value : PLATFORMS[p].captionLimit);
 const captionLimit = computed(() => {
-  const limits = platforms.value.map((p) => PLATFORMS[p].captionLimit);
+  const limits = platforms.value.map(limitOf);
   return limits.length ? Math.min(...limits) : null;
 });
+/** X counts links and some characters differently; use its count when X sets the limit. */
+const countFor = (p: Platform | null, text: string) => (p === "x" ? xLength(text) : text.length);
+const captionCount = computed(() =>
+  countFor(platforms.value.includes("x") && captionLimit.value === xLimit.value ? "x" : null, caption.value));
 
 const canSend = computed(
   () => chosen.value.length > 0 && !blocking.value.length && !uploading.value && !failedUploads.value && !busy.value && !locked.value,
@@ -598,8 +615,8 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <span class="hint row">
               <span v-if="format === 'story'">{{ $t("Stories don't show a caption on Instagram.") }}</span>
               <span class="spacer" />
-              <span :class="{ over: captionLimit && caption.length > captionLimit }">
-                {{ caption.length }}<template v-if="captionLimit"> / {{ fmtInt(captionLimit) }}</template>
+              <span :class="{ over: captionLimit && captionCount > captionLimit }">
+                {{ captionCount }}<template v-if="captionLimit"> / {{ fmtInt(captionLimit) }}</template>
               </span>
             </span>
           </label>
@@ -663,7 +680,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               <div class="row">
                 <PlatformLabel :platform="a.platform" :name="a.display_name" />
                 <span class="spacer" />
-                <span class="hint">{{ (captions[a.id] ?? caption).length }} / {{ fmtInt(PLATFORMS[a.platform].captionLimit) }}</span>
+                <span class="hint">{{ countFor(a.platform, captions[a.id] ?? caption) }} / {{ fmtInt(limitOf(a.platform)) }}</span>
                 <button v-if="captions[a.id] !== undefined" type="button" class="btn ghost sm" :disabled="locked" @click="resetCaption(a.id)">{{ $t("Use main") }}</button>
               </div>
               <textarea

@@ -2,8 +2,8 @@
 // Orqelo supplies the JWT. When embedded, call configure({ getToken }) once;
 // in standalone dev the token comes from VITE_DEV_TOKEN or the dev login screen.
 
-export type Platform = "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok";
-export type Provider = "meta" | "linkedin" | "youtube" | "tiktok";
+export type Platform = "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok" | "x";
+export type Provider = "meta" | "linkedin" | "youtube" | "tiktok" | "x";
 export type PostFormat = "feed" | "carousel" | "reel" | "story";
 export type TargetStatus =
   | "draft" | "scheduled" | "queued" | "publishing" | "processing"
@@ -355,6 +355,10 @@ export interface TikTokCreatorInfo {
 export interface ServerConfig {
   tiktok_direct_post: boolean;
   tiktok_photos: boolean;
+  /** X's weighted character limit (280 unless the server allows more). */
+  x_max_chars: number;
+  /** false: X posts may not contain links. */
+  x_allow_links: boolean;
   linkedin_organizations: boolean;
   analytics_meta: boolean;
   /** Instagram first comment is available (needs a Meta permission). */
