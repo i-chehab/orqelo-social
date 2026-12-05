@@ -8,6 +8,7 @@ import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
 import { hasBusinessTimeZone, serverConfig } from "../lib/config";
 import { browserTimeZone, timeZone as businessTz } from "../lib/tz";
+import { SEASON_SETS, type SeasonSet } from "../lib/seasons";
 
 const browserTz = browserTimeZone;
 const grid = ref<Record<number, string[]>>(byWeekday([]));
@@ -40,6 +41,21 @@ async function saveTracking() {
     toast((e as Error).message, "bad", 7000);
   } finally {
     utmBusy.value = false;
+  }
+}
+
+// ------------------------------------------------------------ holidays
+const seasons = computed<SeasonSet[]>(() => serverConfig.value?.calendar_seasons ?? []);
+const seasonBusy = ref(false);
+async function toggleSeason(id: SeasonSet) {
+  const next = seasons.value.includes(id) ? seasons.value.filter((s) => s !== id) : [...seasons.value, id];
+  seasonBusy.value = true;
+  try {
+    serverConfig.value = await api.updateConfig({ calendar_seasons: next });
+  } catch (e) {
+    toast((e as Error).message, "bad", 7000);
+  } finally {
+    seasonBusy.value = false;
   }
 }
 
@@ -274,6 +290,20 @@ async function save() {
       </form>
     </section>
 
+    <section id="seasons" class="card block stack">
+      <div>
+        <h2>{{ $t("Holidays on the calendar") }}</h2>
+        <p class="muted small">{{ $t("Show holidays and seasons on the calendar, to plan posts around them. Ramadan and Eid dates follow the Umm al-Qura calendar and can move a day with the moon sighting.") }}</p>
+      </div>
+      <div class="season-sets">
+        <label v-for="s in SEASON_SETS" :key="s.id" class="check">
+          <input type="checkbox" :checked="seasons.includes(s.id)" :disabled="!serverConfig?.can_approve || seasonBusy" @change="toggleSeason(s.id)" />
+          {{ $t(s.label) }}
+        </label>
+      </div>
+      <p v-if="!serverConfig?.can_approve" class="hint">{{ $t("Only approvers can change this.") }}</p>
+    </section>
+
     <section id="templates" class="card block stack">
       <div>
         <h2>{{ $t("Post templates") }}</h2>
@@ -373,4 +403,6 @@ async function save() {
 .snips li { border-top: 1px solid var(--line); padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
 .snip-text { white-space: pre-wrap; font-size: 13px; color: var(--ink-2); margin: 0; }
 .narrow { max-width: 180px; }
+.season-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; }
+.season-sets .check { display: flex; align-items: center; gap: 8px; }
 </style>

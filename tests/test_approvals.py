@@ -180,3 +180,11 @@ def test_csv_import_by_member_waits(required, li_account, hooks):
     assert r.status_code in (200, 201), r.json()
     p = Post.objects.get(caption="From CSV")
     assert p.approval == "pending" and statuses(p.id) == [S.DRAFT]
+
+
+def test_calendar_seasons_setting(tenant):
+    r = client(APPROVER).patch("/api/v1/config/", {"calendar_seasons": ["lb", "islamic", "lb"]}, format="json")
+    assert r.status_code == 200 and r.json()["calendar_seasons"] == ["islamic", "lb"]
+    r = client(APPROVER).patch("/api/v1/config/", {"calendar_seasons": ["mars"]}, format="json")
+    assert r.status_code == 400
+    assert client(READ_WRITE).patch("/api/v1/config/", {"calendar_seasons": []}, format="json").status_code == 403

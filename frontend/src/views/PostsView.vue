@@ -6,6 +6,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import NoteDialog from "../components/NoteDialog.vue";
 import PostDetail from "../components/PostDetail.vue";
 import { notePart, notesByDay } from "../lib/notes";
+import { seasonsBetween, seasonsByDay, type Season } from "../lib/seasons";
 import StatusBadge from "../components/StatusBadge.vue";
 import { addMonths, fmtDateTime, fmtMonth, fmtTime, monthGrid, sameDay, startOfMonth } from "../lib/dates";
 import { calendarKey, dayKey, sameTimeOnDay, startOfDayIn, timeZone, todayIn } from "../lib/tz";
@@ -75,6 +76,13 @@ function approvalText(p: Post): string {
 
 const notes = ref<CalendarNote[]>([]);
 const noteDays = computed(() => notesByDay(notes.value, days.value.map(calendarKey)));
+// Holidays the workspace chose in Settings, worked out in the browser.
+const seasonDays = computed(() => {
+  const keys = days.value.map(calendarKey);
+  const chosen = serverConfig.value?.calendar_seasons ?? [];
+  return seasonsByDay(seasonsBetween(keys[0], keys[keys.length - 1], chosen), keys);
+});
+const seasonTitle = (s: Season) => (s.approx ? t("{name} (approximate date)", { name: t(s.title) }) : t(s.title));
 const noteEdit = ref<{ note: CalendarNote | null; day: string } | null>(null);
 // Phones: tapping a day lists its posts under the grid (the bars are too small to tap).
 const pickedDay = ref(calendarKey(todayIn()));
@@ -316,6 +324,11 @@ onMounted(async () => {
           @dragover="onDragOver($event, d)" @dragleave="dropDay = null" @drop.prevent="onDrop(d)"
         >
           <span class="num">{{ d.getDate() }}</span>
+          <span
+            v-for="s in seasonDays.get(calendarKey(d)) ?? []" :key="s.key"
+            class="season" :class="['s-' + s.set, 'p-' + notePart({ id: 0, title: '', color: 'gray', start_date: s.start, end_date: s.end }, calendarKey(d))]"
+            :title="seasonTitle(s)" dir="auto"
+          >{{ i % 7 === 0 || calendarKey(d) === s.start ? $t(s.title) : "\u00a0" }}</span>
           <button
             v-for="n in noteDays.get(calendarKey(d)) ?? []" :key="'n' + n.id"
             class="note" :class="['n-' + n.color, 'p-' + notePart(n, calendarKey(d))]" dir="auto"
@@ -348,6 +361,7 @@ onMounted(async () => {
           <span class="spacer" />
           <button class="btn sm" @click="noteEdit = { note: null, day: pickedDay }">{{ $t("Add a note") }}</button>
         </div>
+        <span v-for="s in seasonDays.get(pickedDay) ?? []" :key="s.key" class="agenda-note season-row" :class="'s-' + s.set">{{ seasonTitle(s) }}</span>
         <button v-for="n in pickedNotes" :key="'n' + n.id" class="agenda-note" :class="'n-' + n.color" dir="auto"
           @click="noteEdit = { note: n, day: pickedDay }">{{ n.title }}</button>
         <p v-if="!pickedPosts.length" class="muted small">{{ $t("No posts this day.") }}</p>
@@ -513,4 +527,14 @@ onMounted(async () => {
 .note.p-start { border-start-start-radius: 4px; border-end-start-radius: 4px; margin-inline-end: -7px; width: calc(100% + 7px); }
 .note.p-middle { margin-inline: -7px; width: calc(100% + 14px); border-radius: 0; }
 .note.p-end { border-start-end-radius: 4px; border-end-end-radius: 4px; margin-inline-start: -7px; width: calc(100% + 7px); }
+.season { display: block; font-size: 11px; font-weight: 600; padding: 0 6px; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 16px; line-height: 16px; border-top: 2px solid currentColor; background: transparent; }
+.season.p-start, .season.p-single { margin-inline-end: 0; }
+.season.p-middle { margin-inline: -7px; padding-inline: 13px; }
+.season.p-end { margin-inline-start: -7px; padding-inline-start: 13px; }
+.season.p-start { margin-inline-end: -7px; }
+.s-islamic { color: #0f766e; }
+.s-shopping { color: #b45309; }
+.s-lb, .s-ae, .s-sa, .s-qa, .s-kw, .s-bh, .s-om, .s-eg, .s-jo { color: #6d28d9; }
+.agenda-note.season-row { background: transparent; border: 1px dashed currentColor; font-weight: 600; }
+@media (max-width: 760px) { .day .season { font-size: 0; min-height: 0; height: 0; line-height: 0; } }
 </style>

@@ -2,6 +2,8 @@
 // Orqelo supplies the JWT. When embedded, call configure({ getToken }) once;
 // in standalone dev the token comes from VITE_DEV_TOKEN or the dev login screen.
 
+import type { SeasonSet } from "./lib/seasons";
+
 export type Platform = "instagram" | "facebook" | "linkedin" | "youtube" | "tiktok" | "x";
 export type Provider = "meta" | "linkedin" | "youtube" | "tiktok" | "x";
 export type PostFormat = "feed" | "carousel" | "reel" | "story";
@@ -359,6 +361,8 @@ export interface ServerConfig {
   x_max_chars: number;
   /** false: X posts may not contain links. */
   x_allow_links: boolean;
+  /** Holiday sets shown on the calendar. */
+  calendar_seasons: SeasonSet[];
   linkedin_organizations: boolean;
   analytics_meta: boolean;
   /** Instagram first comment is available (needs a Meta permission). */
@@ -613,7 +617,7 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
-  updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string; monthly_report_language?: "" | "en" | "ar" }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
+  updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string; monthly_report_language?: "" | "en" | "ar"; calendar_seasons?: SeasonSet[] }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
   comments: {
     list: (params: { state?: "open" | "replied" | "done" | "all"; platform?: Platform; page?: number } = {}) =>

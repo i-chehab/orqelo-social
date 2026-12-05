@@ -25,7 +25,11 @@ CONFIG_FIELDS = {
                                          help_text="Links to these sites get tracking tags; empty = off"),
     "utm_campaign": serializers.CharField(help_text='Default utm_campaign ("social" when blank)'),
     "monthly_report_language": serializers.CharField(help_text='"en" or "ar": a PDF report each month; "" = off'),
+    "calendar_seasons": serializers.ListField(child=serializers.CharField(),
+                                              help_text="Holiday sets shown on the calendar"),
 }
+
+SEASON_SETS = ["islamic", "shopping", "lb", "ae", "sa", "qa", "kw", "bh", "om", "eg", "jo"]
 
 
 ServerConfigSerializer = inline_serializer("ServerConfig", CONFIG_FIELDS)
@@ -44,6 +48,7 @@ class ConfigView(APIView):
         "utm_domains": serializers.ListField(child=serializers.CharField(), required=False),
         "utm_campaign": serializers.CharField(required=False, allow_blank=True, max_length=80),
         "monthly_report_language": serializers.ChoiceField(choices=["", "en", "ar"], required=False),
+        "calendar_seasons": serializers.ListField(child=serializers.ChoiceField(choices=SEASON_SETS), required=False),
     }), responses=ServerConfigSerializer)
     def patch(self, request):
         """Workspace settings. Only approvers may change them."""
@@ -70,6 +75,12 @@ class ConfigView(APIView):
                 return Response({"monthly_report_language": ['"", "en" or "ar".']}, status=400)
             tenant.monthly_report_language = lang
             fields.append("monthly_report_language")
+        if "calendar_seasons" in request.data:
+            sets = request.data["calendar_seasons"]
+            if not isinstance(sets, list) or any(s not in SEASON_SETS for s in sets):
+                return Response({"calendar_seasons": [f"A list of: {', '.join(SEASON_SETS)}."]}, status=400)
+            tenant.calendar_seasons = [s for s in SEASON_SETS if s in sets]
+            fields.append("calendar_seasons")
         if fields:
             tenant.save(update_fields=fields)
             from apps.audit.log import A, record
@@ -114,4 +125,5 @@ class ConfigView(APIView):
             "utm_domains": user.tenant.utm_domains or [],
             "utm_campaign": user.tenant.utm_campaign,
             "monthly_report_language": user.tenant.monthly_report_language,
+            "calendar_seasons": user.tenant.calendar_seasons or [],
         }

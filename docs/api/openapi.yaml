@@ -2627,6 +2627,32 @@ components:
       - id
       - start_date
       - title
+    CalendarSeasonsEnum:
+      enum:
+      - islamic
+      - shopping
+      - lb
+      - ae
+      - sa
+      - qa
+      - kw
+      - bh
+      - om
+      - eg
+      - jo
+      type: string
+      description: |-
+        * `islamic` - islamic
+        * `shopping` - shopping
+        * `lb` - lb
+        * `ae` - ae
+        * `sa` - sa
+        * `qa` - qa
+        * `kw` - kw
+        * `bh` - bh
+        * `om` - om
+        * `eg` - eg
+        * `jo` - jo
     CaptionVariants:
       type: object
       properties:
@@ -3223,6 +3249,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/ReportLanguageEnum'
           - $ref: '#/components/schemas/BlankEnum'
+        calendar_seasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarSeasonsEnum'
     PatchedMediaUpdate:
       type: object
       description: Rename a file or change its tags.
@@ -3962,10 +3992,16 @@ components:
         monthly_report_language:
           type: string
           description: '"en" or "ar": a PDF report each month; "" = off'
+        calendar_seasons:
+          type: array
+          items:
+            type: string
+          description: Holiday sets shown on the calendar
       required:
       - ai_captions
       - analytics_meta
       - approvals_supported
+      - calendar_seasons
       - can_approve
       - comments_inbox
       - direct_uploads

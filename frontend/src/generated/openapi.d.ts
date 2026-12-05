@@ -1185,6 +1185,21 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        /**
+         * @description * `islamic` - islamic
+         *     * `shopping` - shopping
+         *     * `lb` - lb
+         *     * `ae` - ae
+         *     * `sa` - sa
+         *     * `qa` - qa
+         *     * `kw` - kw
+         *     * `bh` - bh
+         *     * `om` - om
+         *     * `eg` - eg
+         *     * `jo` - jo
+         * @enum {string}
+         */
+        CalendarSeasonsEnum: "islamic" | "shopping" | "lb" | "ae" | "sa" | "qa" | "kw" | "bh" | "om" | "eg" | "jo";
         CaptionVariants: {
             variants: {
                 [key: string]: {
@@ -1478,6 +1493,7 @@ export interface components {
             utm_domains?: string[];
             utm_campaign?: string;
             monthly_report_language?: components["schemas"]["ReportLanguageEnum"] | components["schemas"]["BlankEnum"];
+            calendar_seasons?: components["schemas"]["CalendarSeasonsEnum"][];
         };
         /** @description Rename a file or change its tags. */
         PatchedMediaUpdate: {
@@ -1804,6 +1820,8 @@ export interface components {
             utm_campaign: string;
             /** @description "en" or "ar": a PDF report each month; "" = off */
             monthly_report_language: string;
+            /** @description Holiday sets shown on the calendar */
+            calendar_seasons: string[];
         };
         Slot: {
             weekday: number;

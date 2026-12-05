@@ -21,6 +21,9 @@ class Tenant(models.Model):
     utm_campaign = models.CharField(max_length=80, blank=True)
     # Make a PDF report on the 1st of each month for the month before ("" = off).
     monthly_report_language = models.CharField(max_length=2, blank=True)
+    # Holidays and seasons shown on the calendar (see frontend lib/seasons.ts):
+    # "islamic", "shopping", or a country code ("lb", "ae", ...). Empty = none.
+    calendar_seasons = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
