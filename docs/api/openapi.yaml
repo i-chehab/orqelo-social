@@ -22,6 +22,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/TenantState'
           description: ''
+  /api/internal/tenants/{tid}/export/:
+    post:
+      operationId: internal_tenants_export_create
+      parameters:
+      - in: path
+        name: tid
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InternalExportStart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InternalExportStart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InternalExportStart'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalExport'
+          description: ''
+  /api/internal/tenants/{tid}/export/{id}/:
+    get:
+      operationId: internal_tenants_export_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: tid
+        schema:
+          type: string
+        required: true
+      tags:
+      - internal
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternalExport'
+          description: ''
   /api/internal/tenants/{tid}/resume/:
     post:
       operationId: internal_tenants_resume_create
@@ -967,6 +1019,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConnectStart'
+          description: ''
+  /api/v1/exports/:
+    get:
+      operationId: v1_exports_list
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Export'
+          description: ''
+    post:
+      operationId: v1_exports_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportStart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExportStart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExportStart'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Export'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Export'
+          description: ''
+  /api/v1/exports/{id}/file/:
+    get:
+      operationId: v1_exports_file_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportLink'
           description: ''
   /api/v1/import/:
     post:
@@ -3024,6 +3142,67 @@ components:
       - headers
       - upload_id
       - url
+    Export:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/ExportStatusEnum'
+        include_media:
+          type: boolean
+        size_bytes:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        error:
+          type: string
+          maxLength: 500
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+    ExportLink:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+      required:
+      - url
+    ExportStart:
+      type: object
+      properties:
+        include_media:
+          type: boolean
+          default: true
+    ExportStatusEnum:
+      enum:
+      - pending
+      - running
+      - ready
+      - failed
+      - expired
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `running` - Running
+        * `ready` - Ready
+        * `failed` - Failed
+        * `expired` - Expired
     HashtagStat:
       type: object
       properties:
@@ -3060,6 +3239,35 @@ components:
           format: uri
       required:
       - return_url
+    InternalExport:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        size_bytes:
+          type: integer
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        download_url:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - download_url
+      - expires_at
+      - id
+      - size_bytes
+      - status
+    InternalExportStart:
+      type: object
+      properties:
+        include_media:
+          type: boolean
+          default: true
     KeyEnum:
       enum:
       - accounts

@@ -7,6 +7,10 @@ POST   /api/internal/tenants/{tid}/suspend/  add-on cancelled or tenant suspende
        users are refused, nothing is published. Scheduled posts stay as they are.
 POST   /api/internal/tenants/{tid}/resume/   back on. Posts whose time passed while
        suspended are marked failed ("missed"), so nothing goes out late by surprise.
+POST   /api/internal/tenants/{tid}/export/   start a workspace export (zip of
+       everything; e.g. a data request). 202 with its id, or the running one.
+GET    /api/internal/tenants/{tid}/export/{id}/   status; when ready, a
+       15-minute download_url.
 DELETE /api/internal/tenants/{tid}/          tenant deleted in Orqelo: suspend now,
        then in the background revoke every connection, delete media files and
        delete all of the tenant's data. 202.
@@ -97,3 +101,49 @@ class DeleteTenant(_InternalView):
             Tenant.objects.filter(id=tenant.id).update(is_active=False)
             delete_tenant.delay(tenant.id)
         return Response({"tenant_id": tid, "active": False}, status=status.HTTP_202_ACCEPTED)
+
+
+ExportState = inline_serializer("InternalExport", {
+    "id": serializers.IntegerField(), "status": serializers.CharField(),
+    "size_bytes": serializers.IntegerField(), "expires_at": serializers.DateTimeField(allow_null=True),
+    "download_url": serializers.URLField(allow_null=True),
+})
+
+
+def _export_state(export) -> dict:
+    from apps.posts import storage
+
+    url = None
+    if export.status == "ready":
+        url = storage.presigned_get(export.storage_key, f"social-studio-export-{export.created_at:%Y-%m-%d}.zip")
+    return {"id": export.id, "status": export.status, "size_bytes": export.size_bytes,
+            "expires_at": export.expires_at, "download_url": url}
+
+
+class TenantExport(_InternalView):
+    @extend_schema(request=inline_serializer("InternalExportStart", {
+        "include_media": serializers.BooleanField(required=False, default=True)}), responses=ExportState)
+    def post(self, request, tid: str):
+        from apps.exports.api import start
+
+        tenant = Tenant.objects.filter(external_id=tid).first()
+        if tenant is None:
+            return Response({"detail": "Unknown tenant."}, status=404)
+        include = request.data.get("include_media", True) if isinstance(request.data, dict) else True
+        export, created = start(tenant, "orqelo", bool(include))
+        if created:
+            from apps.audit.log import A, record
+            record(tenant, A.EXPORT_STARTED, actor="orqelo", actor_name="Orqelo", include_media=bool(include),
+                   source="internal")
+        return Response(_export_state(export), status=202)
+
+
+class TenantExportStatus(_InternalView):
+    @extend_schema(request=None, responses=ExportState)
+    def get(self, request, tid: str, pk: int):
+        from apps.exports.models import WorkspaceExport
+
+        export = WorkspaceExport.objects.filter(tenant__external_id=tid, pk=pk).first()
+        if export is None:
+            return Response({"detail": "Not found."}, status=404)
+        return Response(_export_state(export))

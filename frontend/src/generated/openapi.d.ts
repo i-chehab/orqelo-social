@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/internal/tenants/{tid}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["internal_tenants_export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/internal/tenants/{tid}/export/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["internal_tenants_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/internal/tenants/{tid}/resume/": {
         parameters: {
             query?: never;
@@ -425,6 +457,38 @@ export interface paths {
         put?: never;
         /** @description Returns the provider's consent URL. Orqelo redirects the browser to it. */
         post: operations["v1_connect_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_exports_list"];
+        put?: never;
+        post: operations["v1_exports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exports/{id}/file/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_exports_file_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1385,6 +1449,37 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        Export: {
+            readonly id: number;
+            status?: components["schemas"]["ExportStatusEnum"];
+            include_media?: boolean;
+            /** Format: int64 */
+            size_bytes?: number;
+            error?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        ExportLink: {
+            /** Format: uri */
+            url: string;
+        };
+        ExportStart: {
+            /** @default true */
+            include_media: boolean;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `running` - Running
+         *     * `ready` - Ready
+         *     * `failed` - Failed
+         *     * `expired` - Expired
+         * @enum {string}
+         */
+        ExportStatusEnum: "pending" | "running" | "ready" | "failed" | "expired";
         HashtagStat: {
             /** @description without # */
             tag: string;
@@ -1400,6 +1495,19 @@ export interface components {
         Input: {
             /** Format: uri */
             return_url: string;
+        };
+        InternalExport: {
+            id: number;
+            status: string;
+            size_bytes: number;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: uri */
+            download_url: string | null;
+        };
+        InternalExportStart: {
+            /** @default true */
+            include_media: boolean;
         };
         /**
          * @description * `accounts` - accounts
@@ -2009,6 +2117,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantState"];
+                };
+            };
+        };
+    };
+    internal_tenants_export_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InternalExportStart"];
+                "application/x-www-form-urlencoded": components["schemas"]["InternalExportStart"];
+                "multipart/form-data": components["schemas"]["InternalExportStart"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalExport"];
+                };
+            };
+        };
+    };
+    internal_tenants_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                tid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalExport"];
                 };
             };
         };
@@ -2715,6 +2872,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectStart"];
+                };
+            };
+        };
+    };
+    v1_exports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"][];
+                };
+            };
+        };
+    };
+    v1_exports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExportStart"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExportStart"];
+                "multipart/form-data": components["schemas"]["ExportStart"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Export"];
+                };
+            };
+        };
+    };
+    v1_exports_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportLink"];
                 };
             };
         };

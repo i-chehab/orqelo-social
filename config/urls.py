@@ -23,7 +23,8 @@ from apps.posts.api import (
     SnippetViewSet,
 )
 from apps.tenants.config_api import ConfigView
-from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant
+from apps.exports.api import ExportFileView, ExportsView
+from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant, TenantExport, TenantExportStatus
 from config.metrics import metrics_view
 
 def healthz(request):
@@ -53,6 +54,8 @@ urlpatterns = [
     path("api/v1/bio/", BioPageView.as_view(), name="bio"),
     path("api/v1/activity/", AuditView.as_view(), name="activity"),
     path("api/v1/activity/export/", AuditExportView.as_view(), name="activity-export"),
+    path("api/v1/exports/", ExportsView.as_view(), name="exports"),
+    path("api/v1/exports/<int:pk>/file/", ExportFileView.as_view(), name="export-file"),
     path("metrics", metrics_view),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),
     path("api/v1/ai/captions/", CaptionsView.as_view(), name="ai-captions"),
@@ -72,6 +75,8 @@ urlpatterns = [
     path("api/v1/", include(router.urls)),
     path("api/internal/tenants/<str:tid>/suspend/", SuspendTenant.as_view(), name="tenant-suspend"),
     path("api/internal/tenants/<str:tid>/resume/", ResumeTenant.as_view(), name="tenant-resume"),
+    path("api/internal/tenants/<str:tid>/export/", TenantExport.as_view(), name="tenant-export"),
+    path("api/internal/tenants/<str:tid>/export/<int:pk>/", TenantExportStatus.as_view(), name="tenant-export-status"),
     path("api/internal/tenants/<str:tid>/", DeleteTenant.as_view(), name="tenant-delete"),
     path("oauth/meta/data-deletion", meta_data_deletion, name="meta-data-deletion"),
     path("oauth/meta/data-deletion/<str:code>", meta_data_deletion_status, name="meta-data-deletion-status"),

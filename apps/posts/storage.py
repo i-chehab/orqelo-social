@@ -82,6 +82,14 @@ def presigned_put(key: str, content_type: str, size: int, expires: int = 3600) -
     )
 
 
+def presigned_get(key: str, filename: str, expires: int = 900) -> str:
+    """A short-lived download link for a private object (e.g. an export)."""
+    return _client().generate_presigned_url("get_object", Params={
+        "Bucket": settings.S3["BUCKET"], "Key": key,
+        "ResponseContentDisposition": f'attachment; filename="{filename}"',
+    }, ExpiresIn=expires)
+
+
 def head(key: str) -> dict | None:
     try:
         return _client().head_object(Bucket=settings.S3["BUCKET"], Key=key)

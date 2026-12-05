@@ -14,6 +14,7 @@ class AuditEvent(models.Model):
         MEDIA_DELETED = "media_deleted"                # detail: name, kind
         SETTINGS_CHANGED = "settings_changed"          # detail: fields
         REPORT_CREATED = "report_created"              # detail: month
+        EXPORT_STARTED = "export_started"              # detail: include_media, source?
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="audit_events")
     action = models.CharField(max_length=30, choices=Action.choices)

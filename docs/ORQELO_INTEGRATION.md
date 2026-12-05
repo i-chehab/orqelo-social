@@ -145,6 +145,11 @@ Orqelo calls this service with `Authorization: Bearer <SOCIAL_STUDIO_INTERNAL_KE
 - add-on cancelled, tenant suspended or delinquent → `POST /api/internal/tenants/{tid}/suspend/`
 - add-on back on → `POST /api/internal/tenants/{tid}/resume/`
 - tenant deleted → `DELETE /api/internal/tenants/{tid}/` (202, runs in the background)
+- data request / tenant leaving → `POST /api/internal/tenants/{tid}/export/`
+  (`{"include_media": true}`; 202 with `id`), then poll
+  `GET /api/internal/tenants/{tid}/export/{id}/` until `status` is `ready` and
+  hand over `download_url` (valid 15 minutes; ask again for a fresh one; the
+  file is kept 7 days). Do this before calling DELETE.
 
 Call them from the same places that change the `social_studio` override or delete
 a tenant, through an outbox or retry, since they must not be lost.

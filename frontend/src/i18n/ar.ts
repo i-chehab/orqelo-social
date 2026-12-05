@@ -833,6 +833,22 @@ const ar: Record<string, string> = {
   "Accounts already as asked.": "الحسابات كما طلبت أصلاً.",
   "Post is publishing or published; it can't be edited.": "المنشور قيد النشر أو منشور؛ لا يمكن تعديله.",
   "The new time would be in the past.": "الوقت الجديد سيكون في الماضي.",
+  // workspace export
+  "Making the export. It can take a while with many files; you can leave this page.": "جارٍ إعداد التصدير. قد يستغرق وقتاً مع ملفات كثيرة؛ يمكنك مغادرة هذه الصفحة.",
+  "An export is already being made.": "هناك تصدير قيد الإعداد.",
+  "Export the workspace": "تصدير مساحة العمل",
+  "One zip with your posts, accounts (no passwords or tokens), activity, reports, link-in-bio page and, if you want, every media file. The download link works for 7 days.": "ملف zip واحد فيه منشوراتك وحساباتك (بلا كلمات مرور أو رموز) والنشاط والتقارير وصفحة الروابط، وكل ملفات الوسائط إن أردت. رابط التنزيل صالح 7 أيام.",
+  "Include media files": "تضمين ملفات الوسائط",
+  "Export": "تصدير",
+  "Only approvers can export the workspace.": "فقط من يملك صلاحية الموافقة يمكنه تصدير مساحة العمل.",
+  "with media": "مع الوسائط",
+  "without media": "بدون الوسائط",
+  "Exported the workspace (without media)": "صدّر مساحة العمل (بدون الوسائط)",
+  "Exported the workspace": "صدّر مساحة العمل",
+  "Workspace exported": "تصدير مساحة العمل",
+  "Waiting to start": "بانتظار البدء",
+  "Being made…": "قيد الإعداد…",
+  "Expired": "منتهي",
 };
 
 export default ar;

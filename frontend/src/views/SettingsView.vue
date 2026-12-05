@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { FORMAT_LABELS } from "../lib/platforms";
 import BioCard from "../components/BioCard.vue";
+import ExportCard from "../components/ExportCard.vue";
 import { api, type PostTemplate, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
@@ -303,6 +304,8 @@ async function save() {
       </div>
       <p v-if="!serverConfig?.can_approve" class="hint">{{ $t("Only approvers can change this.") }}</p>
     </section>
+
+    <ExportCard />
 
     <section id="templates" class="card block stack">
       <div>

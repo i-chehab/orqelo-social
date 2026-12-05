@@ -33,6 +33,8 @@ export function describeEntry(e: AuditEntry): string[] {
       if ("require_approval" in d) return [d.require_approval ? t("Turned approvals on") : t("Turned approvals off")];
       return [t("Changed settings: {what}", { what })];
     }
+    case "export_started":
+      return [d.include_media === false ? t("Exported the workspace (without media)") : t("Exported the workspace")];
     case "report_created":
       return [t("Made the report for {month}", { month: d.month ?? "" })];
     default:
@@ -50,5 +52,6 @@ export const ACTION_GROUPS: { label: string; actions: [string, string][] }[] = [
   { label: "Workspace", actions: [
     ["account_connected", "Account connected"], ["account_disconnected", "Account disconnected"],
     ["media_deleted", "File deleted"], ["settings_changed", "Settings changed"], ["report_created", "Report made"],
+    ["export_started", "Workspace exported"],
   ] },
 ];

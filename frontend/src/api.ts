@@ -204,7 +204,7 @@ export interface MonthlyReport {
 
 export type AuditAction =
   | "account_connected" | "account_disconnected" | "post_deleted" | "media_deleted"
-  | "settings_changed" | "report_created";
+  | "settings_changed" | "report_created" | "export_started";
 
 /** One line of the workspace activity log: a post event or a workspace event. */
 export interface AuditEntry {
@@ -330,6 +330,17 @@ export interface BulkEdit {
   add_text?: string;
   add_account_ids?: number[];
   remove_account_ids?: number[];
+}
+
+export interface WorkspaceExport {
+  id: number;
+  status: "pending" | "running" | "ready" | "failed" | "expired";
+  include_media: boolean;
+  size_bytes: number;
+  error: string;
+  created_at: string;
+  finished_at: string | null;
+  expires_at: string | null;
 }
 
 export interface BestTimeSuggestion {
@@ -677,6 +688,11 @@ export const api = {
     create: (month: string, language: "en" | "ar") => request<MonthlyReport>("POST", "/api/v1/reports/", { month, language }),
     download: (id: number) => download(`/api/v1/reports/${id}/`),
     remove: (id: number) => request<void>("DELETE", `/api/v1/reports/${id}/`),
+  },
+  exports: {
+    list: () => request<WorkspaceExport[]>("GET", "/api/v1/exports/"),
+    start: (includeMedia: boolean) => request<WorkspaceExport>("POST", "/api/v1/exports/", { include_media: includeMedia }),
+    link: (id: number) => request<{ url: string }>("GET", `/api/v1/exports/${id}/file/`),
   },
   activity: {
     list: (f: AuditFilters & { before?: string } = {}) =>

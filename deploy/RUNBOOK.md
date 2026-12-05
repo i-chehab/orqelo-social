@@ -71,6 +71,13 @@ platforms download it from `S3_PUBLIC_BASE_URL`. Reports are under
 API; if your provider supports it, block public reads on `*/reports/*` (for
 example a bucket policy on that prefix) so they're private even if a key leaks.
 
+Workspace exports (Settings > Export the workspace, or Orqelo's internal API)
+are zips under `<tenant>/exports/`, written by the worker straight into the
+bucket as a multipart upload (no temp files; about one 16 MB part in memory).
+Downloads use 15-minute presigned links, so block public reads on
+`*/exports/*` too. Files are deleted after 7 days (beat job `exports-expire`).
+A big workspace with media can take a while: the task may run up to 3 hours.
+
 ## Direct uploads (optional, recommended for big videos)
 
 With `S3_DIRECT_UPLOADS=true` the browser PUTs each file straight into the

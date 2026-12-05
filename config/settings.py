@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "apps.comments",
     "apps.bio",
     "apps.audit",
+    "apps.exports",
 ]
 
 MIDDLEWARE = [
@@ -197,6 +198,10 @@ CELERY_BEAT_SCHEDULE = {
     "media-cleanup": {
         "task": "apps.publishing.tasks.cleanup_orphan_media",
         "schedule": 24 * 60 * 60.0,
+    },
+    "exports-expire": {
+        "task": "apps.exports.tasks.expire_exports",
+        "schedule": 6 * 60 * 60.0,
     },
 }
 
