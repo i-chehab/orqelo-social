@@ -182,6 +182,8 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .badge-n.warn { background: var(--warn); }
 .badge-n.info { background: var(--primary); }
 .badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
+.brand-text { white-space: nowrap; }
+@media (max-width: 1360px) { .brand-text { display: none; } }
 .ws { width: auto; max-width: 180px; height: 34px; padding-block: 0; }
 .who { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; font-size: 13px; flex-wrap: wrap; }

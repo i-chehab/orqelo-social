@@ -50,6 +50,19 @@ async function resend() {
   }
 }
 
+const PREFS: ["problems" | "approvals" | "plan", string][] = [
+  ["problems", "Posts that fail and accounts to reconnect"],
+  ["approvals", "Posts waiting for approval, approved or sent back"],
+  ["plan", "Plan limits and trial reminders"],
+];
+async function setPref(k: "problems" | "approvals" | "plan", on: boolean) {
+  try {
+    me.value = await api.auth.updateMe({ email_prefs: { [k]: on } });
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
+}
+
 const roleLabel: Record<string, string> = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "Viewer" };
 </script>
 
@@ -74,6 +87,13 @@ const roleLabel: Record<string, string> = { owner: "Owner", admin: "Admin", edit
           <dd><button class="btn sm" :class="{ primary: me.locale === 'en' }" @click="language('en')">English</button>
             <button class="btn sm" :class="{ primary: me.locale === 'ar' }" @click="language('ar')">العربية</button></dd>
         </dl>
+      </section>
+      <section v-if="me.email" class="card block stack">
+        <h2>{{ $t("Emails") }}</h2>
+        <label v-for="[k, label] in PREFS" :key="k" class="check">
+          <input type="checkbox" :checked="me.email_prefs[k]" @change="setPref(k, ($event.target as HTMLInputElement).checked)" />
+          {{ $t(label) }}
+        </label>
       </section>
       <section class="card block stack">
         <h2>{{ me.has_password ? $t("Change password") : $t("Set a password") }}</h2>
@@ -110,4 +130,5 @@ const roleLabel: Record<string, string> = { owner: "Owner", admin: "Admin", edit
 .ws { list-style: none; margin: 0; padding: 0; }
 .ws li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
 .row { display: flex; gap: 8px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 </style>

@@ -43,8 +43,19 @@ def set_plan(tenant: Tenant, plan: Plan, months: int = 1, until=None) -> Tenant:
 def sweep(now=None) -> dict:
     """Daily: end trials, move unpaid plans to past due, then to expired."""
     now = now or timezone.now()
-    out = {"trial_ended": 0, "past_due": 0, "expired": 0}
-    out["trial_ended"] = Tenant.objects.filter(plan_status=S.TRIAL, trial_ends_at__lt=now).update(plan_status=S.EXPIRED)
+    from apps.events.webhooks import emit
+
+    out = {"trial_ended": 0, "past_due": 0, "expired": 0, "reminded": 0}
+    # Reminder 3 days before the trial ends (once: the cache key lasts past the trial).
+    from django.core.cache import cache
+    for t in Tenant.objects.filter(plan_status=S.TRIAL, trial_ends_at__gt=now, trial_ends_at__lte=now + timedelta(days=3)):
+        if cache.add(f"trial_reminder:{t.id}", 1, 5 * 86400):
+            emit(t, "plan.trial_ending", {"days": max(1, (t.trial_ends_at - now).days + 1)})
+            out["reminded"] += 1
+    ended = list(Tenant.objects.filter(plan_status=S.TRIAL, trial_ends_at__lt=now))
+    out["trial_ended"] = Tenant.objects.filter(id__in=[t.id for t in ended]).update(plan_status=S.EXPIRED)
+    for t in ended:
+        emit(t, "plan.trial_ended", {})
     out["past_due"] = Tenant.objects.filter(plan_status=S.ACTIVE, paid_until__lt=now).update(plan_status=S.PAST_DUE)
     out["expired"] = Tenant.objects.filter(plan_status=S.PAST_DUE, paid_until__lt=now - GRACE).update(plan_status=S.EXPIRED)
     return out

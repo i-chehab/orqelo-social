@@ -344,6 +344,8 @@ export interface Me {
   has_password: boolean;
   google: boolean;
   locale: string;
+  /** Which emails this person gets. */
+  email_prefs: { problems: boolean; approvals: boolean; plan: boolean };
   /** The workspace this session is in. */
   workspace: string | null;
   workspaces: { id: string; name: string; role: Role }[];
@@ -661,7 +663,7 @@ export const api = {
     refresh: () => request<Session>("POST", "/api/v1/auth/refresh/"),
     logout: () => request<{ ok: boolean }>("POST", "/api/v1/auth/logout/"),
     me: () => request<Me>("GET", "/api/v1/auth/me/"),
-    updateMe: (input: { name?: string; locale?: string }) => request<Me>("PATCH", "/api/v1/auth/me/", input),
+    updateMe: (input: { name?: string; locale?: string; email_prefs?: Partial<Me["email_prefs"]> }) => request<Me>("PATCH", "/api/v1/auth/me/", input),
     verifyEmail: (token: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/verify-email/", { token }),
     resendVerify: () => request<{ ok: boolean }>("POST", "/api/v1/auth/verify-email/resend/"),
     forgot: (email: string) => request<{ ok: boolean }>("POST", "/api/v1/auth/password/forgot/", { email }),

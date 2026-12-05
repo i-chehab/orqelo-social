@@ -74,7 +74,12 @@ def headers_for(event: WebhookEvent, body: bytes, ts: int | None = None) -> dict
 
 
 def emit(tenant: Tenant, type_: str, data: dict) -> WebhookEvent | None:
-    """Record an event and send it after the current transaction commits."""
+    """Record an event and send it after the current transaction commits.
+    Studio workspaces (no Orqelo) get emails instead (apps/identity/notify)."""
+    if getattr(tenant, "source", "") == "studio":
+        from apps.identity.notify import safe_on_event
+        safe_on_event(tenant, type_, data)
+        return None
     if not enabled():
         return None
     event = WebhookEvent.objects.create(tenant=tenant, type=type_, data=data)

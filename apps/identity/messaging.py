@@ -27,6 +27,42 @@ EMAILS = {
         "en": ("Your {app} sign-in link", "Use this link to sign in to {app}. It works once, for 15 minutes.", "Sign in"),
         "ar": ("رابط الدخول إلى {app}", "استخدم هذا الرابط للدخول إلى {app}. يعمل مرة واحدة لمدة 15 دقيقة.", "تسجيل الدخول"),
     },
+    "post_failed": {
+        "en": ("A post didn't go out in {workspace}", "\u201c{caption}\u201d failed on {account}. {error}", "See why and fix it"),
+        "ar": ("منشور لم يُنشر في {workspace}", "فشل \u201c{caption}\u201d على {account}. {error}", "اعرف السبب وأصلحه"),
+    },
+    "reconnect": {
+        "en": ("Reconnect {account} in {workspace}", "{account} needs to be connected again. Scheduled posts to it won't go out until then.", "Reconnect"),
+        "ar": ("أعد ربط {account} في {workspace}", "يجب ربط {account} من جديد. لن تُنشر المنشورات المجدولة عليه حتى ذلك.", "إعادة الربط"),
+    },
+    "approval_requested": {
+        "en": ("{author} sent a post for approval", "{author} sent \u201c{caption}\u201d for approval in {workspace}.", "Review it"),
+        "ar": ("أرسل {author} منشوراً للموافقة", "أرسل {author} \u201c{caption}\u201d للموافقة في {workspace}.", "مراجعته"),
+    },
+    "approved": {
+        "en": ("Your post was approved", "{approver} approved \u201c{caption}\u201d. {note}", "Open the post"),
+        "ar": ("تمت الموافقة على منشورك", "وافق {approver} على \u201c{caption}\u201d. {note}", "فتح المنشور"),
+    },
+    "rejected": {
+        "en": ("Your post was sent back", "{approver} sent back \u201c{caption}\u201d: {note}", "Edit the post"),
+        "ar": ("أُعيد منشورك", "أعاد {approver} \u201c{caption}\u201d: {note}", "تعديل المنشور"),
+    },
+    "limit_near": {
+        "en": ("{workspace}: {used} of {limit} {what} used", "{workspace} has used {used} of its {limit} {what}.", "See plans"),
+        "ar": ("{workspace}: استُخدم {used} من {limit} ({what})", "استخدمت {workspace} {used} من {limit} ({what}).", "عرض الخطط"),
+    },
+    "limit_reached": {
+        "en": ("{workspace}: all {limit} {what} used", "{workspace} has used all {limit} {what} in its plan.", "See plans"),
+        "ar": ("{workspace}: استُهلك كل {what} ({limit})", "استهلكت {workspace} كل {what} في خطتها ({limit}).", "عرض الخطط"),
+    },
+    "trial_ending": {
+        "en": ("Your {app} trial ends in {days} days", "The free trial of {workspace} ends in {days} days. Choose a plan to keep posting.", "Choose a plan"),
+        "ar": ("تنتهي تجربتك في {app} خلال {days} أيام", "تنتهي التجربة المجانية لـ{workspace} خلال {days} أيام. اختر خطة لمتابعة النشر.", "اختيار خطة"),
+    },
+    "trial_ended": {
+        "en": ("Your {app} trial has ended", "The free trial of {workspace} has ended. Nothing is posted until you choose a plan; your posts are kept.", "Choose a plan"),
+        "ar": ("انتهت تجربتك في {app}", "انتهت التجربة المجانية لـ{workspace}. لن يُنشر شيء حتى تختار خطة؛ منشوراتك محفوظة.", "اختيار خطة"),
+    },
     "invite": {
         "en": ("{inviter} invited you to {workspace} on {app}", "{inviter} invited you to work on {workspace} in {app}.", "Accept the invitation"),
         "ar": ("{inviter} دعاك إلى {workspace} في {app}", "دعاك {inviter} للعمل على {workspace} في {app}.", "قبول الدعوة"),
@@ -52,7 +88,7 @@ def send_email(kind: str, to: str, link: str, locale: str = "en", **fmt) -> None
 
 @shared_task(autoretry_for=(Exception,), retry_backoff=30, max_retries=5)
 def deliver_email(kind: str, to: str, link: str, locale: str, fmt: dict) -> None:
-    subject, body, button = (s.format(app=settings.STUDIO_APP_NAME, **fmt) for s in EMAILS[kind][locale])
+    subject, body, button = (" ".join(s.format(app=settings.STUDIO_APP_NAME, **fmt).split()) for s in EMAILS[kind][locale])
     ctx = {"subject": subject, "body": body, "button": button, "link": link, "footer": FOOTER[locale],
            "rtl": locale == "ar", "app": settings.STUDIO_APP_NAME}
     text = f"{body}\n\n{button}: {link}\n\n{FOOTER[locale]}\n"

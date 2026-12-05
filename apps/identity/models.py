@@ -17,6 +17,8 @@ class User(models.Model):
     google_sub = models.CharField(max_length=64, null=True, blank=True, unique=True)
     name = models.CharField(max_length=150, blank=True)
     locale = models.CharField(max_length=2, default="en")
+    # Emails this person gets: {"problems": bool, "approvals": bool, "plan": bool}; missing = on.
+    email_prefs = models.JSONField(default=dict, blank=True)
     is_active = models.BooleanField(default=True)
     # Bumped to sign the person out everywhere (password reset, "sign out all").
     token_version = models.PositiveIntegerField(default=0)

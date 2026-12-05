@@ -139,6 +139,7 @@ def me_data(user: User, tenant=None) -> dict:
         "id": user.id, "name": user.name, "email": user.email, "email_verified": bool(user.email_verified_at),
         "phone": user.phone, "has_password": bool(user.password), "google": bool(user.google_sub),
         "locale": user.locale,
+        "email_prefs": {g: (user.email_prefs or {}).get(g, True) is not False for g in ("problems", "approvals", "plan")},
         "workspace": tenant.external_id if tenant else None,
         "workspaces": [{"id": m.tenant.external_id, "name": m.tenant.name, "role": m.role} for m in ms],
     }
@@ -158,6 +159,9 @@ Me = inline_serializer("AuthMe", {
     "id": serializers.IntegerField(), "name": serializers.CharField(), "email": serializers.EmailField(allow_null=True),
     "email_verified": serializers.BooleanField(), "phone": serializers.CharField(allow_null=True),
     "has_password": serializers.BooleanField(), "google": serializers.BooleanField(), "locale": serializers.CharField(),
+    "email_prefs": inline_serializer("EmailPrefs", {"problems": serializers.BooleanField(),
+                                                    "approvals": serializers.BooleanField(),
+                                                    "plan": serializers.BooleanField()}),
     "workspace": serializers.CharField(allow_null=True),
     "workspaces": serializers.ListField(child=inline_serializer("AuthWorkspace", {
         "id": serializers.CharField(), "name": serializers.CharField(),
@@ -473,14 +477,19 @@ class MeView(APIView):
 
     @extend_schema(request=inline_serializer("MeUpdate", {
         "name": serializers.CharField(required=False),
-        "locale": serializers.ChoiceField(choices=["en", "ar"], required=False)}), responses=Me)
+        "locale": serializers.ChoiceField(choices=["en", "ar"], required=False),
+        "email_prefs": serializers.DictField(child=serializers.BooleanField(), required=False)}), responses=Me)
     def patch(self, request):
         user = request.user.user
         if "name" in request.data:
             user.name = str(request.data["name"] or "").strip()[:150]
         if request.data.get("locale") in ("en", "ar"):
             user.locale = request.data["locale"]
-        user.save(update_fields=["name", "locale"])
+        prefs = request.data.get("email_prefs")
+        if isinstance(prefs, dict):
+            user.email_prefs = {**(user.email_prefs or {}),
+                                **{k: bool(v) for k, v in prefs.items() if k in ("problems", "approvals", "plan")}}
+        user.save(update_fields=["name", "locale", "email_prefs"])
         return Response(me_data(user, request.user.tenant))
 
 

@@ -1645,6 +1645,7 @@ export interface components {
             has_password: boolean;
             google: boolean;
             locale: string;
+            email_prefs: components["schemas"]["EmailPrefs"];
             workspace: string | null;
             workspaces: components["schemas"]["AuthWorkspace"][];
         };
@@ -1960,6 +1961,11 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        EmailPrefs: {
+            problems: boolean;
+            approvals: boolean;
+            plan: boolean;
+        };
         Export: {
             readonly id: number;
             status?: components["schemas"]["ExportStatusEnum"];
@@ -2238,6 +2244,9 @@ export interface components {
         PatchedMeUpdate: {
             name?: string;
             locale?: components["schemas"]["ReportLanguageEnum"];
+            email_prefs?: {
+                [key: string]: boolean;
+            };
         };
         /** @description Rename a file or change its tags. */
         PatchedMediaUpdate: {

@@ -994,6 +994,10 @@ const ar: Record<string, string> = {
   "AI captions a month": "نصوص ذكاء اصطناعي شهرياً",
   "Your trial or plan has ended. Choose a plan to keep posting.": "انتهت تجربتك أو خطتك. اختر خطة لمتابعة النشر.",
   "When on, posts scheduled by editors wait until the owner or an admin approves them. Owners' and admins' own posts go out as scheduled.": "عند التفعيل، تنتظر المنشورات التي يجدولها المحرّرون حتى يوافق عليها المالك أو مسؤول. منشورات المالك والمسؤولين تُنشر كما جُدولت.",
+  "Emails": "الرسائل البريدية",
+  "Posts that fail and accounts to reconnect": "المنشورات التي تفشل والحسابات التي تحتاج إعادة ربط",
+  "Posts waiting for approval, approved or sent back": "المنشورات بانتظار الموافقة أو التي وافق عليها أو أُعيدت",
+  "Plan limits and trial reminders": "حدود الخطة وتذكيرات التجربة",
 };
 
 export default ar;

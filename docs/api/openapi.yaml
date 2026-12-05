@@ -3250,6 +3250,8 @@ components:
           type: boolean
         locale:
           type: string
+        email_prefs:
+          $ref: '#/components/schemas/EmailPrefs'
         workspace:
           type: string
           nullable: true
@@ -3259,6 +3261,7 @@ components:
             $ref: '#/components/schemas/AuthWorkspace'
       required:
       - email
+      - email_prefs
       - email_verified
       - google
       - has_password
@@ -3966,6 +3969,19 @@ components:
           format: email
       required:
       - email
+    EmailPrefs:
+      type: object
+      properties:
+        problems:
+          type: boolean
+        approvals:
+          type: boolean
+        plan:
+          type: boolean
+      required:
+      - approvals
+      - plan
+      - problems
     Export:
       type: object
       properties:
@@ -4531,6 +4547,10 @@ components:
           type: string
         locale:
           $ref: '#/components/schemas/ReportLanguageEnum'
+        email_prefs:
+          type: object
+          additionalProperties:
+            type: boolean
     PatchedMediaUpdate:
       type: object
       description: Rename a file or change its tags.
