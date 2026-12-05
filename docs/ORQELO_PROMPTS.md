@@ -241,6 +241,8 @@ are reviewed: reuse them.
    ?{provider}=error&reason=... (see AccountsView.vue REASONS), toast, and strip
    the query. Disconnect = DELETE /accounts/{id}/ (409 while a post is publishing:
    show the message). Show needs_reauth accounts with a Reconnect button.
+   Providers: meta, linkedin, youtube, tiktok, x (X uses PKCE on the server;
+   nothing different on your side).
    app.orqelo.com must be in Social Studio's ORQELO_RETURN_URL_HOSTS.
 6. Per-tenant localStorage keys (calendar/list view, filters) go in
    TENANT_SCOPED_*_STORAGE_KEYS.
@@ -298,6 +300,12 @@ logical Tailwind for RTL, commits need my OK.
      user-facing, e.g. budget used up / not turned on).
    - Schedule in the business time zone, "next free slot" from GET /queue/next/,
      preview per platform (components/PostPreview.vue).
+   - "Best time" button next to the date (GET /queue/best/): set the time and
+     show why (source best_time: day + hour + average interactions, in the
+     shown time zone; source queue: "not enough data, next posting time").
+   - Crop an image before posting (components/CropDialog.vue + lib/crop.ts
+     with tests): 1:1, 4:5, 9:16, 16:9, 1.91:1, zoom and position; the result
+     is uploaded as a new JPEG and replaces the image, keeping its alt text.
    - Editing a post that has started publishing is locked (the reference's
      `locked`).
 3. Tests: port compose/tiktok/platforms/media tests; component tests for the
@@ -345,6 +353,14 @@ Finish the Social Studio port (4b merged). Same rules as before.
      (POST /posts/bulk-create/ with dry_run for the preview times).
    - Settings: Link in bio editor (GET/PUT /bio/). The public page itself
      stays on Social Studio's host (/l/<slug>/); just link to public_url.
+   - Settings: Holidays on the calendar (PATCH /config/ calendar_seasons,
+     checkboxes, approvers only).
+   - Settings: Export the workspace (GET/POST /exports/, poll while pending
+     or running, Download = GET /exports/{id}/file/ -> window.location to
+     its url). Approvers only.
+   - Activity page (ActivityView.vue + lib/audit.ts): GET /activity/ with
+     action / from / to / "only mine" filters and "Show older" (before
+     cursor), Export CSV (GET /activity/export/). Link it from Settings.
 5. Remove anything left from the reference that doesn't apply inside Orqelo
    (its own token handling, VITE_DEV_TOKEN, standalone login screen).
 6. Full pass: i18n coverage (en + ar) for socialStudio.*, a11y gate, RTL
