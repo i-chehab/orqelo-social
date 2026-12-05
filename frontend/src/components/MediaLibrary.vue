@@ -166,7 +166,8 @@ onMounted(() => {
       >
         <div class="thumb">
           <input v-if="mode === 'manage'" v-model="chosen" type="checkbox" class="choose" :value="a.id" :aria-label="$t('Select')" @click.stop />
-          <video v-if="a.kind === 'video'" :src="a.public_url" muted preload="metadata" />
+          <img v-if="a.kind === 'video' && a.thumbnail_url" :src="a.thumbnail_url" alt="" loading="lazy" />
+          <video v-else-if="a.kind === 'video'" :src="a.public_url" muted preload="metadata" />
           <img v-else :src="a.public_url" alt="" loading="lazy" />
           <span v-if="a.kind === 'video' && a.duration_seconds" class="dur">{{ fmtDuration(a.duration_seconds) }}</span>
           <span v-if="mode === 'pick' && picked.includes(a.id)" class="order">{{ picked.indexOf(a.id) + 1 }}</span>

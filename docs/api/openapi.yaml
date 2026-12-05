@@ -1055,6 +1055,36 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/media/{id}/thumbnail/:
+    post:
+      operationId: v1_media_thumbnail_create
+      description: |-
+        Set a video's thumbnail: a frame the browser grabbed, as a small JPEG.
+        Replaces the previous one.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this media asset.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ThumbnailUpload'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAsset'
+          description: ''
   /api/v1/media/bulk-tag/:
     post:
       operationId: v1_media_bulk_tag_create
@@ -2799,6 +2829,10 @@ components:
           items:
             type: string
           description: Labels; trimmed, lower-cased, max 20 of 40 characters
+        thumbnail_url:
+          type: string
+          format: uri
+          readOnly: true
         file:
           type: string
           format: uri
@@ -2812,6 +2846,7 @@ components:
       - original_name
       - public_url
       - size_bytes
+      - thumbnail_url
       - used_in
     MediaAssetKindEnum:
       enum:
@@ -3875,6 +3910,15 @@ components:
       required:
       - active
       - tenant_id
+    ThumbnailUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+          description: JPEG, up to 500 KB and 1280px
+      required:
+      - file
     TikTokCreatorInfo:
       type: object
       properties:

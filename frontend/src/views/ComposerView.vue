@@ -7,6 +7,7 @@ import { hasBusinessTimeZone, serverConfig, needsApproval } from "../lib/config"
 import { timeZone } from "../lib/tz";
 import { insertSnippet } from "../lib/snippets";
 import { trackedLinks } from "../lib/utm";
+import { grabFrame } from "../lib/thumbnail";
 import PlatformLabel from "../components/PlatformLabel.vue";
 import MediaLibrary from "../components/MediaLibrary.vue";
 import { vDialog } from "../lib/dialog";
@@ -281,6 +282,11 @@ async function upload(item: Item, file: File) {
     item.asset = await api.media.upload(file, meta, {
       direct: !!serverConfig.value?.direct_uploads, onProgress: (f) => (item.progress = f),
     });
+    if (item.kind === "video" && item.asset) {
+      // Best effort: the library and drawer show this instead of loading the video.
+      grabFrame(item.preview).then((jpeg) => api.media.setThumbnail(item.asset!.id, jpeg))
+        .then((a) => { if (item.asset) item.asset.thumbnail_url = a.thumbnail_url; }).catch(() => {});
+    }
   } catch (e) {
     item.error = (e as Error).message;
   } finally {

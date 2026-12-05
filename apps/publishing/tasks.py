@@ -176,6 +176,8 @@ def cleanup_orphan_media() -> int:
     for asset in orphans.iterator():
         try:
             storage.delete(asset.storage_key)
+            if asset.thumbnail_key:
+                storage.delete(asset.thumbnail_key)
         except Exception:
             log.warning("Could not delete media object %s; will retry next run", asset.storage_key)
             continue

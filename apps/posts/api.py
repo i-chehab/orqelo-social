@@ -1,4 +1,6 @@
 import json
+import logging
+import uuid
 from datetime import date, timedelta
 
 from django.conf import settings
@@ -28,7 +30,10 @@ S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
 
 
+log = logging.getLogger(__name__)
 BULK_CREATE_MAX = 50
+THUMB_MAX_BYTES = 500 * 1024
+THUMB_MAX_SIDE = 1280
 
 
 class PostPagination(PageNumberPagination):
@@ -47,10 +52,11 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         model = MediaAsset
         fields = [
             "id", "kind", "public_url", "mime_type", "size_bytes",
-            "width", "height", "duration_seconds", "created_at", "used_in", "original_name", "tags", "file",
+            "width", "height", "duration_seconds", "created_at", "used_in", "original_name", "tags",
+            "thumbnail_url", "file",
         ]
         read_only_fields = [
-            "id", "kind", "public_url", "mime_type", "size_bytes", "created_at", "original_name",
+            "id", "kind", "public_url", "mime_type", "size_bytes", "created_at", "original_name", "thumbnail_url",
         ]
 
     tags = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False,
@@ -172,6 +178,34 @@ class MediaAssetViewSet(
         if (q := p.get("q", "").strip()[:100]):
             qs = qs.filter(Q(original_name__icontains=q) | Q(tags__contains=[media_tags.clean(q)]))
         return qs
+
+    @extend_schema(request={"multipart/form-data": inline_serializer("ThumbnailUpload", {
+        "file": serializers.ImageField(help_text=f"JPEG, up to {THUMB_MAX_BYTES // 1024} KB and {THUMB_MAX_SIDE}px")})},
+        responses=MediaAssetSerializer)
+    @action(detail=True, methods=["post"], parser_classes=[parsers.MultiPartParser])
+    def thumbnail(self, request, pk=None):
+        """Set a video's thumbnail: a frame the browser grabbed, as a small JPEG.
+        Replaces the previous one."""
+        asset = self.get_object()
+        if asset.kind != MediaAsset.Kind.VIDEO:
+            return Response({"detail": "Only videos get thumbnails."}, status=400)
+        f = request.FILES.get("file")
+        if f is None or f.size > THUMB_MAX_BYTES:
+            return Response({"file": [f"A JPEG up to {THUMB_MAX_BYTES // 1024} KB."]}, status=400)
+        found = probe.sniff(f)
+        if found.mime != "image/jpeg" or not found.width or max(found.width, found.height or 0) > THUMB_MAX_SIDE:
+            return Response({"file": [f"A JPEG up to {THUMB_MAX_SIDE}px on its longest side."]}, status=400)
+        old = asset.thumbnail_key
+        key, url = storage.upload_private(f"{asset.tenant.external_id}/thumbs/{uuid.uuid4().hex}.jpg", f, "image/jpeg")
+        asset.thumbnail_key, asset.thumbnail_url = key, url
+        asset.save(update_fields=["thumbnail_key", "thumbnail_url"])
+        if old:
+            try:
+                storage.delete(old)
+            except Exception:
+                log.warning("Couldn't delete old thumbnail %s", old)
+        asset.used_in = asset.postmedia_set.values("post").distinct().count()
+        return Response(MediaAssetSerializer(asset, context=self.get_serializer_context()).data)
 
     @extend_schema(request=inline_serializer("DirectUploadStart", {
         "name": serializers.CharField(max_length=255),
@@ -306,6 +340,8 @@ class MediaAssetViewSet(
             )
         try:
             storage.delete(asset.storage_key)
+            if asset.thumbnail_key:
+                storage.delete(asset.thumbnail_key)
         except Exception as exc:
             raise serializers.ValidationError({"detail": f"Couldn't delete the file: {exc}"})
         asset.delete()

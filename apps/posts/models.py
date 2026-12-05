@@ -22,6 +22,9 @@ class MediaAsset(models.Model):
     duration_seconds = models.FloatField(null=True, blank=True)
     # Labels for finding files again ("menu", "ramadan 2027"); see media_tags.normalize.
     tags = models.JSONField(default=list, blank=True)
+    # Videos: a small JPEG frame (made in the browser, stored in the bucket).
+    thumbnail_key = models.CharField(max_length=300, blank=True)
+    thumbnail_url = models.URLField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = TenantScopedQuerySet.as_manager()

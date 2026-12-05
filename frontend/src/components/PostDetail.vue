@@ -139,7 +139,7 @@ function remove() {
         </div>
         <div v-if="post.media.length" class="media">
           <template v-for="m in post.media" :key="m.id">
-            <video v-if="m.kind === 'video'" :src="m.public_url" muted preload="metadata" />
+            <video v-if="m.kind === 'video'" :src="m.public_url" :poster="m.thumbnail_url || undefined" muted preload="none" controls />
             <img v-else :src="m.public_url" alt="" />
           </template>
         </div>

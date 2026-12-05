@@ -39,7 +39,7 @@ def recent_posts(page: BioPage):
         seen.add(t.post_id)
         first = t.post.media.order_by("postmedia__position").first()
         out.append({"id": t.id, "go": f"post:{t.id}", "caption": (t.raw_caption or "")[:90], "platform": t.account.platform,
-                    "image": first.public_url if first and first.kind == "image" else ""})
+                    "image": (first.public_url if first.kind == "image" else first.thumbnail_url) if first else ""})
         if len(out) == RECENT:
             break
     return out

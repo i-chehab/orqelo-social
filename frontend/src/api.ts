@@ -36,6 +36,8 @@ export interface MediaAsset {
   original_name?: string;
   /** Labels for finding files again; lower-case. */
   tags: string[];
+  /** Videos: a small JPEG frame; "" until one is made. */
+  thumbnail_url: string;
 }
 
 export interface PostTarget {
@@ -540,6 +542,11 @@ export const api = {
     list: (params: { kind?: "image" | "video"; unused?: boolean; q?: string; tag?: string; page?: number; page_size?: number } = {}) =>
       request<Page<MediaAsset>>("GET", `/api/v1/media/${qs(params)}`),
     remove: (id: number) => request<void>("DELETE", `/api/v1/media/${id}/`),
+    setThumbnail: (id: number, jpeg: Blob) => {
+      const form = new FormData();
+      form.append("file", jpeg, "thumbnail.jpg");
+      return request<MediaAsset>("POST", `/api/v1/media/${id}/thumbnail/`, form);
+    },
     update: (id: number, input: { original_name?: string; tags?: string[] }) =>
       request<MediaAsset>("PATCH", `/api/v1/media/${id}/`, input),
     tags: () => request<{ tag: string; count: number }[]>("GET", "/api/v1/media/tags/"),

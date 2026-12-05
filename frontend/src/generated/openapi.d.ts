@@ -453,6 +453,26 @@ export interface paths {
         patch: operations["v1_media_partial_update"];
         trace?: never;
     };
+    "/api/v1/media/{id}/thumbnail/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Set a video's thumbnail: a frame the browser grabbed, as a small JPEG.
+         *     Replaces the previous one.
+         */
+        post: operations["v1_media_thumbnail_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/bulk-tag/": {
         parameters: {
             query?: never;
@@ -1264,6 +1284,8 @@ export interface components {
             /** @description Labels; trimmed, lower-cased, max 20 of 40 characters */
             tags?: string[];
             /** Format: uri */
+            readonly thumbnail_url: string;
+            /** Format: uri */
             file: string;
         };
         /**
@@ -1747,6 +1769,13 @@ export interface components {
             tenant_id: string;
             active: boolean;
             missed?: number;
+        };
+        ThumbnailUpload: {
+            /**
+             * Format: uri
+             * @description JPEG, up to 500 KB and 1280px
+             */
+            file: string;
         };
         TikTokCreatorInfo: {
             creator_nickname: string;
@@ -2586,6 +2615,32 @@ export interface operations {
             content: {
                 "multipart/form-data": components["schemas"]["PatchedMediaUpdate"];
                 "application/json": components["schemas"]["PatchedMediaUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAsset"];
+                };
+            };
+        };
+    };
+    v1_media_thumbnail_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this media asset. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ThumbnailUpload"];
             };
         };
         responses: {
