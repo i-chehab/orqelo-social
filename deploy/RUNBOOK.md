@@ -6,9 +6,10 @@ Cloudflare). Files: `deploy/docker-compose.orqelo.yml`, `deploy/env.orqelo.examp
 
 **Not yet tried on a real host.** In development the compose file renders, the
 nginx block passes `nginx -t` and routes correctly, gunicorn starts with its
-config, and a backup restores with identical row counts. The Docker images
-themselves have not been built here (the sandbox can't reach Docker Hub): the
-first build on the host is the first build.
+config, and a backup restores with identical row counts. The API image is
+built in GitHub Actions (`.github/workflows/image.yml`), started there with
+DEBUG off, migrated, and walked by the smoke kit before it is pushed to
+`ghcr.io/i-chehab/orqelo-social-api`.
 
 ## What runs
 
@@ -38,7 +39,11 @@ deletion) and `/healthz` on `studio.orqelo.com`. The API, `/metrics` and
    cd /opt/orqelo-social
    cp deploy/env.orqelo.example deploy/.env.orqelo && chmod 600 deploy/.env.orqelo
    # fill it in; ORQELO_NETWORK from `docker network ls` (Orqelo's compose network)
-   docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d --build
+   # GHCR packages start private: log in once with a token that has read:packages
+   # (or make the package public in GitHub → Packages → settings).
+   echo "$GHCR_TOKEN" | docker login ghcr.io -u i-chehab --password-stdin
+   docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo pull
+   docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d
    docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo ps
    ```
 4. Orqelo's nginx: add `deploy/nginx/social-studio.conf`, make sure the nginx
@@ -84,16 +89,22 @@ python scripts/orqelo_smoke.py webhooks --port 9099 --secret "$ORQELO_WEBHOOK_SE
 
 ## Deploy a new version
 
+Wait for the commit's **Image** workflow to go green (it pushed the image), then:
+
 ```bash
-cd /opt/orqelo-social && git pull
-docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d --build
+cd /opt/orqelo-social && git pull              # compose/nginx/runbook changes
+# set IMAGE_TAG in deploy/.env.orqelo to the commit's 7-char sha (or a v* tag)
+docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo pull
+docker compose -f deploy/docker-compose.orqelo.yml --env-file deploy/.env.orqelo up -d
 ```
+Then run the smoke test above. Building on the host still works
+(`... up -d --build`) if GHCR is unavailable.
 `social-migrate` runs first; the API, worker and beat restart after it
 succeeds. The worker gets 2 minutes to finish an upload in progress.
 A target that was mid-publish when its worker died is marked failed after 20
 minutes and never retried on its own, so nothing posts twice.
 
-Rollback: `git checkout <previous tag>` and the same `up -d --build`. If the
+Rollback: set `IMAGE_TAG` back to the previous sha and the same `pull` + `up -d`. If the
 new version ran a migration, restore the backup taken before the deploy
 (migrations are not written to be reversed).
 

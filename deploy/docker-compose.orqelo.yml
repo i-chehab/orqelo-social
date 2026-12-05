@@ -13,9 +13,12 @@
 name: social-studio
 
 x-app: &app
+  # Built, smoke-tested and pushed by .github/workflows/image.yml. Pin IMAGE_TAG
+  # to a commit (7 chars) or v* tag in production; "build: .." is the fallback
+  # for building on the server (docker compose build).
+  image: ${SOCIAL_IMAGE:-ghcr.io/i-chehab/orqelo-social-api}:${IMAGE_TAG:-latest}
   build:
     context: ..
-  image: social-studio-api:${IMAGE_TAG:-latest}
   restart: unless-stopped
   env_file: .env.orqelo
   environment:

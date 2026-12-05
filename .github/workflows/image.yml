@@ -1,0 +1,105 @@
+name: Image
+
+# Builds the API image (used by social-api, social-worker, social-beat and
+# social-migrate), runs it the way production does and walks it with the smoke
+# kit. Pushes to GHCR only from main or a v* tag, and only if the smoke passed.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths: [Dockerfile, requirements.txt, config/**, apps/**, scripts/**, .github/workflows/image.yml]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/orqelo-social-api
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: social
+          POSTGRES_PASSWORD: social
+          POSTGRES_DB: social
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U social" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: orqelo-social-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Run it like production (DEBUG off, gunicorn, migrations)
+        run: |
+          cat > /tmp/ci.env <<'EOF'
+          DJANGO_SECRET_KEY=ci-image-secret-key-not-used-in-production-0123456789
+          DJANGO_DEBUG=false
+          DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
+          SECURE_SSL_REDIRECT=true
+          DATABASE_URL=postgres://social:social@127.0.0.1:5432/social
+          REDIS_URL=redis://127.0.0.1:6379/0
+          ORQELO_JWT_KEY=ci-image-shared-secret-at-least-32-bytes
+          TOKEN_ENCRYPTION_KEYS=3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          EOF
+          docker run --rm --network host --env-file /tmp/ci.env orqelo-social-api:ci \
+            python manage.py migrate --noinput
+          docker run --rm --network host --env-file /tmp/ci.env orqelo-social-api:ci \
+            python manage.py check --deploy --fail-level ERROR
+          docker run -d --name api --network host --env-file /tmp/ci.env orqelo-social-api:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/healthz && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/healthz
+          # one connected account so the draft-post steps run instead of skipping
+          docker run --rm --network host --env-file /tmp/ci.env orqelo-social-api:ci \
+            python manage.py shell -c "
+          from apps.tenants.models import Tenant
+          from apps.accounts.models import SocialAccount
+          t, _ = Tenant.objects.get_or_create(external_id='4242', defaults={'name': 'CI'})
+          SocialAccount.objects.get_or_create(tenant=t, platform='linkedin', external_id='urn:li:person:ci',
+                                              defaults={'display_name': 'CI', 'access_token': 'x'})"
+
+      - name: Smoke test the running image
+        run: |
+          docker exec api python scripts/orqelo_smoke.py api --base http://127.0.0.1:8000 \
+            --secret ci-image-shared-secret-at-least-32-bytes --tenant 4242 --tz Asia/Beirut --no-upload
+
+      - name: Container logs
+        if: always()
+        run: docker logs api 2>&1 | tail -100 || true
+
+      - name: Push to GHCR
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sha=$(echo "${{ github.sha }}" | cut -c1-7)
+          tags="$sha"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then tags="$tags main latest"; fi
+          if [ "${{ github.ref_type }}" = "tag" ]; then tags="$tags ${{ github.ref_name }}"; fi
+          for t in $tags; do
+            docker tag orqelo-social-api:ci "$IMAGE:$t"
+            docker push "$IMAGE:$t"
+          done
+          echo "Pushed $IMAGE: $tags" >> "$GITHUB_STEP_SUMMARY"
