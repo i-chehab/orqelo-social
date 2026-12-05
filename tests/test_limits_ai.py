@@ -42,7 +42,15 @@ def test_no_limits_means_unlimited(api):
     assert body["posts_per_month"]["limit"] is None
 
 
-def test_manual_account_limit(client):
+def test_manual_account_off_by_default(client, settings):
+    settings.ALLOW_MANUAL_ACCOUNTS = False
+    r = client_with(client).post("/api/v1/accounts/", {"platform": "facebook", "external_id": "p1",
+                                                       "access_token": "x"}, content_type="application/json")
+    assert r.status_code == 403
+
+
+def test_manual_account_limit(client, settings):
+    settings.ALLOW_MANUAL_ACCOUNTS = True
     c = client_with(client)
     for i in range(2):
         r = c.post("/api/v1/accounts/", {"platform": "facebook", "external_id": f"p{i}",
@@ -218,6 +226,9 @@ def test_orqelo_provider_budget_and_bad_reply(api, orqelo_ai):
     responses.post(ORQ_AI, status=402, json={"error": {"code": 3001}})
     r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
     assert r.status_code == 503 and "budget" in r.json()["detail"]
+    responses.replace(responses.POST, ORQ_AI, status=403, json={"error": {}})
+    r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
+    assert r.status_code == 503 and "turned on" in r.json()["detail"]
     responses.replace(responses.POST, ORQ_AI, json={"unexpected": True})
     r = api().post("/api/v1/ai/captions/", {"caption": "x", "platforms": ["tiktok"]}, format="json")
     assert r.status_code == 503 and not AIUsage.objects.exists()

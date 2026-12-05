@@ -12,6 +12,10 @@ environ.Env.read_env(BASE_DIR / ".env", overwrite=False)
 
 SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
+# POST /api/v1/accounts/ (register a token by hand) is for development only. In
+# Orqelo it would let anyone with plain write access add an account without the
+# social_studio:accounts permission the /connect/ flow needs.
+ALLOW_MANUAL_ACCOUNTS = env.bool("ALLOW_MANUAL_ACCOUNTS", default=DEBUG)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 INSTALLED_APPS = [

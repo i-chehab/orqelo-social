@@ -119,8 +119,11 @@ def _orqelo(system: str, user: str, max_tokens: int, tenant_id: str) -> Completi
         },
         {"system": system, "messages": [{"role": "user", "content": user}], "max_tokens": max_tokens},
     )
+    # Statuses as Orqelo's caption route answers them (prompt 3 report, 2026-12-05).
     if resp.status_code == 402:
         raise LLMUnavailable("Your AI budget for this month is used up.")
+    if resp.status_code == 403:  # feature not granted, or tenant inactive
+        raise LLMUnavailable("AI captions aren't turned on for your workspace.")
     _check(resp)
     try:
         data = resp.json()["data"]

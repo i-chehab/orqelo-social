@@ -1,5 +1,6 @@
+from django.conf import settings
 from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import mixins, serializers, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -40,6 +41,12 @@ class SocialAccountViewSet(
 
     def get_queryset(self):
         return SocialAccount.objects.for_tenant(self.request.user.tenant).order_by("platform")
+
+    def create(self, request, *args, **kwargs):
+        if not settings.ALLOW_MANUAL_ACCOUNTS:
+            return Response({"detail": "Connect accounts through /api/v1/connect/{provider}/."},
+                            status=status.HTTP_403_FORBIDDEN)
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         tenant = self.request.user.tenant
