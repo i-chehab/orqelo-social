@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Count, Q
@@ -418,7 +418,7 @@ def _apply_schedule(post: Post, user=None, *, is_new: bool = False) -> bool:
                 continue
         t.status = S.SCHEDULED if go else S.DRAFT
         t.publish_at = post.scheduled_at
-        t.attempts, t.state, t.last_error = 0, {}, ""
+        t.attempts, t.state, t.last_error, t.error_kind = 0, {}, "", ""
         t.save()
     if errors:
         raise serializers.ValidationError({"targets": errors})
@@ -660,7 +660,7 @@ class PostViewSet(viewsets.ModelViewSet):
             now = timezone.now()
             for t in failed:
                 t.status, t.publish_at = S.QUEUED, now
-                t.attempts, t.state, t.last_error = 0, {}, ""
+                t.attempts, t.state, t.last_error, t.error_kind = 0, {}, "", ""
                 t.save()
                 transaction.on_commit(lambda tid=t.id: publish_target.delay(tid))
             activity.record(post, activity.A.RETRIED, request.user,
@@ -882,6 +882,68 @@ class CalendarNoteViewSet(viewsets.ModelViewSet):
         if CalendarNote.objects.for_tenant(tenant).count() >= MAX_NOTES:
             raise serializers.ValidationError({"detail": f"You can keep up to {MAX_NOTES} calendar notes."})
         serializer.save(tenant=tenant, created_by=self.request.user.user_id)
+
+
+PROBLEM_DAYS = 30
+PROBLEM_LIMIT = 200
+
+
+def error_kind_of(t: PostTarget) -> str:
+    """The stored kind, or a best guess from the message for targets that
+    failed before kinds were recorded."""
+    if t.error_kind:
+        return t.error_kind
+    e = (t.last_error or "").lower()
+    if "reconnect" in e or e.startswith("auth error"):
+        return PostTarget.ErrorKind.ACCOUNT
+    if e.startswith("gave up after"):
+        return PostTarget.ErrorKind.GAVE_UP
+    if e.startswith("worker stopped mid-publish"):
+        return PostTarget.ErrorKind.UNCERTAIN
+    if e.startswith("internal error"):
+        return PostTarget.ErrorKind.INTERNAL
+    return PostTarget.ErrorKind.CONTENT
+
+
+class ProblemsView(APIView):
+    """Every account a post failed on recently, newest first, with the kind
+    of problem so the UI can explain the fix."""
+
+    @extend_schema(parameters=[OpenApiParameter("days", int, description=f"default {PROBLEM_DAYS}, max 90")],
+                   responses=inline_serializer("Problems", {
+                       "items": serializers.ListField(child=inline_serializer("Problem", {
+                           "target_id": serializers.IntegerField(), "post_id": serializers.IntegerField(),
+                           "caption_preview": serializers.CharField(), "format": serializers.CharField(),
+                           "platform": serializers.CharField(), "account_id": serializers.IntegerField(),
+                           "account_name": serializers.CharField(), "account_status": serializers.CharField(),
+                           "kind": serializers.ChoiceField(choices=[k for k in PostTarget.ErrorKind.values if k]),
+                           "error": serializers.CharField(), "failed_at": serializers.DateTimeField(),
+                           "scheduled_at": serializers.DateTimeField(allow_null=True),
+                       })),
+                       "counts": serializers.DictField(child=serializers.IntegerField(), help_text="per kind"),
+                       "truncated": serializers.BooleanField(),
+                   }))
+    def get(self, request):
+        try:
+            days = min(max(int(request.query_params.get("days", PROBLEM_DAYS)), 1), 90)
+        except ValueError:
+            days = PROBLEM_DAYS
+        since = timezone.now() - timedelta(days=days)
+        qs = (PostTarget.objects.select_related("post", "account")
+              .filter(post__tenant=request.user.tenant, status=PostTarget.Status.FAILED, updated_at__gte=since)
+              .order_by("-updated_at"))
+        rows = list(qs[:PROBLEM_LIMIT + 1])
+        items, counts = [], {}
+        for t in rows[:PROBLEM_LIMIT]:
+            kind = error_kind_of(t)
+            counts[kind] = counts.get(kind, 0) + 1
+            items.append({
+                "target_id": t.id, "post_id": t.post_id, "caption_preview": (t.raw_caption or "")[:140],
+                "format": t.post.format, "platform": t.account.platform, "account_id": t.account_id,
+                "account_name": t.account.display_name, "account_status": t.account.status, "kind": kind,
+                "error": t.last_error, "failed_at": t.updated_at, "scheduled_at": t.post.scheduled_at,
+            })
+        return Response({"items": items, "counts": counts, "truncated": len(rows) > PROBLEM_LIMIT})
 
 
 ATTENTION_DAYS = 7

@@ -106,6 +106,17 @@ class PostTarget(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="targets")
     account = models.ForeignKey(SocialAccount, on_delete=models.CASCADE, related_name="targets")
     caption_override = models.TextField(blank=True)
+
+    class ErrorKind(models.TextChoices):
+        """Why a target failed, so people get the right fix (Problems page)."""
+        NONE = ""
+        ACCOUNT = "account"      # token expired / account needs reconnecting
+        CONTENT = "content"      # the platform refused this post as it is: edit it
+        GAVE_UP = "gave_up"      # platform kept erroring; retrying later usually works
+        UNCERTAIN = "uncertain"  # stopped mid-publish: it may already be live
+        INTERNAL = "internal"    # a bug on our side
+
+    error_kind = models.CharField(max_length=10, choices=ErrorKind.choices, blank=True, default="")
     options = models.JSONField(default=dict, blank=True)  # e.g. {"privacy": "public"}
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     publish_at = models.DateTimeField(null=True, blank=True, db_index=True)

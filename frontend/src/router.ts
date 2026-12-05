@@ -11,6 +11,7 @@ export const router = createRouter({
     { path: "/import", name: "import", component: () => import("./views/ImportView.vue") },
     { path: "/analytics", name: "analytics", component: () => import("./views/AnalyticsView.vue") },
     { path: "/media", name: "media", component: () => import("./views/MediaView.vue") },
+    { path: "/problems", name: "problems", component: () => import("./views/ProblemsView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],
 });

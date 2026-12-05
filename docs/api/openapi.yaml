@@ -1258,6 +1258,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/BulkResult'
           description: ''
+  /api/v1/problems/:
+    get:
+      operationId: v1_problems_retrieve
+      description: |-
+        Every account a post failed on recently, newest first, with the kind
+        of problem so the UI can explain the fix.
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+        description: default 30, max 90
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problems'
+          description: ''
   /api/v1/queue/next/:
     get:
       operationId: v1_queue_next_retrieve
@@ -2756,6 +2779,81 @@ components:
       - media
       - name
       - updated_at
+    Problem:
+      type: object
+      properties:
+        target_id:
+          type: integer
+        post_id:
+          type: integer
+        caption_preview:
+          type: string
+        format:
+          type: string
+        platform:
+          type: string
+        account_id:
+          type: integer
+        account_name:
+          type: string
+        account_status:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProblemKindEnum'
+        error:
+          type: string
+        failed_at:
+          type: string
+          format: date-time
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - account_id
+      - account_name
+      - account_status
+      - caption_preview
+      - error
+      - failed_at
+      - format
+      - kind
+      - platform
+      - post_id
+      - scheduled_at
+      - target_id
+    ProblemKindEnum:
+      enum:
+      - account
+      - content
+      - gave_up
+      - uncertain
+      - internal
+      type: string
+      description: |-
+        * `account` - account
+        * `content` - content
+        * `gave_up` - gave_up
+        * `uncertain` - uncertain
+        * `internal` - internal
+    Problems:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Problem'
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+          description: per kind
+        truncated:
+          type: boolean
+      required:
+      - counts
+      - items
+      - truncated
     RejectInput:
       type: object
       properties:

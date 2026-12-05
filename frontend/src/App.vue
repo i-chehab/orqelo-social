@@ -58,6 +58,7 @@ function signOut() {
           <span v-if="attention?.failed_posts" class="badge-n" :title="$tn(attention.failed_posts, '{n} post failed recently', '{n} posts failed recently')">{{ attention.failed_posts }}</span>
           <span v-if="attention?.approvals" class="badge-n warn" :title="$tn(attention.approvals, '{n} post waiting for approval', '{n} posts waiting for approval')">{{ attention.approvals }}</span>
         </RouterLink>
+        <RouterLink v-if="attention?.failed_posts" to="/problems">{{ $t("Problems") }}</RouterLink>
         <RouterLink to="/analytics">{{ $t("Analytics") }}</RouterLink>
         <RouterLink to="/media">{{ $t("Media") }}</RouterLink>
         <RouterLink to="/accounts">

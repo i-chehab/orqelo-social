@@ -28,6 +28,7 @@ from .adapters import AuthError, DeferError, PermanentError, RetryableError, get
 
 log = logging.getLogger(__name__)
 S = PostTarget.Status
+K = PostTarget.ErrorKind
 
 DISPATCH_BATCH = 200
 STUCK_AFTER = timedelta(minutes=20)
@@ -45,7 +46,7 @@ def dispatch_due_targets() -> int:
             .filter(status=S.PUBLISHING, updated_at__lt=now - STUCK_AFTER)
         )
         n_stuck = PostTarget.objects.filter(id__in=[t.id for t in stuck]).update(
-            status=S.FAILED, last_error=stuck_error, updated_at=now,
+            status=S.FAILED, last_error=stuck_error, error_kind=PostTarget.ErrorKind.UNCERTAIN, updated_at=now,
         )
         for t in stuck:
             activity.record(t.post, activity.A.FAILED, target=t, error=stuck_error)
@@ -81,20 +82,20 @@ def publish_target(self, target_id: int) -> str:
     target = PostTarget.objects.select_related("post", "account").get(id=target_id)
     account = target.account
     if account.status != SocialAccount.Status.ACTIVE:
-        return _finish_failed(target, f"Account is {account.status}; reconnect it.")
+        return _finish_failed(target, f"Account is {account.status}; reconnect it.", K.ACCOUNT)
     # Adapters with refresh tokens (e.g. YouTube) refresh inside publish().
     if account.token_expires_at and account.token_expires_at <= now and not account.refresh_token:
         _flag_reauth(account)
-        return _finish_failed(target, "Access token expired; reconnect the account.")
+        return _finish_failed(target, "Access token expired; reconnect the account.", K.ACCOUNT)
 
     adapter = get_adapter(account)
     try:
         result = adapter.publish(target)
     except AuthError as exc:
         _flag_reauth(account)
-        return _finish_failed(target, f"Auth error: {exc}")
+        return _finish_failed(target, f"Auth error: {exc}", K.ACCOUNT)
     except PermanentError as exc:
-        return _finish_failed(target, str(exc))
+        return _finish_failed(target, str(exc), K.CONTENT)
     except DeferError as exc:
         # Back to the schedule; the dispatcher picks it up when the quota frees.
         target.publish_at = timezone.now() + timedelta(seconds=exc.retry_in)
@@ -104,7 +105,7 @@ def publish_target(self, target_id: int) -> str:
     except RetryableError as exc:
         target.attempts += 1
         if target.attempts >= settings.PUBLISH_MAX_ATTEMPTS:
-            return _finish_failed(target, f"Gave up after {target.attempts} attempts: {exc}")
+            return _finish_failed(target, f"Gave up after {target.attempts} attempts: {exc}", K.GAVE_UP)
         delay = _backoff(target.attempts)
         _save(target, S.QUEUED, last_error=str(exc))
         _log(target, "retry", f"in {delay}s: {exc}")
@@ -112,7 +113,7 @@ def publish_target(self, target_id: int) -> str:
         return "retry"
     except Exception as exc:  # bug in adapter: fail loudly, don't loop
         log.exception("Adapter crashed on target %s", target.id)
-        return _finish_failed(target, f"Internal error: {exc!r}")
+        return _finish_failed(target, f"Internal error: {exc!r}", K.INTERNAL)
 
     target.state = result.state
     if result.status == "processing":
@@ -178,6 +179,8 @@ def cleanup_orphan_media() -> int:
 # ---------------------------------------------------------------- helpers
 def _save(target: PostTarget, status: str, **fields) -> None:
     target.status = status
+    if status != S.FAILED:
+        target.error_kind = ""
     for k, v in fields.items():
         setattr(target, k, v)
     target.save()
@@ -187,7 +190,8 @@ def _log(target: PostTarget, outcome: str, detail: str) -> None:
     PublishAttempt.objects.create(target=target, outcome=outcome, detail=detail[:5000])
 
 
-def _finish_failed(target: PostTarget, error: str) -> str:
+def _finish_failed(target: PostTarget, error: str, kind: str = "") -> str:
+    target.error_kind = kind
     _save(target, S.FAILED, last_error=error)
     _log(target, "failed", error)
     _notify(target, webhooks.TARGET_FAILED)

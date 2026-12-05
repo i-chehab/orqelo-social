@@ -561,6 +561,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Every account a post failed on recently, newest first, with the kind
+         *     of problem so the UI can explain the fix.
+         */
+        get: operations["v1_problems_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/next/": {
         parameters: {
             query?: never;
@@ -1224,6 +1244,39 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        Problem: {
+            target_id: number;
+            post_id: number;
+            caption_preview: string;
+            format: string;
+            platform: string;
+            account_id: number;
+            account_name: string;
+            account_status: string;
+            kind: components["schemas"]["ProblemKindEnum"];
+            error: string;
+            /** Format: date-time */
+            failed_at: string;
+            /** Format: date-time */
+            scheduled_at: string | null;
+        };
+        /**
+         * @description * `account` - account
+         *     * `content` - content
+         *     * `gave_up` - gave_up
+         *     * `uncertain` - uncertain
+         *     * `internal` - internal
+         * @enum {string}
+         */
+        ProblemKindEnum: "account" | "content" | "gave_up" | "uncertain" | "internal";
+        Problems: {
+            items: components["schemas"]["Problem"][];
+            /** @description per kind */
+            counts: {
+                [key: string]: number;
+            };
+            truncated: boolean;
         };
         RejectInput: {
             /** @description What to change; the author sees it */
@@ -2367,6 +2420,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+        };
+    };
+    v1_problems_retrieve: {
+        parameters: {
+            query?: {
+                /** @description default 30, max 90 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problems"];
                 };
             };
         };

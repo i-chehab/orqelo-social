@@ -170,6 +170,30 @@ export interface PostTemplate {
 
 export type PostTemplateInput = Omit<PostTemplate, "id" | "media">;
 
+export type ErrorKind = "account" | "content" | "gave_up" | "uncertain" | "internal";
+
+export interface Problem {
+  target_id: number;
+  post_id: number;
+  caption_preview: string;
+  format: PostFormat;
+  platform: Platform;
+  account_id: number;
+  account_name: string;
+  account_status: string;
+  kind: ErrorKind;
+  /** The message as the platform (or we) gave it; usually English. */
+  error: string;
+  failed_at: string;
+  scheduled_at: string | null;
+}
+
+export interface Problems {
+  items: Problem[];
+  counts: Partial<Record<ErrorKind, number>>;
+  truncated: boolean;
+}
+
 export type NoteColor = "gray" | "blue" | "green" | "amber" | "red" | "purple";
 
 /** A label on calendar days ("Ramadan", "Summer sale"). Dates are YYYY-MM-DD, inclusive. */
@@ -468,6 +492,7 @@ export const api = {
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
   updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
+  problems: (days = 30) => request<Problems>("GET", `/api/v1/problems/${qs({ days })}`),
   templates: {
     list: () => request<PostTemplate[]>("GET", "/api/v1/templates/"),
     create: (t: PostTemplateInput) => request<PostTemplate>("POST", "/api/v1/templates/", t),

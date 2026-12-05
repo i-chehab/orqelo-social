@@ -268,7 +268,7 @@ onMounted(async () => {
       <span class="mark" aria-hidden="true">!</span>
       <span v-if="attention.failed_posts">
         {{ $tn(attention.failed_posts, "{n} post failed in the last 7 days.", "{n} posts failed in the last 7 days.") }}
-        <RouterLink :to="{ name: 'posts', query: { view: 'list', tab: 'failed' } }">{{ $t("Review and retry") }}</RouterLink>
+        <RouterLink :to="{ name: 'problems' }">{{ $t("See why and fix") }}</RouterLink>
       </span>
       <span v-if="attention.approvals">
         {{ $tn(attention.approvals, "{n} post is waiting for your approval.", "{n} posts are waiting for your approval.") }}

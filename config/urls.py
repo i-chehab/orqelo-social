@@ -12,7 +12,7 @@ from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import AnalyticsExportView, AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
 from apps.posts.api import (
-    AttentionView, BulkImportView, CalendarNoteViewSet, MediaAssetViewSet, PostTemplateViewSet, PostViewSet,
+    AttentionView, BulkImportView, ProblemsView, CalendarNoteViewSet, MediaAssetViewSet, PostTemplateViewSet, PostViewSet,
     SnippetViewSet,
 )
 from apps.tenants.config_api import ConfigView
@@ -45,6 +45,7 @@ urlpatterns = [
     path("api/v1/ai/captions/", CaptionsView.as_view(), name="ai-captions"),
     path("api/v1/usage/", UsageView.as_view(), name="usage"),
     path("api/v1/config/", ConfigView.as_view(), name="config"),
+    path("api/v1/problems/", ProblemsView.as_view(), name="problems"),
     path("api/v1/attention/", AttentionView.as_view(), name="attention"),
     path("api/v1/import/", BulkImportView.as_view(), name="bulk-import"),
     path("api/v1/analytics/", AnalyticsView.as_view(), name="analytics"),
