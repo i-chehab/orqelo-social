@@ -215,10 +215,14 @@ const blocking = computed(() => issues.value.filter((i) => i.problem));
 const uploading = computed(() => items.value.some((i) => i.uploading));
 const failedUploads = computed(() => items.value.some((i) => i.error));
 
+// Reel options, the cover of a single video, or the first comment (when on).
+const showInstagramOptions = computed(() => platforms.value.includes("instagram") && (
+  format.value === "reel" || (format.value === "feed" && !!coverVideo.value)
+  || (!!serverConfig.value?.instagram_first_comment && format.value !== "story")));
 const hasOptions = computed(() =>
   (platforms.value.includes("facebook") && format.value === "feed") ||
   (platforms.value.includes("linkedin") && format.value === "feed") ||
-  (platforms.value.includes("instagram") && format.value === "reel") ||
+  showInstagramOptions.value ||
   platforms.value.includes("youtube") ||
   platforms.value.includes("tiktok"),
 );
@@ -635,7 +639,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
               <p class="hint">{{ $t("LinkedIn doesn't read the page, so the preview shows this title and description, with the post's image as the picture.") }}</p>
             </template>
           </div>
-          <div v-if="platforms.includes('instagram') && (format === 'reel' || (format === 'feed' && coverVideo))" class="opt">
+          <div v-if="showInstagramOptions" class="opt">
             <h3>Instagram</h3>
             <label v-if="format === 'reel'" class="check">
               <input v-model="options.instagram.share_to_feed" type="checkbox" :disabled="locked" />
@@ -649,6 +653,11 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
                        :disabled="locked || !coverMaxMs" @input="seekCover" />
               </label>
             </div>
+            <label v-if="serverConfig?.instagram_first_comment" class="field">
+              <span>{{ $t("First comment (optional)") }}</span>
+              <textarea v-model="options.instagram.first_comment" class="input" rows="2" maxlength="2200" dir="auto"
+                        :placeholder="$t('e.g. hashtags, added as a comment right after posting')" :disabled="locked" />
+            </label>
           </div>
           <div v-if="platforms.includes('youtube')" class="opt">
             <h3>YouTube</h3>

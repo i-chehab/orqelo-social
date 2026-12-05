@@ -233,3 +233,73 @@ def test_reel_cover_validation(tenant, ig_account, video, cover, msg):
     t.options = {"cover_ms": cover}
     with pytest.raises(PermanentError, match=msg):
         InstagramAdapter(ig_account).validate(t)
+
+
+@responses.activate
+def test_first_comment_after_publish_once(tenant, ig_account, image, settings):
+    settings.INSTAGRAM_FIRST_COMMENT = True
+    t = make_target(tenant, ig_account, "feed", [image])
+    t.options = {"first_comment": "#coffee #beirut"}
+    t.save()
+    responses.post(f"{base()}/{IG}/media", json={"id": "C"})
+    responses.get(f"{base()}/C", json={"status_code": "FINISHED"})
+    pub = responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={"permalink": "https://instagram.com/p/x"})
+    comment = responses.post(f"{base()}/M/comments", json={"id": "K1"})
+    r = InstagramAdapter(ig_account).publish(t)
+    assert r.status == "published" and r.note == "" and r.state["comment_id"] == "K1"
+    assert "message=%23coffee+%23beirut" in comment.calls[0].request.body
+    # a second run (e.g. the task is retried) neither republishes nor comments again
+    r2 = InstagramAdapter(ig_account).publish(t)
+    assert pub.call_count == 1 and comment.call_count == 1 and r2.external_post_id == "M"
+
+
+@responses.activate
+def test_first_comment_failure_doesnt_fail_publish(tenant, ig_account, image, settings):
+    settings.INSTAGRAM_FIRST_COMMENT = True
+    t = make_target(tenant, ig_account, "feed", [image])
+    t.options = {"first_comment": "#hi"}
+    t.save()
+    responses.post(f"{base()}/{IG}/media", json={"id": "C"})
+    responses.get(f"{base()}/C", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    responses.post(f"{base()}/M/comments", status=403,
+                   json={"error": {"message": "(#10) Application does not have permission", "code": 10}})
+    r = InstagramAdapter(ig_account).publish(t)
+    assert r.status == "published" and "first comment wasn't added" in r.note
+
+
+def test_first_comment_validation(tenant, ig_account, image, settings):
+    t = make_target(tenant, ig_account, "feed", [image])
+    t.options = {"first_comment": "#x"}
+    settings.INSTAGRAM_FIRST_COMMENT = False
+    with pytest.raises(PermanentError, match="aren't turned on"):
+        InstagramAdapter(ig_account).validate(t)
+    settings.INSTAGRAM_FIRST_COMMENT = True
+    t.options = {"first_comment": "x" * 2201}
+    with pytest.raises(PermanentError, match="2200"):
+        InstagramAdapter(ig_account).validate(t)
+    story = make_target(tenant, ig_account, "story", [image])
+    story.options = {"first_comment": "#x"}
+    with pytest.raises(PermanentError, match="Stories"):
+        InstagramAdapter(ig_account).validate(story)
+
+
+@responses.activate
+def test_comment_note_reaches_timeline(tenant, ig_account, image, settings):
+    from apps.posts.models import PostActivity
+    from apps.publishing.tasks import publish_target
+    settings.INSTAGRAM_FIRST_COMMENT = True
+    t = make_target(tenant, ig_account, "feed", [image])
+    t.options = {"first_comment": "#hi"}
+    t.status = "queued"
+    t.save()
+    responses.post(f"{base()}/{IG}/media", json={"id": "C"})
+    responses.get(f"{base()}/C", json={"status_code": "FINISHED"})
+    responses.post(f"{base()}/{IG}/media_publish", json={"id": "M"})
+    responses.get(f"{base()}/M", json={})
+    responses.post(f"{base()}/M/comments", status=500, json={"error": {"message": "boom"}})
+    assert publish_target(t.id) == "published"
+    act = PostActivity.objects.get(post=t.post, action="published")
+    assert "first comment" in act.detail["note"]

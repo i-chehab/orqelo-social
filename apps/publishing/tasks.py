@@ -133,7 +133,8 @@ def publish_target(self, target_id: int) -> str:
     _save(target, S.PUBLISHED, last_error="")
     _log(target, "published", result.external_post_id)
     _notify(target, webhooks.TARGET_PUBLISHED)
-    activity.record(target.post, activity.A.PUBLISHED, target=target, url=target.external_url)
+    activity.record(target.post, activity.A.PUBLISHED, target=target, url=target.external_url,
+                    **({"note": result.note} if result.note else {}))
     return "published"
 
 

@@ -10,6 +10,8 @@ reachable from the internet. Stories require a business account.
 
 import logging
 
+from django.conf import settings
+
 from apps.posts.models import MediaAsset, Post
 
 from .base import BaseAdapter, PermanentError, PublishResult, RetryableError
@@ -17,6 +19,7 @@ from .meta import MetaGraph, graph_url
 
 log = logging.getLogger(__name__)
 
+MAX_COMMENT = 2200  # same as captions
 MAX_POLLS = 40  # ~20 min at 30 s
 
 
@@ -56,6 +59,14 @@ class InstagramAdapter(BaseAdapter):
             raise PermanentError("Use the carousel format for more than one item.")
         for asset in media:
             self._check_specs(post.format, asset)
+        comment = (target.options or {}).get("first_comment")
+        if comment:
+            if not settings.INSTAGRAM_FIRST_COMMENT:
+                raise PermanentError("First comments aren't turned on for this server.")
+            if not isinstance(comment, str) or len(comment) > MAX_COMMENT:
+                raise PermanentError(f"The first comment can be up to {MAX_COMMENT} characters.")
+            if post.format == Post.Format.STORY:
+                raise PermanentError("Stories can't have comments.")
         cover = (target.options or {}).get("cover_ms")
         if cover is not None:
             if not isinstance(cover, int) or isinstance(cover, bool) or cover < 0:
@@ -123,16 +134,33 @@ class InstagramAdapter(BaseAdapter):
         if status not in ("FINISHED", "PUBLISHED"):
             raise RetryableError(f"Unexpected container status: {status}")
 
-        published = self._call("POST", f"{ig_id}/media_publish", creation_id=state["container_id"])
-        media_id = published["id"]
+        if not state.get("media_id"):
+            published = self._call("POST", f"{ig_id}/media_publish", creation_id=state["container_id"])
+            state["media_id"] = published["id"]
+        media_id = state["media_id"]
         permalink = ""
         try:
             permalink = self._call("GET", media_id, fields="permalink").get("permalink", "")
         except Exception:  # best effort; the post is already live
             log.warning("Could not fetch permalink for IG media %s", media_id)
+        note = self._first_comment(target, state, media_id)
         return PublishResult(
-            status="published", external_post_id=media_id, external_url=permalink, state=state
+            status="published", external_post_id=media_id, external_url=permalink, state=state, note=note
         )
+
+    def _first_comment(self, target, state, media_id) -> str:
+        """Post the first comment once. Never fails the publish: the post is
+        live; a problem is returned as a note for the timeline."""
+        text = (target.options or {}).get("first_comment") or ""
+        if not text or not settings.INSTAGRAM_FIRST_COMMENT or state.get("comment_id"):
+            return ""
+        try:
+            state["comment_id"] = self._call("POST", f"{media_id}/comments", message=text)["id"]
+            return ""
+        except Exception as exc:
+            state["comment_error"] = str(exc)[:300]
+            log.warning("First comment failed on IG media %s: %s", media_id, exc)
+            return f"The post is live, but the first comment wasn't added: {str(exc)[:200]}"
 
     def _create_container(self, target, state) -> str:
         post = target.post

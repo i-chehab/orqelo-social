@@ -223,6 +223,9 @@ META_OAUTH_SCOPES = env.list("META_OAUTH_SCOPES", default=[
     "instagram_content_publish",
     *(["instagram_manage_insights", "pages_read_user_engagement"]
       if env.bool("ANALYTICS_META", default=False) else []),
+    # POST /{ig-media-id}/comments (IG Comments reference: instagram_manage_comments
+    # with Facebook Login; instagram_business_manage_comments with Instagram Login).
+    *(["instagram_manage_comments"] if env.bool("INSTAGRAM_FIRST_COMMENT", default=False) else []),
 ])
 # LinkedIn app (linkedin.com/developers): products "Sign In with LinkedIn using
 # OpenID Connect" + "Share on LinkedIn". Tokens last 60 days; refresh tokens are
@@ -296,6 +299,10 @@ WEBHOOK_MAX_ATTEMPTS = env.int("WEBHOOK_MAX_ATTEMPTS", default=8)
 # permissions (instagram_manage_insights) and App Review, so they're opt-in.
 ANALYTICS_ENABLED = env.bool("ANALYTICS_ENABLED", default=True)
 ANALYTICS_META = env.bool("ANALYTICS_META", default=False)
+# Instagram "first comment" (e.g. hashtags under the post). Needs the
+# instagram_manage_comments permission (App Review) and accounts reconnected
+# after it's turned on; off until then.
+INSTAGRAM_FIRST_COMMENT = env.bool("INSTAGRAM_FIRST_COMMENT", default=False)
 # Uploaded media not attached to any post is deleted after this many days.
 MEDIA_ORPHAN_DAYS = env.int("MEDIA_ORPHAN_DAYS", default=7)
 

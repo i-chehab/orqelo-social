@@ -217,7 +217,7 @@ describe("instagram cover frame", () => {
   });
   it("reads cover_ms back", () => {
     const o = optionsFromTargets([{ platform: "instagram", options: { share_to_feed: false, cover_ms: 1200 } }]);
-    expect(o.instagram).toEqual({ share_to_feed: false, cover_ms: 1200 });
+    expect(o.instagram).toMatchObject({ share_to_feed: false, cover_ms: 1200 });
   });
 });
 
@@ -226,5 +226,16 @@ describe("repeat in post input", () => {
     const base = { format: "feed" as const, caption: "x", scheduledAt: null, accounts: [], mediaIds: [], options: defaultOptions() };
     expect(buildPostInput({ ...base, repeatWeeks: 2, repeatUntil: "2027-01-31" })).toMatchObject({ repeat_weeks: 2, repeat_until: "2027-01-31" });
     expect(buildPostInput({ ...base, repeatWeeks: null, repeatUntil: "2027-01-31" })).toMatchObject({ repeat_weeks: null, repeat_until: null });
+  });
+});
+
+describe("instagram first comment", () => {
+  it("is sent trimmed, never for stories, and read back", () => {
+    const o = defaultOptions();
+    o.instagram.first_comment = "  #coffee ";
+    expect(optionsFor("instagram", "feed", o)).toEqual({ first_comment: "#coffee" });
+    expect(optionsFor("instagram", "story", o)).toEqual({});
+    const back = optionsFromTargets([{ platform: "instagram", options: { first_comment: "#x" } }]);
+    expect(back.instagram.first_comment).toBe("#x");
   });
 });

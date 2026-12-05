@@ -204,6 +204,8 @@ export interface ServerConfig {
   tiktok_photos: boolean;
   linkedin_organizations: boolean;
   analytics_meta: boolean;
+  /** Instagram first comment is available (needs a Meta permission). */
+  instagram_first_comment: boolean;
   ai_captions: boolean;
   /** The business time zone from Orqelo, or "" if none was sent. */
   timezone: string;

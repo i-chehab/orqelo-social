@@ -1040,6 +1040,7 @@ export interface components {
             tiktok_photos: boolean;
             linkedin_organizations: boolean;
             analytics_meta: boolean;
+            instagram_first_comment: boolean;
             ai_captions: boolean;
             /** @description The business time zone, or "" if Orqelo sent none */
             timezone: string;

@@ -38,6 +38,9 @@ class PublishResult:
     external_url: str = ""
     state: dict = field(default_factory=dict)  # saved to PostTarget.state
     retry_in: int = 30  # seconds until next poll when status == "processing"
+    # Something that went wrong after the post itself went live (shown on the
+    # "published" timeline entry; the target still counts as published).
+    note: str = ""
 
 
 class BaseAdapter:

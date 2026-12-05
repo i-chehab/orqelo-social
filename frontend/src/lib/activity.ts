@@ -56,7 +56,7 @@ export function describe(a: PostActivity): string[] {
     case "cancelled":
       return [t("Cancelled")];
     case "published":
-      return [t("Published on {account}", { account: a.account_name })];
+      return [t("Published on {account}", { account: a.account_name }), ...(d.note ? [d.note] : [])];
     case "in_inbox":
       return [t("Sent to the TikTok inbox of {account}", { account: a.account_name })];
     case "failed":

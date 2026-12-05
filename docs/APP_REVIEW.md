@@ -47,6 +47,7 @@ cut to what publishing uses (Dec 2026: `pages_manage_engagement` removed;
 | `instagram_content_publish` | Publish the user's scheduled photos, carousels, reels and stories to their Instagram professional account. |
 | `instagram_manage_insights` *(only with `ANALYTICS_META`)* | 1-day and 7-day reach/likes/comments/saves of posts published through the app, shown on the Analytics page. |
 | `pages_read_user_engagement` *(only with `ANALYTICS_META`)* | Reaction/comment/share counts of Page posts published through the app. |
+| `instagram_manage_comments` *(only with `INSTAGRAM_FIRST_COMMENT`)* | Add the "first comment" the user wrote in the composer (usually hashtags) to their own post, right after it is published. Nothing else is read or written. Accounts connected before this is turned on must reconnect. |
 
 Submit analytics permissions in a later round if you want the first review small.
 

@@ -516,6 +516,8 @@ const ar: Record<string, string> = {
   "Tags, separated by commas": "وسوم، افصل بينها بفواصل",
   "Tagged {n} file.": "تم وسم ملف واحد.",
   "Tagged {n} files.": "تم وسم {n} ملفات.",
+  "First comment (optional)": "أول تعليق (اختياري)",
+  "e.g. hashtags, added as a comment right after posting": "مثلاً الوسوم، تُضاف كتعليق مباشرة بعد النشر",
 };
 
 export default ar;

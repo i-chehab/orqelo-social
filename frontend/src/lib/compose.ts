@@ -9,7 +9,7 @@ export interface PlatformOptions {
   /** LinkedIn doesn't read the page, so the preview's title is ours to send. */
   linkedin: { link: string; link_title: string; link_description: string };
   /** cover_ms: cover frame of a reel/video, ms from the start (0 = first frame). */
-  instagram: { share_to_feed: boolean; cover_ms: number };
+  instagram: { share_to_feed: boolean; cover_ms: number; first_comment: string };
   youtube: { title: string; privacy: "public" | "unlisted" | "private"; made_for_kids: boolean };
   tiktok: TikTokOptions;
 }
@@ -31,7 +31,7 @@ export function defaultOptions(): PlatformOptions {
     common: { ai_generated: false },
     facebook: { link: "" },
     linkedin: { link: "", link_title: "", link_description: "" },
-    instagram: { share_to_feed: true, cover_ms: 0 },
+    instagram: { share_to_feed: true, cover_ms: 0, first_comment: "" },
     youtube: { title: "", privacy: "public", made_for_kids: false },
     tiktok: {
       privacy_level: "", allow_comment: false, allow_duet: false, allow_stitch: false,
@@ -66,6 +66,7 @@ function platformOptions(platform: Platform, format: PostFormat, opts: PlatformO
       const o: Record<string, unknown> = format === "reel" ? { share_to_feed: opts.instagram.share_to_feed } : {};
       if ((format === "reel" || format === "feed") && opts.instagram.cover_ms > 0)
         o.cover_ms = Math.round(opts.instagram.cover_ms);
+      if (format !== "story" && opts.instagram.first_comment.trim()) o.first_comment = opts.instagram.first_comment.trim();
       return o;
     }
     case "youtube": {
@@ -140,6 +141,7 @@ export function optionsFromTargets(
     }
     if (t.platform === "instagram" && typeof v.share_to_feed === "boolean") o.instagram.share_to_feed = v.share_to_feed;
     if (t.platform === "instagram" && typeof v.cover_ms === "number") o.instagram.cover_ms = v.cover_ms;
+    if (t.platform === "instagram" && typeof v.first_comment === "string") o.instagram.first_comment = v.first_comment;
     if (t.platform === "youtube") {
       if (typeof v.title === "string") o.youtube.title = v.title;
       if (v.privacy === "public" || v.privacy === "unlisted" || v.privacy === "private") o.youtube.privacy = v.privacy;
