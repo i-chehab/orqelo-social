@@ -266,3 +266,16 @@ class PostTemplate(models.Model):
 
     class Meta:
         ordering = ["name", "id"]
+
+
+class PendingUpload(models.Model):
+    """A presigned direct upload not completed yet; expired ones are deleted
+    from the bucket by the media cleanup task."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="pending_uploads")
+    storage_key = models.CharField(max_length=300, unique=True)
+    content_type = models.CharField(max_length=100)
+    size_bytes = models.BigIntegerField()
+    original_name = models.CharField(max_length=255, blank=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)

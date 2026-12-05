@@ -211,6 +211,10 @@ S3 = {
     "REGION": env("S3_REGION", default=""),
     "PUBLIC_BASE_URL": env("MEDIA_PUBLIC_BASE_URL", default="http://localhost:9000/orqelo-social"),
 }
+# Browser uploads go straight to the bucket with a presigned PUT (the server
+# only checks the result). Needs CORS on the bucket for the dashboard origin;
+# when off, files are posted to the API as before.
+S3_DIRECT_UPLOADS = env.bool("S3_DIRECT_UPLOADS", default=False)
 
 # --- Platforms ---------------------------------------------------------
 # Check the current Graph API version in Meta's changelog before going live.

@@ -470,6 +470,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/media/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Finish a direct upload: the server checks what actually arrived in
+         *     the bucket (size, and type/size/duration from the file's own bytes)
+         *     before it becomes a media file. A bad file is deleted from the bucket.
+         */
+        post: operations["v1_media_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media/tags/": {
         parameters: {
             query?: never;
@@ -484,6 +505,27 @@ export interface paths {
         get: operations["v1_media_tags_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/upload-url/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Start a direct upload: the browser PUTs the file to the returned URL
+         *     (straight into the bucket), then calls complete. Needs CORS on the bucket;
+         *     409 direct_uploads_off when the server doesn't use them.
+         */
+        post: operations["v1_media_upload_url_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1146,6 +1188,33 @@ export interface components {
             /** Format: uri */
             authorize_url: string;
         };
+        /**
+         * @description * `image/jpeg` - image/jpeg
+         *     * `image/png` - image/png
+         *     * `video/mp4` - video/mp4
+         *     * `video/quicktime` - video/quicktime
+         * @enum {string}
+         */
+        ContentTypeEnum: "image/jpeg" | "image/png" | "video/mp4" | "video/quicktime";
+        DirectUploadDone: {
+            upload_id: number;
+            tags?: string[];
+        };
+        DirectUploadStart: {
+            name: string;
+            content_type: components["schemas"]["ContentTypeEnum"];
+            size: number;
+        };
+        DirectUploadTicket: {
+            upload_id: number;
+            url: string;
+            /** @description send exactly these with the PUT */
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expires_at: string;
+        };
         HashtagStat: {
             /** @description without # */
             tag: string;
@@ -1614,6 +1683,7 @@ export interface components {
             analytics_meta: boolean;
             instagram_first_comment: boolean;
             comments_inbox: boolean;
+            direct_uploads: boolean;
             ai_captions: boolean;
             /** @description The business time zone, or "" if Orqelo sent none */
             timezone: string;
@@ -2553,6 +2623,30 @@ export interface operations {
             };
         };
     };
+    v1_media_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DirectUploadDone"];
+                "application/json": components["schemas"]["DirectUploadDone"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaAsset"];
+                };
+            };
+        };
+    };
     v1_media_tags_list: {
         parameters: {
             query?: never;
@@ -2568,6 +2662,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaTag"][];
+                };
+            };
+        };
+    };
+    v1_media_upload_url_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DirectUploadStart"];
+                "application/json": components["schemas"]["DirectUploadStart"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectUploadTicket"];
                 };
             };
         };

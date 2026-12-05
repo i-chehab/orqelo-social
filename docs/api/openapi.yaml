@@ -1079,6 +1079,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/MediaBulkTagResult'
           description: ''
+  /api/v1/media/complete/:
+    post:
+      operationId: v1_media_complete_create
+      description: |-
+        Finish a direct upload: the server checks what actually arrived in
+        the bucket (size, and type/size/duration from the file's own bytes)
+        before it becomes a media file. A bad file is deleted from the bucket.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectUploadDone'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectUploadDone'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAsset'
+          description: ''
   /api/v1/media/tags/:
     get:
       operationId: v1_media_tags_list
@@ -1097,6 +1124,33 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/MediaTag'
+          description: ''
+  /api/v1/media/upload-url/:
+    post:
+      operationId: v1_media_upload_url_create
+      description: |-
+        Start a direct upload: the browser PUTs the file to the returned URL
+        (straight into the bucket), then calls complete. Needs CORS on the bucket;
+        409 direct_uploads_off when the server doesn't use them.
+      tags:
+      - v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DirectUploadStart'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectUploadStart'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectUploadTicket'
           description: ''
   /api/v1/posts/:
     get:
@@ -2573,6 +2627,64 @@ components:
           format: uri
       required:
       - authorize_url
+    ContentTypeEnum:
+      enum:
+      - image/jpeg
+      - image/png
+      - video/mp4
+      - video/quicktime
+      type: string
+      description: |-
+        * `image/jpeg` - image/jpeg
+        * `image/png` - image/png
+        * `video/mp4` - video/mp4
+        * `video/quicktime` - video/quicktime
+    DirectUploadDone:
+      type: object
+      properties:
+        upload_id:
+          type: integer
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+      - upload_id
+    DirectUploadStart:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        content_type:
+          $ref: '#/components/schemas/ContentTypeEnum'
+        size:
+          type: integer
+          minimum: 1
+      required:
+      - content_type
+      - name
+      - size
+    DirectUploadTicket:
+      type: object
+      properties:
+        upload_id:
+          type: integer
+        url:
+          type: string
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+          description: send exactly these with the PUT
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+      - headers
+      - upload_id
+      - url
     HashtagStat:
       type: object
       properties:
@@ -3602,6 +3714,8 @@ components:
           type: boolean
         comments_inbox:
           type: boolean
+        direct_uploads:
+          type: boolean
         ai_captions:
           type: boolean
         timezone:
@@ -3631,6 +3745,7 @@ components:
       - approvals_supported
       - can_approve
       - comments_inbox
+      - direct_uploads
       - instagram_first_comment
       - linkedin_organizations
       - monthly_report_language

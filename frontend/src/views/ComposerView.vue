@@ -31,6 +31,8 @@ interface Item {
   name: string;
   asset?: MediaAsset;
   uploading: boolean;
+  /** 0..1 while a direct upload is sending. */
+  progress?: number;
   error?: string;
   duration?: number | null;
   width?: number | null;
@@ -276,7 +278,9 @@ async function upload(item: Item, file: File) {
     item.duration = meta.duration_seconds ?? null;
     item.width = meta.width ?? null;
     item.height = meta.height ?? null;
-    item.asset = await api.media.upload(file, meta);
+    item.asset = await api.media.upload(file, meta, {
+      direct: !!serverConfig.value?.direct_uploads, onProgress: (f) => (item.progress = f),
+    });
   } catch (e) {
     item.error = (e as Error).message;
   } finally {
@@ -675,7 +679,7 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
                   <video v-if="it.kind === 'video'" :src="it.preview" muted preload="metadata" />
                   <img v-else :src="it.preview" alt="" />
                   <span v-if="it.kind === 'video' && it.duration" class="dur">{{ fmtDuration(it.duration) }}</span>
-                  <span v-if="it.uploading" class="state">{{ $t("Uploading…") }}</span>
+                  <span v-if="it.uploading" class="state">{{ it.progress !== undefined && it.progress < 1 ? `${Math.round(it.progress * 100)}%` : $t("Uploading…") }}</span>
                   <span v-else-if="it.error" class="state err" :title="it.error">{{ $t("Upload failed") }}</span>
                   <input v-if="it.kind === 'image'" v-model="it.alt" class="alt-in" dir="auto" maxlength="1000"
                          :disabled="locked" :placeholder="$t('Alt text')" :aria-label="$t('Describe this image for people using screen readers')" />

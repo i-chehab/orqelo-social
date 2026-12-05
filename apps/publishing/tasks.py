@@ -181,6 +181,16 @@ def cleanup_orphan_media() -> int:
             continue
         asset.delete()
         removed += 1
+    # Direct uploads that were never completed.
+    from apps.posts.models import PendingUpload
+    for pending in PendingUpload.objects.filter(expires_at__lt=timezone.now()).iterator():
+        try:
+            storage.delete(pending.storage_key)
+        except Exception:
+            log.warning("Could not delete pending upload %s; will retry next run", pending.storage_key)
+            continue
+        pending.delete()
+        removed += 1
     return removed
 
 

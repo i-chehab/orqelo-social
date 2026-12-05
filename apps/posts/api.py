@@ -22,7 +22,7 @@ from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import activity, approval, bulk, media_tags, probe, storage
-from .models import CalendarNote, MediaAsset, PostTemplate, Post, PostActivity, PostMedia, PostTarget, Snippet
+from .models import CalendarNote, MediaAsset, PendingUpload, PostTemplate, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
@@ -172,6 +172,91 @@ class MediaAssetViewSet(
         if (q := p.get("q", "").strip()[:100]):
             qs = qs.filter(Q(original_name__icontains=q) | Q(tags__contains=[media_tags.clean(q)]))
         return qs
+
+    @extend_schema(request=inline_serializer("DirectUploadStart", {
+        "name": serializers.CharField(max_length=255),
+        "content_type": serializers.ChoiceField(choices=list(storage.ALLOWED_TYPES)),
+        "size": serializers.IntegerField(min_value=1),
+    }), responses=inline_serializer("DirectUploadTicket", {
+        "upload_id": serializers.IntegerField(), "url": serializers.CharField(),
+        "headers": serializers.DictField(child=serializers.CharField(), help_text="send exactly these with the PUT"),
+        "expires_at": serializers.DateTimeField(),
+    }))
+    @action(detail=False, methods=["post"], url_path="upload-url")
+    def upload_url(self, request):
+        """Start a direct upload: the browser PUTs the file to the returned URL
+        (straight into the bucket), then calls complete. Needs CORS on the bucket;
+        409 direct_uploads_off when the server doesn't use them."""
+        if not settings.S3_DIRECT_UPLOADS:
+            return Response({"detail": "Direct uploads aren't turned on.", "code": "direct_uploads_off"}, status=409)
+        ctype = request.data.get("content_type")
+        kind = storage.ALLOWED_TYPES.get(ctype or "")
+        try:
+            size = int(request.data.get("size"))
+        except (TypeError, ValueError):
+            size = 0
+        if not kind:
+            return Response({"content_type": ["JPEG, PNG, MP4 or MOV."]}, status=400)
+        if not 0 < size <= storage.MAX_BYTES[kind]:
+            return Response({"size": [f"{kind} too large."]}, status=400)
+        tenant = request.user.tenant
+        key = storage.new_key(tenant.external_id, ctype)
+        expires = timezone.now() + timedelta(hours=1)
+        pending = PendingUpload.objects.create(
+            tenant=tenant, storage_key=key, content_type=ctype, size_bytes=size,
+            original_name=str(request.data.get("name") or "")[:255], expires_at=expires)
+        return Response({
+            "upload_id": pending.id, "url": storage.presigned_put(key, ctype, size),
+            "headers": {"Content-Type": ctype}, "expires_at": expires,
+        }, status=201)
+
+    @extend_schema(request=inline_serializer("DirectUploadDone", {
+        "upload_id": serializers.IntegerField(),
+        "tags": serializers.ListField(child=serializers.CharField(), required=False),
+    }), responses={201: MediaAssetSerializer})
+    @action(detail=False, methods=["post"], url_path="complete")
+    def complete_upload(self, request):
+        """Finish a direct upload: the server checks what actually arrived in
+        the bucket (size, and type/size/duration from the file's own bytes)
+        before it becomes a media file. A bad file is deleted from the bucket."""
+        tenant = request.user.tenant
+        pending = PendingUpload.objects.filter(tenant=tenant, id=request.data.get("upload_id")).first()
+        if pending is None:
+            return Response({"detail": "Unknown or expired upload."}, status=404)
+        head = storage.head(pending.storage_key)
+        if head is None:
+            return Response({"detail": "The file didn't arrive; upload it again.", "code": "missing"}, status=409)
+        size = int(head.get("ContentLength") or 0)
+
+        def reject(msg):
+            storage.delete(pending.storage_key)
+            pending.delete()
+            return Response({"file": [msg]}, status=400)
+
+        if size != pending.size_bytes:
+            return reject("The uploaded file isn't the size announced.")
+        found = probe.sniff(storage.RangeReader(pending.storage_key, size))
+        kind = storage.ALLOWED_TYPES.get(found.mime or "")
+        if not kind or found.mime != pending.content_type:
+            return reject("This file isn't a JPEG, PNG, MP4 or MOV (checked from its contents).")
+        if size > storage.MAX_BYTES[kind]:
+            return reject(f"{kind} too large.")
+        if kind == "image" and not found.width:
+            return reject("Couldn't read this image's size; the file may be damaged.")
+        try:
+            tags = media_tags.normalize(request.data.get("tags") or [])
+        except ValueError as exc:
+            return Response({"tags": [str(exc)]}, status=400)
+        with transaction.atomic():
+            asset = MediaAsset.objects.create(
+                tenant=tenant, kind=kind, storage_key=pending.storage_key,
+                public_url=storage.public_url(pending.storage_key), mime_type=found.mime, size_bytes=size,
+                original_name=pending.original_name, width=found.width, height=found.height,
+                duration_seconds=found.duration_seconds, tags=tags,
+            )
+            pending.delete()
+        asset.used_in = 0
+        return Response(MediaAssetSerializer(asset, context=self.get_serializer_context()).data, status=201)
 
     @extend_schema(responses=inline_serializer("MediaTag", {
         "tag": serializers.CharField(), "count": serializers.IntegerField()}, many=True))

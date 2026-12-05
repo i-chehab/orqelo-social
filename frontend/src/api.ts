@@ -327,6 +327,8 @@ export interface ServerConfig {
   instagram_first_comment: boolean;
   /** Comments inbox (Facebook, Instagram, YouTube) is turned on. */
   comments_inbox: boolean;
+  /** Files go straight from the browser to the bucket. */
+  direct_uploads: boolean;
   ai_captions: boolean;
   /** The business time zone from Orqelo, or "" if none was sent. */
   timezone: string;
@@ -504,6 +506,21 @@ async function download(path: string): Promise<{ blob: Blob; filename: string }>
   return { blob: await res.blob(), filename: m?.[1] ?? "export.csv" };
 }
 
+/** PUT a file to a presigned URL (no auth header: the URL carries the signature). */
+function putWithProgress(url: string, file: File, headers: Record<string, string>,
+  onProgress?: (fraction: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve()
+      : reject(new Error(`Upload to storage failed (${xhr.status}).`)));
+    xhr.onerror = () => reject(new Error("Upload to storage failed (network or CORS)."));
+    xhr.send(file);
+  });
+}
+
 function qs(params: Record<string, string | number | boolean | undefined | null>): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
@@ -528,7 +545,19 @@ export const api = {
     tags: () => request<{ tag: string; count: number }[]>("GET", "/api/v1/media/tags/"),
     bulkTag: (ids: number[], add: string[], remove: string[] = []) =>
       request<{ updated: number }>("POST", "/api/v1/media/bulk-tag/", { ids, add, remove }),
-    upload: (file: File, meta: { width?: number; height?: number; duration_seconds?: number }) => {
+    /**
+     * Upload a file. With direct uploads on (config direct_uploads), the browser
+     * PUTs it straight into the bucket and the server checks the result;
+     * otherwise it's posted to the API. onProgress gets 0..1 (direct only).
+     */
+    upload: async (file: File, meta: { width?: number; height?: number; duration_seconds?: number },
+      opts: { direct?: boolean; onProgress?: (fraction: number) => void } = {}) => {
+      if (opts.direct) {
+        const ticket = await request<{ upload_id: number; url: string; headers: Record<string, string> }>(
+          "POST", "/api/v1/media/upload-url/", { name: file.name, content_type: file.type, size: file.size });
+        await putWithProgress(ticket.url, file, ticket.headers, opts.onProgress);
+        return request<MediaAsset>("POST", "/api/v1/media/complete/", { upload_id: ticket.upload_id });
+      }
       const form = new FormData();
       form.append("file", file);
       for (const [k, v] of Object.entries(meta)) if (v !== undefined) form.append(k, String(v));

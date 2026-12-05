@@ -71,6 +71,28 @@ platforms download it from `S3_PUBLIC_BASE_URL`. Reports are under
 API; if your provider supports it, block public reads on `*/reports/*` (for
 example a bucket policy on that prefix) so they're private even if a key leaks.
 
+## Direct uploads (optional, recommended for big videos)
+
+With `S3_DIRECT_UPLOADS=true` the browser PUTs each file straight into the
+bucket using a presigned URL from `POST /api/v1/media/upload-url/`, then calls
+`/api/v1/media/complete/`; the server reads the file's type, size and
+duration from the bucket (a few ranged reads) and deletes anything that isn't
+what was announced. Uploads that never complete are deleted by the daily
+media cleanup after their 1-hour ticket expires.
+
+The bucket needs CORS for the dashboard's origin, for example (S3 / R2 JSON):
+
+```json
+[{"AllowedOrigins": ["https://app.orqelo.com"], "AllowedMethods": ["PUT"],
+  "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600}]
+```
+
+The URL is signed with SigV4 including Content-Type and Content-Length. AWS S3
+checks signed headers; whether every S3-compatible provider enforces the
+length isn't something we verified, which is why the server also checks the
+size on complete and cleans up abandoned uploads. Not tested against a real
+bucket from here (the dev stack uses moto, which doesn't check signatures).
+
 ## Public link-in-bio pages
 
 `/l/<slug>/` and `/l/<slug>/go/<link>` are public (GET only) and served on the
