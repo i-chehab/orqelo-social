@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from django.db import transaction
@@ -5,7 +6,9 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter, extend_schema, extend_schema_field, extend_schema_view, inline_serializer,
+)
 from rest_framework import mixins, parsers, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
@@ -18,7 +21,7 @@ from apps.tenants.limits import LimitReached, check_posts
 from apps.tenants.throttles import TenantThrottle, UploadThrottle
 
 from . import activity, approval, bulk, media_tags, probe, storage
-from .models import CalendarNote, MediaAsset, Post, PostActivity, PostMedia, PostTarget, Snippet
+from .models import CalendarNote, MediaAsset, PostTemplate, Post, PostActivity, PostMedia, PostTarget, Snippet
 
 S = PostTarget.Status
 EDITABLE = {S.DRAFT, S.SCHEDULED, S.FAILED, S.CANCELLED}
@@ -755,6 +758,69 @@ class SnippetViewSet(viewsets.ModelViewSet):
         tenant = self.request.user.tenant
         if Snippet.objects.for_tenant(tenant).count() >= MAX_SNIPPETS:
             raise serializers.ValidationError({"detail": f"You can keep up to {MAX_SNIPPETS} saved texts."})
+        serializer.save(tenant=tenant, created_by=self.request.user.user_id)
+
+
+MAX_TEMPLATES = 100
+
+
+class PostTemplateSerializer(serializers.ModelSerializer):
+    media = serializers.SerializerMethodField(help_text="The template's files that still exist, in order")
+
+    class Meta:
+        model = PostTemplate
+        fields = ["id", "name", "format", "caption", "account_ids", "media_ids", "media_alt", "target_options",
+                  "target_captions", "repeat_weeks", "media", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["id", "media", "created_by", "created_at", "updated_at"]
+        extra_kwargs = {"repeat_weeks": {"min_value": 1, "max_value": 52}}
+
+    account_ids = serializers.ListField(child=serializers.IntegerField(), required=False, max_length=50)
+    media_ids = serializers.ListField(child=serializers.IntegerField(), required=False, max_length=20)
+    media_alt = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=1000), required=False)
+    target_options = serializers.DictField(child=serializers.DictField(), required=False)
+    target_captions = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=5000),
+                                            required=False)
+
+    @extend_schema_field(MediaAssetSerializer(many=True))
+    def get_media(self, obj):
+        ids = [i for i in obj.media_ids if isinstance(i, int)]
+        found = {a.id: a for a in MediaAsset.objects.filter(tenant_id=obj.tenant_id, id__in=ids)}
+        return MediaAssetSerializer([found[i] for i in ids if i in found], many=True, context=self.context).data
+
+    def validate_name(self, v):
+        v = " ".join(v.split())
+        if not v:
+            raise serializers.ValidationError("Give the template a name.")
+        return v
+
+    def validate(self, attrs):
+        tenant = self.context["request"].user.tenant
+        accs = attrs.get("account_ids") or []
+        if accs and SocialAccount.objects.for_tenant(tenant).filter(id__in=accs).count() != len(set(accs)):
+            raise serializers.ValidationError({"account_ids": "Unknown account."})
+        media = attrs.get("media_ids") or []
+        if media and MediaAsset.objects.for_tenant(tenant).filter(id__in=media).count() != len(set(media)):
+            raise serializers.ValidationError({"media_ids": "Unknown file."})
+        if len(json.dumps(attrs.get("target_options") or {})) > 20_000:
+            raise serializers.ValidationError({"target_options": "Too large."})
+        return attrs
+
+
+class PostTemplateViewSet(viewsets.ModelViewSet):
+    """Reusable starting points for new posts."""
+
+    serializer_class = PostTemplateSerializer
+    queryset = PostTemplate.objects.none()
+    pagination_class = None
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return PostTemplate.objects.for_tenant(self.request.user.tenant)
+
+    def perform_create(self, serializer):
+        tenant = self.request.user.tenant
+        if PostTemplate.objects.for_tenant(tenant).count() >= MAX_TEMPLATES:
+            raise serializers.ValidationError({"detail": f"You can keep up to {MAX_TEMPLATES} templates."})
         serializer.save(tenant=tenant, created_by=self.request.user.user_id)
 
 

@@ -532,6 +532,18 @@ const ar: Record<string, string> = {
   "Red": "أحمر",
   "Purple": "بنفسجي",
   "Gray": "رمادي",
+  "Start from a template": "ابدأ من قالب",
+  "Start from a template…": "ابدأ من قالب…",
+  "Template loaded. Skipped: {files} deleted files, {accounts} accounts that can't post now.": "تم تحميل القالب. تم تخطي: {files} ملفات محذوفة، {accounts} حسابات لا يمكنها النشر الآن.",
+  "Saved as a template.": "حُفظ كقالب.",
+  "Template name": "اسم القالب",
+  "Save as template": "حفظ كقالب",
+  "Post templates": "قوالب المنشورات",
+  "Save a post as a template from the composer, then start new posts from it.": "احفظ منشوراً كقالب من صفحة الكتابة، ثم ابدأ منه منشورات جديدة.",
+  "{n} file": "ملف واحد",
+  "{n} files": "{n} ملفات",
+  "Use": "استخدام",
+  "Rename": "إعادة تسمية",
 };
 
 export default ar;

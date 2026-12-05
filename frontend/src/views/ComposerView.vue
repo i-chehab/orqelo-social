@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, ApiError, type Snippet, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type SocialAccount, type TikTokCreatorInfo } from "../api";
+import { api, ApiError, type Snippet, type Usage, type CaptionLanguage, type MediaAsset, type Platform, type PostFormat, type PostTemplate, type SocialAccount, type TikTokCreatorInfo } from "../api";
 import { commercialLabel, PRIVACY_LABELS, sharedPrivacyOptions, tiktokProblem } from "../lib/tiktok";
 import { hasBusinessTimeZone, serverConfig, needsApproval } from "../lib/config";
 import { timeZone } from "../lib/tz";
@@ -410,11 +410,71 @@ async function save(mode: "draft" | "schedule" | "now") {
   }
 }
 
+// -------------------------------------------------------------- templates
+const templates = ref<PostTemplate[]>([]);
+const savingTemplate = ref(false);
+const templateName = ref("");
+
+/** Fill the composer from a template, skipping accounts that can't post now. */
+function applyTemplate(tpl: PostTemplate) {
+  format.value = tpl.format;
+  caption.value = tpl.caption;
+  selected.value = tpl.account_ids.filter((id) => usable.value.some((a) => a.id === id));
+  const platformOf = (id: string) => accounts.value.find((a) => a.id === Number(id))?.platform;
+  Object.assign(options, optionsFromTargets(Object.entries(tpl.target_options)
+    .filter(([id]) => platformOf(id)).map(([id, o]) => ({ platform: platformOf(id)!, options: o }))));
+  for (const k of Object.keys(captions)) delete captions[Number(k)];
+  for (const [id, text] of Object.entries(tpl.target_captions)) if (text) captions[Number(id)] = text;
+  showPerAccount.value = Object.values(tpl.target_captions).some(Boolean);
+  items.value = tpl.media.map((m) => ({
+    key: nextKey++, kind: m.kind, preview: m.public_url, name: "", asset: m,
+    uploading: false, duration: m.duration_seconds, alt: tpl.media_alt?.[String(m.id)] ?? "",
+  }));
+  repeatWeeks.value = tpl.repeat_weeks;
+  const missing = tpl.media_ids.length - tpl.media.length;
+  const droppedAccounts = tpl.account_ids.length - selected.value.length;
+  if (missing || droppedAccounts)
+    toast(t("Template loaded. Skipped: {files} deleted files, {accounts} accounts that can't post now.",
+      { files: missing, accounts: droppedAccounts }), "info", 7000);
+}
+
+function onPickTemplate(e: Event) {
+  const el = e.target as HTMLSelectElement;
+  const tpl = templates.value.find((x) => x.id === Number(el.value));
+  el.value = "";
+  if (tpl) applyTemplate(tpl);
+}
+
+async function saveTemplate() {
+  const name = templateName.value.trim();
+  if (!name) return;
+  const body = input(null);
+  try {
+    const tpl = await api.templates.create({
+      name, format: body.format, caption: body.caption, account_ids: body.account_ids, media_ids: body.media_ids,
+      media_alt: body.media_alt, target_options: body.target_options ?? {}, target_captions: body.target_captions ?? {},
+      repeat_weeks: body.repeat_weeks ?? null,
+    });
+    templates.value = [...templates.value, tpl].sort((a, b) => a.name.localeCompare(b.name));
+    savingTemplate.value = false;
+    templateName.value = "";
+    toast(t("Saved as a template."), "good");
+  } catch (e) {
+    toast((e as Error).message, "bad", 7000);
+  }
+}
+
 // ------------------------------------------------------------------- load
 onMounted(async () => {
   try {
     accounts.value = (await api.accounts.list()).results;
     api.usage().then((u) => (usage.value = u)).catch(() => {});
+    api.templates.list().then((x) => {
+      templates.value = x;
+      const want = Number(route.query.template);
+      const tpl = !editingId.value && !route.query.from && x.find((t) => t.id === want);
+      if (tpl) applyTemplate(tpl);
+    }).catch(() => {});
     const sourceId = editingId.value ?? (route.query.from ? Number(route.query.from) : null);
     if (sourceId) {
       const post = await api.posts.get(sourceId);
@@ -458,6 +518,10 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
         <h1>{{ editingId ? $t("Edit post") : route.query.from ? $t("Duplicate post") : $t("New post") }}</h1>
         <p>{{ $t("Write once, send to every account you pick.") }}</p>
       </div>
+      <select v-if="templates.length && !editingId && !locked" class="input tpl-pick" :aria-label="$t('Start from a template')" @change="onPickTemplate">
+        <option value="">{{ $t("Start from a template…") }}</option>
+        <option v-for="x in templates" :key="x.id" :value="x.id">{{ x.name }}</option>
+      </select>
     </div>
 
     <p v-if="locked" class="banner">{{ $t("This post is already publishing or published, so it can't be edited.") }}</p>
@@ -800,6 +864,12 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
             <button v-if="!needsApproval" class="btn grow" :disabled="!canSend" @click="save('now')">{{ $t("Publish now") }}</button>
             <button class="btn grow" :disabled="!canDraft" @click="save('draft')">{{ $t("Save draft") }}</button>
           </div>
+          <form v-if="savingTemplate" class="row" @submit.prevent="saveTemplate">
+            <input v-model="templateName" class="input grow" maxlength="80" dir="auto" :placeholder="$t('Template name')" :aria-label="$t('Template name')" />
+            <button class="btn sm primary" type="submit" :disabled="!templateName.trim()">{{ $t("Save") }}</button>
+            <button class="btn ghost sm" type="button" @click="savingTemplate = false">{{ $t("Cancel") }}</button>
+          </form>
+          <button v-else class="btn ghost sm" :disabled="!canDraft" @click="savingTemplate = true">{{ $t("Save as template") }}</button>
           <p v-if="uploading" class="hint">{{ $t("Waiting for uploads to finish…") }}</p>
           <p v-if="usage && usage.posts_per_month.limit !== null" class="hint">
             {{ $t("{used} of {limit} posts used this month (each account counts once).", { used: usage.posts_per_month.used, limit: usage.posts_per_month.limit }) }}
@@ -914,4 +984,6 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .cover .field { flex: 1; }
 .approval-hint { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 6px; margin: 0; }
 .repeat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tpl-pick { width: auto; min-width: 220px; }
+.grow { flex: 1; }
 </style>

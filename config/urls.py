@@ -12,7 +12,8 @@ from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import AnalyticsExportView, AnalyticsView
 from apps.slots.api import NextSlotView, SlotsView
 from apps.posts.api import (
-    AttentionView, BulkImportView, CalendarNoteViewSet, MediaAssetViewSet, PostViewSet, SnippetViewSet,
+    AttentionView, BulkImportView, CalendarNoteViewSet, MediaAssetViewSet, PostTemplateViewSet, PostViewSet,
+    SnippetViewSet,
 )
 from apps.tenants.config_api import ConfigView
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant
@@ -34,6 +35,7 @@ router.register("media", MediaAssetViewSet, basename="media")
 router.register("posts", PostViewSet, basename="post")
 router.register("snippets", SnippetViewSet, basename="snippet")
 router.register("calendar-notes", CalendarNoteViewSet, basename="calendar-note")
+router.register("templates", PostTemplateViewSet, basename="post-template")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

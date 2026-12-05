@@ -133,6 +133,7 @@ SPECTACULAR_SETTINGS = {
         "ActivityActionEnum": "apps.posts.models.PostActivity.Action",
         "BulkActionEnum": ["cancel", "delete"],
         "ApprovalEnum": "apps.posts.models.Post.Approval",
+        "PostFormatEnum": "apps.posts.models.Post.Format",
     },
 }
 

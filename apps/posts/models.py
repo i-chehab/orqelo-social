@@ -216,3 +216,27 @@ class CalendarNote(models.Model):
     class Meta:
         ordering = ["start_date", "end_date", "id"]
         indexes = [models.Index(fields=["tenant", "start_date", "end_date"])]
+
+
+class PostTemplate(models.Model):
+    """A starting point for new posts: text, media, accounts and options.
+    Accounts and files that are gone by the time it's used are skipped."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="post_templates")
+    name = models.CharField(max_length=80)
+    format = models.CharField(max_length=10, choices=Post.Format.choices, default=Post.Format.FEED)
+    caption = models.TextField(blank=True, max_length=5000)
+    account_ids = models.JSONField(default=list, blank=True)
+    media_ids = models.JSONField(default=list, blank=True)
+    media_alt = models.JSONField(default=dict, blank=True)        # {"<media id>": "alt"}
+    target_options = models.JSONField(default=dict, blank=True)   # {"<account id>": {...}}
+    target_captions = models.JSONField(default=dict, blank=True)  # {"<account id>": "caption"}
+    repeat_weeks = models.PositiveSmallIntegerField(null=True, blank=True)
+    created_by = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantScopedQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["name", "id"]

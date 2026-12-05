@@ -634,6 +634,43 @@ export interface paths {
         patch: operations["v1_snippets_partial_update"];
         trace?: never;
     };
+    "/api/v1/templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reusable starting points for new posts. */
+        get: operations["v1_templates_list"];
+        put?: never;
+        /** @description Reusable starting points for new posts. */
+        post: operations["v1_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Reusable starting points for new posts. */
+        get: operations["v1_templates_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description Reusable starting points for new posts. */
+        delete: operations["v1_templates_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Reusable starting points for new posts. */
+        patch: operations["v1_templates_partial_update"];
+        trace?: never;
+    };
     "/api/v1/usage/": {
         parameters: {
             query?: never;
@@ -978,6 +1015,33 @@ export interface components {
                 [key: string]: string;
             };
         };
+        PatchedPostTemplate: {
+            readonly id?: number;
+            name?: string;
+            format?: components["schemas"]["PostFormatEnum"];
+            caption?: string;
+            account_ids?: number[];
+            media_ids?: number[];
+            media_alt?: {
+                [key: string]: string;
+            };
+            target_options?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            target_captions?: {
+                [key: string]: string;
+            };
+            repeat_weeks?: number | null;
+            /** @description The template's files that still exist, in order */
+            readonly media?: components["schemas"]["MediaAsset"][];
+            readonly created_by?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedSnippet: {
             readonly id?: number;
             kind?: components["schemas"]["SnippetKindEnum"];
@@ -1104,6 +1168,33 @@ export interface components {
          * @enum {string}
          */
         PostTargetStatusEnum: "draft" | "scheduled" | "queued" | "publishing" | "processing" | "published" | "in_inbox" | "failed" | "cancelled";
+        PostTemplate: {
+            readonly id: number;
+            name: string;
+            format?: components["schemas"]["PostFormatEnum"];
+            caption?: string;
+            account_ids?: number[];
+            media_ids?: number[];
+            media_alt?: {
+                [key: string]: string;
+            };
+            target_options?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            target_captions?: {
+                [key: string]: string;
+            };
+            repeat_weeks?: number | null;
+            /** @description The template's files that still exist, in order */
+            readonly media: components["schemas"]["MediaAsset"][];
+            readonly created_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         RejectInput: {
             /** @description What to change; the author sees it */
             note: string;
@@ -2456,6 +2547,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Snippet"];
+                };
+            };
+        };
+    };
+    v1_templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTemplate"][];
+                };
+            };
+        };
+    };
+    v1_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostTemplate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PostTemplate"];
+                "multipart/form-data": components["schemas"]["PostTemplate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTemplate"];
+                };
+            };
+        };
+    };
+    v1_templates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post template. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTemplate"];
+                };
+            };
+        };
+    };
+    v1_templates_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post template. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_templates_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this post template. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPostTemplate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPostTemplate"];
+                "multipart/form-data": components["schemas"]["PatchedPostTemplate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTemplate"];
                 };
             };
         };

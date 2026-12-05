@@ -1490,6 +1490,120 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/templates/:
+    get:
+      operationId: v1_templates_list
+      description: Reusable starting points for new posts.
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PostTemplate'
+          description: ''
+    post:
+      operationId: v1_templates_create
+      description: Reusable starting points for new posts.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostTemplate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PostTemplate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PostTemplate'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostTemplate'
+          description: ''
+  /api/v1/templates/{id}/:
+    get:
+      operationId: v1_templates_retrieve
+      description: Reusable starting points for new posts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post template.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostTemplate'
+          description: ''
+    patch:
+      operationId: v1_templates_partial_update
+      description: Reusable starting points for new posts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post template.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPostTemplate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPostTemplate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPostTemplate'
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostTemplate'
+          description: ''
+    delete:
+      operationId: v1_templates_destroy
+      description: Reusable starting points for new posts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this post template.
+        required: true
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/usage/:
     get:
       operationId: v1_usage_retrieve
@@ -2156,6 +2270,67 @@ components:
             type: string
             maxLength: 1000
           description: 'Alt text per image, keyed by media id. Read: the stored values.'
+    PatchedPostTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        format:
+          $ref: '#/components/schemas/PostFormatEnum'
+        caption:
+          type: string
+          maxLength: 5000
+        account_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+        media_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 20
+        media_alt:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1000
+        target_options:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+        target_captions:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 5000
+        repeat_weeks:
+          type: integer
+          maximum: 52
+          minimum: 1
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+          readOnly: true
+          description: The template's files that still exist, in order
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedSnippet:
       type: object
       properties:
@@ -2461,6 +2636,74 @@ components:
         * `in_inbox` - In Inbox
         * `failed` - Failed
         * `cancelled` - Cancelled
+    PostTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        format:
+          $ref: '#/components/schemas/PostFormatEnum'
+        caption:
+          type: string
+          maxLength: 5000
+        account_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 50
+        media_ids:
+          type: array
+          items:
+            type: integer
+          maxItems: 20
+        media_alt:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1000
+        target_options:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+        target_captions:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 5000
+        repeat_weeks:
+          type: integer
+          maximum: 52
+          minimum: 1
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAsset'
+          readOnly: true
+          description: The template's files that still exist, in order
+        created_by:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - id
+      - media
+      - name
+      - updated_at
     RejectInput:
       type: object
       properties:

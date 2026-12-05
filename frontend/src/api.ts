@@ -133,6 +133,24 @@ export interface Post {
 
 export type Approval = "" | "pending" | "approved" | "rejected";
 
+/** A starting point for new posts. Accounts/files that no longer exist are skipped when used. */
+export interface PostTemplate {
+  id: number;
+  name: string;
+  format: PostFormat;
+  caption: string;
+  account_ids: number[];
+  media_ids: number[];
+  media_alt: Record<string, string>;
+  target_options: Record<string, Record<string, unknown>>;
+  target_captions: Record<string, string>;
+  repeat_weeks: number | null;
+  /** The template's files that still exist, in order. */
+  media: MediaAsset[];
+}
+
+export type PostTemplateInput = Omit<PostTemplate, "id" | "media">;
+
 export type NoteColor = "gray" | "blue" | "green" | "amber" | "red" | "purple";
 
 /** A label on calendar days ("Ramadan", "Summer sale"). Dates are YYYY-MM-DD, inclusive. */
@@ -426,6 +444,12 @@ export const api = {
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
   updateConfig: (input: { require_approval: boolean }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
+  templates: {
+    list: () => request<PostTemplate[]>("GET", "/api/v1/templates/"),
+    create: (t: PostTemplateInput) => request<PostTemplate>("POST", "/api/v1/templates/", t),
+    update: (id: number, t: Partial<PostTemplateInput>) => request<PostTemplate>("PATCH", `/api/v1/templates/${id}/`, t),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/templates/${id}/`),
+  },
   notes: {
     list: (from: string, to: string) => request<CalendarNote[]>("GET", `/api/v1/calendar-notes/${qs({ from, to })}`),
     create: (n: Omit<CalendarNote, "id">) => request<CalendarNote>("POST", "/api/v1/calendar-notes/", n),

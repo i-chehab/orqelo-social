@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { api, ApiError, type Snippet } from "../api";
+import { FORMAT_LABELS } from "../lib/platforms";
+import { api, type PostTemplate, ApiError, type Snippet } from "../api";
 import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
@@ -17,6 +18,35 @@ const saving = ref(false);
 const dirty = ref(false);
 
 const total = computed(() => WEEKDAYS.reduce((n, d) => n + grid.value[d].length, 0));
+
+// ------------------------------------------------------------ templates
+const templates = ref<PostTemplate[] | null>(null);
+const renaming = ref<number | null>(null);
+const newName = ref("");
+onMounted(async () => {
+  try {
+    templates.value = await api.templates.list();
+  } catch {
+    templates.value = [];
+  }
+});
+async function renameTemplate(x: PostTemplate) {
+  try {
+    const u = await api.templates.update(x.id, { name: newName.value });
+    templates.value = templates.value!.map((y) => (y.id === x.id ? u : y));
+    renaming.value = null;
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
+}
+async function removeTemplate(x: PostTemplate) {
+  try {
+    await api.templates.remove(x.id);
+    templates.value = templates.value!.filter((y) => y.id !== x.id);
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  }
+}
 
 // ----------------------------------------------------------- saved text
 const snips = ref<Snippet[] | null>(null);
@@ -195,6 +225,33 @@ async function save() {
         <label class="check"><input type="radio" :checked="locale === 'en'" @change="setLocale('en')" /> English</label>
         <label class="check"><input type="radio" :checked="locale === 'ar'" @change="setLocale('ar')" /> العربية</label>
       </div>
+    </section>
+
+    <section id="templates" class="card block stack">
+      <div>
+        <h2>{{ $t("Post templates") }}</h2>
+        <p class="muted small">{{ $t("Save a post as a template from the composer, then start new posts from it.") }}</p>
+      </div>
+      <p v-if="templates === null" class="muted">{{ $t("Loading…") }}</p>
+      <p v-else-if="!templates.length" class="muted small">{{ $t("None yet.") }}</p>
+      <ul v-else class="snips">
+        <li v-for="x in templates" :key="x.id">
+          <form v-if="renaming === x.id" class="row" @submit.prevent="renameTemplate(x)">
+            <input v-model="newName" class="input" maxlength="80" dir="auto" :aria-label="$t('Template name')" />
+            <button class="btn primary sm" type="submit">{{ $t("Save") }}</button>
+            <button class="btn ghost sm" type="button" @click="renaming = null">{{ $t("Cancel") }}</button>
+          </form>
+          <div v-else class="row">
+            <b dir="auto">{{ x.name }}</b>
+            <span class="muted small">{{ $t(FORMAT_LABELS[x.format]) }} · {{ $tn(x.media.length, "{n} file", "{n} files") }}</span>
+            <span class="spacer" />
+            <RouterLink class="btn sm" :to="{ name: 'compose', query: { template: String(x.id) } }">{{ $t("Use") }}</RouterLink>
+            <button class="btn ghost sm" @click="renaming = x.id; newName = x.name">{{ $t("Rename") }}</button>
+            <button class="btn ghost sm danger" @click="removeTemplate(x)">{{ $t("Delete") }}</button>
+          </div>
+          <p v-if="x.caption" class="snip-text" dir="auto">{{ x.caption }}</p>
+        </li>
+      </ul>
     </section>
 
     <section id="saved" class="card block stack">
