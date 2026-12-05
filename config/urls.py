@@ -25,6 +25,7 @@ from apps.posts.api import (
 from apps.tenants.config_api import ConfigView
 from apps.exports.api import ExportFileView, ExportsView
 from apps.identity import api as auth_api
+from apps.identity import team as team_api
 from apps.tenants.internal import DeleteTenant, ResumeTenant, SuspendTenant, TenantExport, TenantExportStatus
 from config.metrics import metrics_view
 
@@ -76,6 +77,13 @@ urlpatterns = [
     path("api/v1/auth/me/", auth_api.MeView.as_view()),
     path("api/v1/auth/switch/", auth_api.SwitchWorkspaceView.as_view()),
     path("api/v1/auth/workspaces/", auth_api.WorkspacesView.as_view()),
+    path("api/v1/auth/invite/", team_api.InviteInfoView.as_view()),
+    path("api/v1/auth/invite/accept/", team_api.InviteAcceptView.as_view()),
+    path("api/v1/team/", team_api.TeamView.as_view()),
+    path("api/v1/team/invites/", team_api.InvitesView.as_view()),
+    path("api/v1/team/invites/<int:pk>/", team_api.InviteDetailView.as_view()),
+    path("api/v1/team/members/<int:user_id>/", team_api.MemberView.as_view()),
+    path("api/v1/team/transfer/", team_api.TransferView.as_view()),
     path("api/v1/exports/<int:pk>/file/", ExportFileView.as_view(), name="export-file"),
     path("metrics", metrics_view),
     path("api/v1/connect/<str:provider>/", ConnectStart.as_view(), name="connect"),

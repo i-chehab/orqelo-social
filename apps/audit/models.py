@@ -15,6 +15,11 @@ class AuditEvent(models.Model):
         SETTINGS_CHANGED = "settings_changed"          # detail: fields
         REPORT_CREATED = "report_created"              # detail: month
         EXPORT_STARTED = "export_started"              # detail: include_media, source?
+        MEMBER_INVITED = "member_invited"              # detail: email, role
+        MEMBER_JOINED = "member_joined"                # detail: name, role
+        MEMBER_ROLE_CHANGED = "member_role_changed"    # detail: name, role, previous
+        MEMBER_REMOVED = "member_removed"              # detail: name, left?
+        OWNER_CHANGED = "owner_changed"                # detail: name
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="audit_events")
     action = models.CharField(max_length=30, choices=Action.choices)

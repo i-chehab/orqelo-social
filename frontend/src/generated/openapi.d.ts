@@ -334,6 +334,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/invite/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_auth_invite_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invite/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_auth_invite_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login/": {
         parameters: {
             query?: never;
@@ -1319,6 +1351,87 @@ export interface paths {
         patch: operations["v1_snippets_partial_update"];
         trace?: never;
     };
+    "/api/v1/team/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_team_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invites/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_team_invites_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invites/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send it again (new link, 7 more days). */
+        post: operations["v1_team_invites_resend"];
+        delete: operations["v1_team_invites_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/members/{user_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["v1_team_members_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["v1_team_members_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/team/transfer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_team_transfer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates/": {
         parameters: {
             query?: never;
@@ -1856,6 +1969,29 @@ export interface components {
             /** @default true */
             include_media: boolean;
         };
+        InviteAccept: {
+            token: string;
+        };
+        InviteInfo: {
+            workspace: string;
+            invited_by: string;
+            /** Format: email */
+            email: string;
+            role: string;
+            has_account: boolean;
+        };
+        InviteInput: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["InviteRoleEnum"];
+        };
+        /**
+         * @description * `admin` - admin
+         *     * `editor` - editor
+         *     * `viewer` - viewer
+         * @enum {string}
+         */
+        InviteRoleEnum: "admin" | "editor" | "viewer";
         /**
          * @description * `accounts` - accounts
          *     * `posts_per_month` - posts_per_month
@@ -2122,6 +2258,9 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        PatchedRoleInput: {
+            role?: components["schemas"]["InviteRoleEnum"];
         };
         PatchedSnippet: {
             readonly id?: number;
@@ -2404,6 +2543,8 @@ export interface components {
             name?: string;
             workspace?: string;
             timezone?: string;
+            /** @description join this invitation's workspace instead */
+            invite?: string;
             locale?: components["schemas"]["ReportLanguageEnum"];
         };
         Slot: {
@@ -2461,6 +2602,31 @@ export interface components {
         SwitchInput: {
             workspace: string;
         };
+        Team: {
+            members: components["schemas"]["TeamMember"][];
+            invites: components["schemas"]["TeamInvite"][];
+        };
+        TeamInvite: {
+            id: number;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["RoleEnum"];
+            invited_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        TeamMember: {
+            user_id: number;
+            name: string;
+            email: string | null;
+            phone: string | null;
+            role: components["schemas"]["RoleEnum"];
+            /** Format: date-time */
+            joined_at: string;
+            you: boolean;
+        };
         TenantState: {
             tenant_id: string;
             active: boolean;
@@ -2485,6 +2651,9 @@ export interface components {
         };
         TokenInput: {
             token: string;
+        };
+        TransferInput: {
+            user_id: number;
         };
         Usage: {
             accounts: {
@@ -2968,6 +3137,50 @@ export interface operations {
                 "application/json": components["schemas"]["HandoffInput"];
                 "application/x-www-form-urlencoded": components["schemas"]["HandoffInput"];
                 "multipart/form-data": components["schemas"]["HandoffInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+        };
+    };
+    v1_auth_invite_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteInfo"];
+                };
+            };
+        };
+    };
+    v1_auth_invite_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteAccept"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteAccept"];
+                "multipart/form-data": components["schemas"]["InviteAccept"];
             };
         };
         responses: {
@@ -4838,6 +5051,161 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Snippet"];
                 };
+            };
+        };
+    };
+    v1_team_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Team"];
+                };
+            };
+        };
+    };
+    v1_team_invites_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["InviteInput"];
+                "multipart/form-data": components["schemas"]["InviteInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvite"];
+                };
+            };
+        };
+    };
+    v1_team_invites_resend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvite"];
+                };
+            };
+        };
+    };
+    v1_team_invites_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_team_members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_team_members_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRoleInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRoleInput"];
+                "multipart/form-data": components["schemas"]["PatchedRoleInput"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_team_transfer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["TransferInput"];
+                "multipart/form-data": components["schemas"]["TransferInput"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

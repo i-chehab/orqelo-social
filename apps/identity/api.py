@@ -187,9 +187,15 @@ class SignupView(_Public):
     @extend_schema(request=inline_serializer("SignupInput", {
         "email": serializers.EmailField(), "password": serializers.CharField(), "name": serializers.CharField(required=False),
         "workspace": serializers.CharField(required=False), "timezone": serializers.CharField(required=False),
+        "invite": serializers.CharField(required=False, help_text="join this invitation's workspace instead"),
         "locale": serializers.ChoiceField(choices=["en", "ar"], required=False)}), responses={201: Session})
     def post(self, request):
-        if not settings.STUDIO_SIGNUP:
+        from .team import find_invite, join
+
+        invite = find_invite(str(request.data.get("invite") or "")) if request.data.get("invite") else None
+        if request.data.get("invite") and invite is None:
+            return Response({"detail": "This invitation has expired or was already used.", "code": "bad_invite"}, status=400)
+        if not settings.STUDIO_SIGNUP and invite is None:
             return Response({"detail": "Sign-up is by invitation only.", "code": "signup_closed"}, status=403)
         d = request.data
         email = norm_email(d.get("email"))
@@ -201,8 +207,13 @@ class SignupView(_Public):
                 user = User(email=email, name=str(d.get("name") or "").strip()[:150], locale=locale_of(request))
                 user.set_password(d["password"])
                 user.save()
-                tenant = new_workspace(user, str(d.get("workspace") or ""), str(d.get("timezone") or ""))
-                send_verify(user)
+                if invite is not None:
+                    tenant = join(invite, user).tenant
+                    user.refresh_from_db()
+                else:
+                    tenant = new_workspace(user, str(d.get("workspace") or ""), str(d.get("timezone") or ""))
+                if not user.email_verified_at:
+                    send_verify(user)
         except IntegrityError:
             return Response({"email": ["An account with this email exists. Sign in instead."], "code": "email_taken"}, status=409)
         return signed_in(request, user, tenant, status.HTTP_201_CREATED)

@@ -3,6 +3,8 @@ import { t } from "../i18n";
 import { describe as describePost } from "./activity";
 import { PLATFORMS } from "./platforms";
 
+const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "Viewer" };
+
 const SETTING_LABELS: Record<string, string> = {
   require_approval: "approvals",
   utm_domains: "link tracking domains",
@@ -33,6 +35,16 @@ export function describeEntry(e: AuditEntry): string[] {
       if ("require_approval" in d) return [d.require_approval ? t("Turned approvals on") : t("Turned approvals off")];
       return [t("Changed settings: {what}", { what })];
     }
+    case "member_invited":
+      return [t("Invited {email} as {role}", { email: "\u2066" + (d.email ?? "") + "\u2069", role: t(ROLE[d.role] ?? d.role) })];
+    case "member_joined":
+      return [t("{name} joined as {role}", { name: d.name ?? "", role: t(ROLE[d.role] ?? d.role) })];
+    case "member_role_changed":
+      return [t("Made {name} {role}", { name: d.name ?? "", role: t(ROLE[d.role] ?? d.role) })];
+    case "member_removed":
+      return [d.left ? t("{name} left the workspace", { name: d.name ?? "" }) : t("Removed {name}", { name: d.name ?? "" })];
+    case "owner_changed":
+      return [t("Made {name} the owner", { name: d.name ?? "" })];
     case "export_started":
       return [d.include_media === false ? t("Exported the workspace (without media)") : t("Exported the workspace")];
     case "report_created":
@@ -52,6 +64,7 @@ export const ACTION_GROUPS: { label: string; actions: [string, string][] }[] = [
   { label: "Workspace", actions: [
     ["account_connected", "Account connected"], ["account_disconnected", "Account disconnected"],
     ["media_deleted", "File deleted"], ["settings_changed", "Settings changed"], ["report_created", "Report made"],
-    ["export_started", "Workspace exported"],
+    ["export_started", "Workspace exported"], ["member_invited", "Person invited"], ["member_joined", "Person joined"],
+    ["member_role_changed", "Role changed"], ["member_removed", "Person removed"], ["owner_changed", "Owner changed"],
   ] },
 ];

@@ -144,6 +144,8 @@ SPECTACULAR_SETTINGS = {
         "PostFormatEnum": "apps.posts.models.Post.Format",
         "ReportLanguageEnum": ["en", "ar"],
         "LanguageEnum": ["auto", "en", "ar", "ar+en"],
+        "RoleEnum": "apps.identity.models.Membership.Role",
+        "InviteRoleEnum": ["admin", "editor", "viewer"],
     },
 }
 

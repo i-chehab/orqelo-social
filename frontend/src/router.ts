@@ -13,6 +13,8 @@ export const router = createRouter({
     { path: "/auth/verify", name: "verify", component: AuthView, meta: { public: true, auth: "verify" } },
     { path: "/auth/magic", name: "magic", component: AuthView, meta: { public: true, auth: "magic" } },
     { path: "/auth/google", name: "google", component: AuthView, meta: { public: true, auth: "google" } },
+    { path: "/invite", name: "invite", component: () => import("./views/InviteView.vue"), meta: { public: true } },
+    { path: "/team", name: "team", component: () => import("./views/TeamView.vue") },
     { path: "/account", name: "account", component: () => import("./views/AccountView.vue") },
     { path: "/posts", name: "posts", component: () => import("./views/PostsView.vue") },
     { path: "/compose", name: "compose", component: () => import("./views/ComposerView.vue") },

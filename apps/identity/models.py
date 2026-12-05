@@ -103,3 +103,27 @@ ROLE_PERMS = {
     Role.EDITOR: {"read", "write"},
     Role.VIEWER: {"read"},
 }
+
+
+class Invitation(models.Model):
+    """An email invitation to join a workspace. The link holds a random
+    token; only its hash is stored."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="invitations")
+    email = models.EmailField(max_length=254)
+    role = models.CharField(max_length=10, choices=Membership.Role.choices, default=Membership.Role.EDITOR)
+    token_hash = models.CharField(max_length=64, unique=True)
+    invited_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def pending(self) -> bool:
+        from django.utils import timezone
+        return not (self.accepted_at or self.revoked_at) and self.expires_at > timezone.now()

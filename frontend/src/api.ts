@@ -204,7 +204,8 @@ export interface MonthlyReport {
 
 export type AuditAction =
   | "account_connected" | "account_disconnected" | "post_deleted" | "media_deleted"
-  | "settings_changed" | "report_created" | "export_started";
+  | "settings_changed" | "report_created" | "export_started"
+  | "member_invited" | "member_joined" | "member_role_changed" | "member_removed" | "owner_changed";
 
 /** One line of the workspace activity log: a post event or a workspace event. */
 export interface AuditEntry {
@@ -349,6 +350,10 @@ export interface Me {
 }
 
 export interface Session { access: string; me: Me }
+
+export interface TeamMember { user_id: number; name: string; email: string | null; phone: string | null; role: Role; joined_at: string; you: boolean }
+export interface TeamInvite { id: number; email: string; role: Role; invited_by: string; created_at: string; expires_at: string }
+export interface InviteInfo { workspace: string; invited_by: string; email: string; role: Role; has_account: boolean }
 
 export interface AuthOptions { app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean }
 
@@ -656,6 +661,19 @@ export const api = {
     handoff: (code: string) => request<Session>("POST", "/api/v1/auth/handoff/", { code }),
     switchTo: (workspace: string) => request<Session>("POST", "/api/v1/auth/switch/", { workspace }),
     newWorkspace: (name: string, timezone: string) => request<Session>("POST", "/api/v1/auth/workspaces/", { name, timezone }),
+    invite: (token: string) => request<InviteInfo>("GET", `/api/v1/auth/invite/${qs({ token })}`),
+    acceptInvite: (token: string) => request<Session>("POST", "/api/v1/auth/invite/accept/", { token }),
+    signupInvited: (input: { email: string; password: string; name: string; invite: string; locale?: string }) =>
+      request<Session>("POST", "/api/v1/auth/signup/", input),
+  },
+  team: {
+    get: () => request<{ members: TeamMember[]; invites: TeamInvite[] }>("GET", "/api/v1/team/"),
+    invite: (email: string, role: Role) => request<TeamInvite>("POST", "/api/v1/team/invites/", { email, role }),
+    resend: (id: number) => request<TeamInvite>("POST", `/api/v1/team/invites/${id}/`),
+    revoke: (id: number) => request<void>("DELETE", `/api/v1/team/invites/${id}/`),
+    setRole: (userId: number, role: Role) => request<void>("PATCH", `/api/v1/team/members/${userId}/`, { role }),
+    remove: (userId: number) => request<void>("DELETE", `/api/v1/team/members/${userId}/`),
+    transfer: (userId: number) => request<void>("POST", "/api/v1/team/transfer/", { user_id: userId }),
   },
   accounts: {
     list: () => request<Page<SocialAccount>>("GET", "/api/v1/accounts/?page_size=200"),

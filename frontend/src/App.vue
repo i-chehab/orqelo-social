@@ -95,6 +95,7 @@ async function resend() {
           {{ $t("Accounts") }}
           <span v-if="attention?.reconnect.length" class="badge-n" :title="$tn(attention.reconnect.length, '{n} account needs reconnecting', '{n} accounts need reconnecting')">{{ attention.reconnect.length }}</span>
         </RouterLink>
+        <RouterLink v-if="mode === 'studio'" to="/team">{{ $t("Team") }}</RouterLink>
         <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
       </nav>
       <div class="spacer" />
