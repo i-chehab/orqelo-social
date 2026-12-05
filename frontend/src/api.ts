@@ -373,7 +373,10 @@ export interface Billing {
   pending_request: string | null;
 }
 
-export interface AuthOptions { app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean }
+export interface AuthOptions {
+  app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean; trial_days: number;
+  legal_name: string; legal_country: string; contact_email: string; plans: BillingPlan[];
+}
 
 export interface WorkspaceExport {
   id: number;

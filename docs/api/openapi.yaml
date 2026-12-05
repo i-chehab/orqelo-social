@@ -3291,12 +3291,31 @@ components:
           type: boolean
         orqelo:
           type: boolean
+        trial_days:
+          type: integer
+        legal_name:
+          type: string
+        contact_email:
+          type: string
+        legal_country:
+          type: string
+        plans:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: public plans for the pricing section
       required:
       - app_name
+      - contact_email
       - google
+      - legal_country
+      - legal_name
       - orqelo
       - phone
+      - plans
       - signup
+      - trial_days
     AuthSession:
       type: object
       properties:

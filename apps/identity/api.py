@@ -179,11 +179,20 @@ class OptionsView(_Public):
     @extend_schema(responses=inline_serializer("AuthOptions", {
         "app_name": serializers.CharField(), "signup": serializers.BooleanField(),
         "google": serializers.BooleanField(), "phone": serializers.BooleanField(),
-        "orqelo": serializers.BooleanField()}))
+        "orqelo": serializers.BooleanField(), "trial_days": serializers.IntegerField(),
+        "legal_name": serializers.CharField(), "contact_email": serializers.CharField(),
+        "legal_country": serializers.CharField(),
+        "plans": serializers.ListField(child=serializers.DictField(), help_text="public plans for the pricing section")}))
     def get(self, request):
+        from apps.billing.api import plan_data
+        from apps.billing.models import Plan
+
         return Response({"app_name": settings.STUDIO_APP_NAME, "signup": settings.STUDIO_SIGNUP,
                          "google": bool(settings.GOOGLE_LOGIN_CLIENT_ID and settings.GOOGLE_LOGIN_CLIENT_SECRET),
-                         "phone": bool(settings.OTP_CHANNEL), "orqelo": bool(settings.ORQELO_JWT["KEY"])})
+                         "phone": bool(settings.OTP_CHANNEL), "orqelo": bool(settings.ORQELO_JWT["KEY"]),
+                         "trial_days": settings.STUDIO_TRIAL_DAYS, "legal_name": settings.STUDIO_LEGAL_NAME,
+                         "contact_email": settings.STUDIO_CONTACT_EMAIL, "legal_country": settings.STUDIO_LEGAL_COUNTRY,
+                         "plans": [plan_data(p) for p in Plan.objects.filter(is_public=True)]})
 
 
 # ---------------------------------------------------------------- email + password

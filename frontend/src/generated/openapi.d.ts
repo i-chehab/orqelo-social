@@ -1658,6 +1658,14 @@ export interface components {
             google: boolean;
             phone: boolean;
             orqelo: boolean;
+            trial_days: number;
+            legal_name: string;
+            contact_email: string;
+            legal_country: string;
+            /** @description public plans for the pricing section */
+            plans: {
+                [key: string]: unknown;
+            }[];
         };
         AuthSession: {
             me: components["schemas"]["AuthMe"];

@@ -164,6 +164,9 @@ STUDIO_COOKIE_SECURE = env.bool("STUDIO_COOKIE_SECURE", default=not DEBUG)
 STUDIO_TRIAL_DAYS = env.int("STUDIO_TRIAL_DAYS", default=14)
 STUDIO_TRIAL_PLAN = env("STUDIO_TRIAL_PLAN", default="pro")  # limits during the trial
 STUDIO_SALES_EMAIL = env("STUDIO_SALES_EMAIL", default="")  # gets plan requests
+STUDIO_LEGAL_NAME = env("STUDIO_LEGAL_NAME", default="")       # the company behind the product (privacy, terms)
+STUDIO_LEGAL_COUNTRY = env("STUDIO_LEGAL_COUNTRY", default="")  # governing law in the terms
+STUDIO_CONTACT_EMAIL = env("STUDIO_CONTACT_EMAIL", default="")  # privacy / support contact
 STUDIO_SALES_CONTACT = env("STUDIO_SALES_CONTACT", default="")  # shown on the plans page (WhatsApp link, email…)
 # Google sign-in (OpenID Connect). Defaults to the YouTube OAuth client; add
 # the callback <api>/api/v1/auth/google/callback/ to its redirect URIs.

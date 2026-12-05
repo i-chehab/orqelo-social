@@ -5,7 +5,9 @@ import { ready, signedIn, start } from "./lib/session";
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: "/", redirect: "/posts" },
+    { path: "/", name: "home", component: () => import("./views/LandingView.vue"), meta: { public: true } },
+    { path: "/privacy", name: "privacy", component: () => import("./views/LegalView.vue"), meta: { public: true } },
+    { path: "/terms", name: "terms", component: () => import("./views/LegalView.vue"), meta: { public: true } },
     { path: "/login", name: "login", component: AuthView, meta: { public: true, auth: "login" } },
     { path: "/signup", name: "signup", component: AuthView, meta: { public: true, auth: "signup" } },
     { path: "/forgot", name: "forgot", component: AuthView, meta: { public: true, auth: "forgot" } },
@@ -35,7 +37,7 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   if (!ready.value) await start();
   if (to.meta.public) {
-    if (signedIn.value && (to.name === "login" || to.name === "signup")) return "/posts";
+    if (signedIn.value && (to.name === "login" || to.name === "signup" || to.name === "home")) return "/posts";
     return true;
   }
   if (!signedIn.value) return { name: "login", query: to.fullPath !== "/posts" ? { next: to.fullPath } : {} };

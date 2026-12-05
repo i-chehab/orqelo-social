@@ -6,6 +6,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import NoteDialog from "../components/NoteDialog.vue";
 import PostDetail from "../components/PostDetail.vue";
 import BulkEditDialog from "../components/BulkEditDialog.vue";
+import GettingStarted from "../components/GettingStarted.vue";
 import { notePart, notesByDay } from "../lib/notes";
 import { seasonsBetween, seasonsByDay, type Season } from "../lib/seasons";
 import StatusBadge from "../components/StatusBadge.vue";
@@ -282,6 +283,7 @@ onMounted(async () => {
       </div>
     </div>
 
+    <GettingStarted />
     <div v-if="attention && attention.total" class="attention" role="status">
       <span class="mark" aria-hidden="true">!</span>
       <span v-if="attention.failed_posts">

@@ -184,6 +184,9 @@ onMounted(async () => {
           <label class="field"><span>{{ $t("Password") }}</span><input v-model="password" class="input" type="password" autocomplete="new-password" minlength="10" required />
             <span class="hint">{{ $t("At least 10 characters.") }}</span></label>
           <button class="btn primary wide" :disabled="busy">{{ $t("Create account") }}</button>
+          <p class="small muted">{{ $t("By creating an account you agree to the") }}
+            <RouterLink :to="{ name: 'terms' }" target="_blank">{{ $t("Terms") }}</RouterLink> {{ $t("and the") }}
+            <RouterLink :to="{ name: 'privacy' }" target="_blank">{{ $t("Privacy policy") }}</RouterLink>.</p>
         </form>
         <p class="small center">{{ $t("Prefer your phone?") }} <RouterLink :to="{ name: 'login' }" @click="method = 'phone'">{{ $t("Sign up with a code") }}</RouterLink></p>
         <p class="small center">{{ $t("Have an account?") }} <RouterLink :to="{ name: 'login', query: route.query }">{{ $t("Sign in") }}</RouterLink></p>

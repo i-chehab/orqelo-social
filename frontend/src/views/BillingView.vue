@@ -19,7 +19,7 @@ const STATUS: Record<string, string> = {
 };
 const planName = (p: BillingPlan) => (locale.value === "ar" && p.name_ar ? p.name_ar : p.name);
 const price = (p: BillingPlan) =>
-  new Intl.NumberFormat(locale.value === "ar" ? "ar" : "en", { style: "currency", currency: p.currency, maximumFractionDigits: 0 })
+  new Intl.NumberFormat("en", { style: "currency", currency: p.currency, maximumFractionDigits: 0 })
     .format(Number(p.price_monthly));
 const left = computed(() => daysLeft(billing.value?.trial_ends_at ?? null));
 const contactHref = computed(() => {

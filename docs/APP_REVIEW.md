@@ -25,6 +25,16 @@ Shared prerequisites, all owned by Orqelo (not by this repo):
 
 ---
 
+## Public pages the reviews ask for
+
+The app now serves them itself: home page `<app>/`, privacy policy
+`<app>/privacy`, terms `<app>/terms` (EN/AR, the company name, country and
+contact come from `STUDIO_LEGAL_NAME`, `STUDIO_LEGAL_COUNTRY`,
+`STUDIO_CONTACT_EMAIL`). The texts are a starting point written for what the
+product does (including Google's Limited Use and YouTube terms wording):
+have a lawyer review them before submitting. Meta's data deletion callback
+stays at `<api>/oauth/meta/data-deletion`.
+
 ## Meta: Facebook Pages + Instagram
 
 **Access model.** An app that serves multiple businesses through Facebook Login
