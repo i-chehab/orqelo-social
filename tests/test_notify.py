@@ -95,7 +95,9 @@ def test_trial_reminder_and_end(ws, django_capture_on_commit_callbacks):
     mail.outbox.clear()
     with django_capture_on_commit_callbacks(execute=True):
         sweep(now + timedelta(days=3))
-    assert [to(m) for m in mail.outbox] == ["owner@a.com"] and "has ended" in mail.outbox[0].subject
+    assert [to(m) for m in mail.outbox] == ["owner@a.com"] and "now on the free plan" in mail.outbox[0].subject
+    body = mail.outbox[0].body
+    assert "free trial has ended" in body and "connected accounts: 2" in body and "no AI captions" in body
 
 
 def test_orqelo_tenants_still_get_webhooks(tenant, django_capture_on_commit_callbacks):

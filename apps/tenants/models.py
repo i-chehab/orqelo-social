@@ -34,6 +34,7 @@ class Tenant(models.Model):
     class PlanStatus(models.TextChoices):
         NONE = "", "Managed by Orqelo"
         TRIAL = "trial"
+        FREE = "free"           # the free plan, no end date
         ACTIVE = "active"
         PAST_DUE = "past_due"   # paid-until passed; a few days' grace
         EXPIRED = "expired"     # read-only: nothing is scheduled or published
@@ -55,7 +56,11 @@ class Tenant(models.Model):
         S = self.PlanStatus
         if self.plan_status in (S.EXPIRED, S.CANCELED):
             return True
-        return self.plan_status == S.TRIAL and bool(self.trial_ends_at) and self.trial_ends_at < timezone.now()
+        # An ended trial moves to the free plan (if there is one) on the next
+        # request or sweep; until then it isn't blocked.
+        from django.conf import settings
+        return (self.plan_status == S.TRIAL and bool(self.trial_ends_at) and self.trial_ends_at < timezone.now()
+                and not settings.STUDIO_FREE_PLAN)
 
     def limit(self, key: str) -> int | None:
         value = (self.limits or {}).get(key)
@@ -86,7 +91,9 @@ def publishing_allowed_q(prefix: str = ""):
     """Q for tenants whose posts may go out (active, and not an ended studio trial/plan)."""
     from django.db.models import Q
     from django.utils import timezone
+    from django.conf import settings
     p = prefix
-    return (Q(**{f"{p}is_active": True})
-            & ~Q(**{f"{p}plan_status__in": ["expired", "canceled"]})
-            & ~Q(**{f"{p}plan_status": "trial", f"{p}trial_ends_at__lt": timezone.now()}))
+    q = Q(**{f"{p}is_active": True}) & ~Q(**{f"{p}plan_status__in": ["expired", "canceled"]})
+    if not settings.STUDIO_FREE_PLAN:  # with a free plan, an ended trial keeps posting (on the free limits)
+        q &= ~Q(**{f"{p}plan_status": "trial", f"{p}trial_ends_at__lt": timezone.now()})
+    return q

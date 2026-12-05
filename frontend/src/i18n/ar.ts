@@ -1131,6 +1131,19 @@ const ar: Record<string, string> = {
   "Price a month": "السعر الشهري",
   "Currency": "العملة",
   "Show on the plans page": "اعرضها في صفحة الخطط",
+  // free plan
+  "Move {name} to {plan}?": "نقل {name} إلى {plan}؟",
+  "Move to this plan": "انقل إلى هذه الخطة",
+  "Moved to the free plan": "انتقلت إلى الخطة المجانية",
+  "Free plan": "الخطة المجانية",
+  "You're on the free plan. Choose a plan for more accounts, posts and people, and AI captions.": "أنت على الخطة المجانية. اختر خطة للحصول على حسابات ومنشورات وأشخاص أكثر، ونصوص بالذكاء الاصطناعي.",
+  "When the trial ends, you move here unless you choose a plan.": "عند انتهاء التجربة تنتقل إلى هذه الخطة إلا إذا اخترت خطة.",
+  "Start with a free trial of every feature, then keep the free plan or choose one. No card needed.": "ابدأ بتجربة مجانية لكل الميزات، ثم ابقَ على الخطة المجانية أو اختر خطة. لا حاجة لبطاقة.",
+  "On the free plan": "على الخطة المجانية",
+  "{used} accounts are connected but your plan allows {limit}. Disconnect some, or choose a bigger plan, to schedule new posts.": "{used} حسابات مربوطة وخطتك تسمح بـ{limit}. افصل بعضها، أو اختر خطة أكبر، لجدولة منشورات جديدة.",
+  "All {limit} accounts on your plan are connected. To add another, disconnect one or choose a bigger plan.": "كل حسابات خطتك ({limit}) مربوطة. لإضافة حساب، افصل واحداً أو اختر خطة أكبر.",
+  "This month's {limit} AI captions are used up. They come back next month, or choose a bigger plan.": "استُهلكت نصوص الذكاء الاصطناعي لهذا الشهر ({limit}). تتجدد الشهر القادم، أو اختر خطة أكبر.",
+  "person": "شخص",
 };
 
 export default ar;

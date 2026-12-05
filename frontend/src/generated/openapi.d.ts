@@ -1961,6 +1961,8 @@ export interface components {
             limits: {
                 [key: string]: number;
             };
+            /** @description the free plan: no price, no end date */
+            free: boolean;
         };
         BioPage: {
             enabled?: boolean;

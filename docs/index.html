@@ -102,7 +102,9 @@ top bar; the choice is saved on your account.</p>
 </ul>
 <h2 id="user-guide--2-workspaces-trial-and-plans">2. Workspaces, trial and plans</h2>
 <p>Each business is a <strong>workspace</strong>. Signing up creates one, with a <strong>14-day
-free trial</strong>. You can create more from the workspace menu in the top bar
+free trial</strong> of every feature. After the trial it moves to the <strong>free plan</strong>
+(2 connected accounts, 30 posts a month, 1 person, no AI captions) unless you
+choose a paid plan. You can create more from the workspace menu in the top bar
 (<strong>+ New workspace</strong>) and switch between them there.</p>
 <p><strong>Plan</strong> page (top bar → Plan):</p>
 <ul>
@@ -110,9 +112,12 @@ free trial</strong>. You can create more from the workspace menu in the top bar
   AI captions, people).</li>
 <li><strong>Choose …</strong> sends us a request. We confirm the payment with you (bank
   transfer, OMT, Whish…) and switch the plan on.</li>
-<li>When a trial or plan ends, the workspace becomes <strong>read-only</strong>: you can
-  see everything and export it, but nothing is scheduled or published until
-  a plan is active. Your posts and settings are kept.</li>
+<li>When the trial ends, or a paid plan isn't renewed (after 3 days' grace),
+  the workspace moves to the free plan. Posts already scheduled still go out.
+  If more accounts are connected than the free plan allows, new posts can't
+  be scheduled until you disconnect some or choose a plan.</li>
+<li>If we cancel a plan, the workspace becomes <strong>read-only</strong>: you can see
+  everything and export it, but nothing is scheduled or published.</li>
 <li>At 80% of a limit you see a yellow banner; at 100% a red one.</li>
 </ul>
 <h2 id="user-guide--3-your-team">3. Your team</h2>
@@ -556,6 +561,10 @@ admin panel at <code>/staff</code> (see the runbook; give yourself access with
 <tr>
 <td><code>STUDIO_TRIAL_DAYS</code>, <code>STUDIO_TRIAL_PLAN</code></td>
 <td>Trial length and which plan's limits it gets</td>
+</tr>
+<tr>
+<td><code>STUDIO_FREE_PLAN</code></td>
+<td>Plan code workspaces move to after the trial or an unpaid plan (default <code>free</code>; empty = read-only instead)</td>
 </tr>
 <tr>
 <td><code>STUDIO_SALES_EMAIL</code></td>
@@ -1434,8 +1443,13 @@ link, a phone code or Google. Set in production:</p>
 </ul>
 <h2 id="runbook--plans-and-payments-standalone-manual-for-now">Plans and payments (standalone, manual for now)</h2>
 <p>New workspaces get a free trial (<code>STUDIO_TRIAL_DAYS</code>, the <code>STUDIO_TRIAL_PLAN</code>
-plan's limits). When it ends the workspace is read-only and nothing is
-published until a plan is active. The three starting plans are placeholders:
+plan's limits). When it ends, or a paid plan is 3 days past its paid-until
+date, the workspace moves to the free plan (<code>STUDIO_FREE_PLAN</code>, code <code>free</code>:
+2 accounts, 30 posts a month, 1 person, no AI captions) and the owner gets an
+email. With <code>STUDIO_FREE_PLAN=</code> empty there's no free plan and those
+workspaces become read-only instead. Over the free plan's account limit,
+nothing new can be scheduled until accounts are disconnected; posts already
+scheduled still go out. The starting plans are placeholders:
 set real names, prices and limits in the admin panel (below), Plans tab.</p>
 <p>When someone picks a plan in the app, it shows up under Plan requests in the
 admin panel (and is emailed to <code>STUDIO_SALES_EMAIL</code>). After the payment

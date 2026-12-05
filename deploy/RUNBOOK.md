@@ -102,8 +102,13 @@ link, a phone code or Google. Set in production:
 ## Plans and payments (standalone, manual for now)
 
 New workspaces get a free trial (`STUDIO_TRIAL_DAYS`, the `STUDIO_TRIAL_PLAN`
-plan's limits). When it ends the workspace is read-only and nothing is
-published until a plan is active. The three starting plans are placeholders:
+plan's limits). When it ends, or a paid plan is 3 days past its paid-until
+date, the workspace moves to the free plan (`STUDIO_FREE_PLAN`, code `free`:
+2 accounts, 30 posts a month, 1 person, no AI captions) and the owner gets an
+email. With `STUDIO_FREE_PLAN=` empty there's no free plan and those
+workspaces become read-only instead. Over the free plan's account limit,
+nothing new can be scheduled until accounts are disconnected; posts already
+scheduled still go out. The starting plans are placeholders:
 set real names, prices and limits in the admin panel (below), Plans tab.
 
 When someone picks a plan in the app, it shows up under Plan requests in the

@@ -63,6 +63,11 @@ EMAILS = {
         "en": ("Your {app} trial has ended", "The free trial of {workspace} has ended. Nothing is posted until you choose a plan; your posts are kept.", "Choose a plan"),
         "ar": ("انتهت تجربتك في {app}", "انتهت التجربة المجانية لـ{workspace}. لن يُنشر شيء حتى تختار خطة؛ منشوراتك محفوظة.", "اختيار خطة"),
     },
+    # {why} is the reason sentence (trial or unpaid), {limits} the free plan's limits.
+    "moved_to_free": {
+        "en": ("{workspace} is now on the free plan", "{why} {workspace} is now on the free plan: {limits}. Your posts, accounts and settings are kept. Choose a plan any time to get more.", "See plans"),
+        "ar": ("{workspace} الآن على الخطة المجانية", "{why} أصبحت {workspace} على الخطة المجانية: {limits}. منشوراتك وحساباتك وإعداداتك محفوظة. اختر خطة متى شئت للحصول على المزيد.", "عرض الخطط"),
+    },
     "invite": {
         "en": ("{inviter} invited you to {workspace} on {app}", "{inviter} invited you to work on {workspace} in {app}.", "Accept the invitation"),
         "ar": ("{inviter} دعاك إلى {workspace} في {app}", "دعاك {inviter} للعمل على {workspace} في {app}.", "قبول الدعوة"),

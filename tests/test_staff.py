@@ -83,7 +83,8 @@ def test_overview(boss, customer):
     UpgradeRequest.objects.create(tenant=t, plan=pro, requested_by="1")
     o = boss.get("/api/v1/staff/overview/").json()
     w = o["workspaces"]
-    assert (w["trial"], w["active"], w["expired"], w["orqelo"]) == (2, 1, 1, 1)  # HQ + Acme on trial
+    # HQ + Acme on trial; the ended trial counts as free (it moves there on its next request or sweep).
+    assert (w["trial"], w["active"], w["free"], w["expired"], w["orqelo"]) == (2, 1, 1, 0, 1)
     assert o["monthly_revenue"] == {"USD": float(pro.price_monthly)}
     assert o["open_requests"] == 1 and o["users"] == 2
     assert [x["id"] for x in o["renewals_due"]] == [old.external_id]
@@ -204,3 +205,18 @@ def test_plans_edit_updates_workspaces(boss, customer):
                                            "limits": {"seats": 20}, "is_public": False}, format="json")
     assert r.status_code == 201 and r.json()["plan"]["is_public"] is False
     assert boss.post("/api/v1/staff/plans/", {"code": "agency", "name": "Again"}, format="json").status_code == 400
+
+
+def test_free_workspaces_filter_and_trial_back(boss, customer):
+    access, t = customer
+    t.trial_ends_at = timezone.now() - timedelta(minutes=1)
+    t.save()
+    c(access).get("/api/v1/billing/")  # moves to free
+    rows = boss.get("/api/v1/staff/workspaces/?status=free").json()["results"]
+    assert [r["id"] for r in rows] == [t.external_id] and rows[0]["plan"] == "free"
+    r = boss.post(f"/api/v1/staff/workspaces/{t.external_id}/extend-trial/", {"days": 5}, format="json")
+    assert r.status_code == 200 and r.json()["workspace"]["status"] == "trial" and r.json()["workspace"]["plan"] == "pro"
+    t.refresh_from_db()
+    assert t.limits["accounts"] == 10
+    r = boss.post(f"/api/v1/staff/workspaces/{t.external_id}/plan/", {"plan": "free"}, format="json")
+    assert r.json()["workspace"]["status"] == "free" and r.json()["workspace"]["paid_until"] is None

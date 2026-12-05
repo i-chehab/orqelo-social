@@ -30,6 +30,7 @@ ROUTES = {
     "plan.limit_reached": ("plan", "managers", "limit_reached"),
     "plan.trial_ending": ("plan", "owner", "trial_ending"),
     "plan.trial_ended": ("plan", "owner", "trial_ended"),
+    "plan.moved_to_free": ("plan", "owner", "moved_to_free"),
 }
 LIMIT_NAMES = {
     "en": {"accounts": "connected accounts", "posts_per_month": "posts this month",
@@ -80,7 +81,29 @@ def fmt(event: str, data: dict, locale: str) -> dict:
         "approver": data.get("approver_name") or "",
         "what": LIMIT_NAMES[locale].get(data.get("key", ""), data.get("key", "")),
         "used": data.get("used", ""), "limit": data.get("limit", ""), "days": data.get("days", ""),
+        "why": WHY[locale].get(data.get("reason", ""), ""),
+        "limits": limits_text(data.get("limits") or {}, locale),
     }
+
+
+WHY = {
+    "en": {"trial": "Your free trial has ended.", "unpaid": "Your plan wasn't renewed."},
+    "ar": {"trial": "انتهت تجربتك المجانية.", "unpaid": "لم تُجدَّد خطتك."},
+}
+LIMIT_UNITS = {  # "label: n" reads right for any number, in both languages
+    "en": {"accounts": "connected accounts", "posts_per_month": "posts a month",
+           "ai_captions_per_month": "AI captions a month", "seats": "people"},
+    "ar": {"accounts": "الحسابات المربوطة", "posts_per_month": "المنشورات شهرياً",
+           "ai_captions_per_month": "نصوص الذكاء الاصطناعي شهرياً", "seats": "الأشخاص"},
+}
+
+
+def limits_text(limits: dict, locale: str) -> str:
+    units = LIMIT_UNITS[locale]
+    parts = [f"{units[k]}: {v}" for k, v in limits.items() if k in units and isinstance(v, int) and v > 0]
+    if limits.get("ai_captions_per_month") == 0:
+        parts.append("no AI captions" if locale == "en" else "بدون نصوص الذكاء الاصطناعي")
+    return (", " if locale == "en" else "، ").join(parts)
 
 
 def on_event(tenant, event: str, data: dict) -> None:

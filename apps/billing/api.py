@@ -20,14 +20,16 @@ PlanOut = inline_serializer("BillingPlan", {
     "code": serializers.CharField(), "name": serializers.CharField(), "name_ar": serializers.CharField(),
     "price_monthly": serializers.DecimalField(max_digits=8, decimal_places=2), "currency": serializers.CharField(),
     "limits": serializers.DictField(child=serializers.IntegerField()),
+    "free": serializers.BooleanField(help_text="the free plan: no price, no end date"),
 })
 
 
 def plan_data(p: Plan | None) -> dict | None:
     if p is None:
         return None
+    from .logic import is_free
     return {"code": p.code, "name": p.name, "name_ar": p.name_ar, "price_monthly": p.price_monthly,
-            "currency": p.currency, "limits": p.limits}
+            "currency": p.currency, "limits": p.limits, "free": is_free(p)}
 
 
 class BillingView(APIView):
@@ -69,6 +71,9 @@ class UpgradeRequestView(APIView):
             raise exceptions.NotFound()
         require(request.user, "team")
         plan = get_object_or_404(Plan, code=str(request.data.get("plan") or ""), is_public=True)
+        from .logic import is_free
+        if is_free(plan):
+            raise exceptions.ValidationError({"plan": ["The free plan needs no request."]})
         user = request.user.user
         note = str(request.data.get("note") or "")[:500]
         with transaction.atomic():

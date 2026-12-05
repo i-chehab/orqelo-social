@@ -53,13 +53,14 @@ const LIMITS: [string, string][] = [["accounts", "connected accounts"], ["posts_
 
     <section v-if="plans.length" class="pricing">
       <h2>{{ $t("Simple plans") }}</h2>
-      <p class="muted">{{ $t("Start with a free trial. No card needed.") }}</p>
+      <p class="muted">{{ $t("Start with a free trial of every feature, then keep the free plan or choose one. No card needed.") }}</p>
       <div class="plans">
         <div v-for="p in plans" :key="p.code" class="card plan" :class="{ pick: p.code === 'pro' }">
           <h3>{{ locale === "ar" && p.name_ar ? p.name_ar : p.name }}</h3>
-          <p class="price"><bdi>{{ price(p) }}</bdi> <span class="muted small">{{ $t("/ month") }}</span></p>
+          <p class="price"><bdi>{{ price(p) }}</bdi> <span v-if="!p.free" class="muted small">{{ $t("/ month") }}</span></p>
           <ul>
-            <li v-for="[k, label] in LIMITS" :key="k"><b>{{ (p.limits as Record<string, number>)[k] ?? t("Unlimited") }}</b> {{ $t(label) }}</li>
+            <li v-for="[k, label] in LIMITS" :key="k"><b>{{ (p.limits as Record<string, number>)[k] ?? t("Unlimited") }}</b>
+              {{ k === "seats" && p.limits.seats === 1 ? $t("person") : $t(label) }}</li>
           </ul>
         </div>
       </div>

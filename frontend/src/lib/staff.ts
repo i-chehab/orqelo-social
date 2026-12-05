@@ -4,7 +4,7 @@ import { intlLocale, t } from "../i18n";
 /** Shared bits of the staff pages (/staff). */
 
 export const STATUS: Record<string, string> = {
-  trial: "Free trial", active: "Active", past_due: "Payment due", expired: "Ended", canceled: "Cancelled",
+  trial: "Free trial", free: "Free plan", active: "Active", past_due: "Payment due", expired: "Ended", canceled: "Cancelled",
   "": "Managed by Orqelo",
 };
 

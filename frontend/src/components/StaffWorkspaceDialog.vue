@@ -20,7 +20,7 @@ const w = computed(() => d.value?.workspace ?? null);
 const studio = computed(() => w.value?.source === "studio");
 /** Staff can't suspend a workspace they're in (they'd lock themselves out). */
 const mine = computed(() => !!d.value?.members.some((m) => m.user === me.value?.id));
-const canExtend = computed(() => w.value?.status === "trial" || w.value?.status === "expired");
+const canExtend = computed(() => ["trial", "expired", "free"].includes(w.value?.status ?? ""));
 const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "Viewer" };
 const platformLabel = (p: string) => (PLATFORMS as Record<string, { label: string }>)[p]?.label ?? p;
 const fmtLimit = (n: number | null | undefined) => (n === null || n === undefined ? t("Unlimited") : String(n));
@@ -52,9 +52,12 @@ async function act(fn: () => Promise<unknown>, ok: string, ask?: string) {
 }
 
 const chosen = computed(() => props.plans.find((p) => p.code === plan.value));
+const chosenFree = computed(() => !!chosen.value && Number(chosen.value.price_monthly) === 0);
 const activate = () => act(() => api.staff.setPlan(props.id, plan.value, { months: months.value }),
   t("Plan switched on."),
-  t("Switch on {plan} for {n} months for {name}?", { plan: chosen.value?.name ?? plan.value, n: months.value, name: w.value?.name ?? "" }));
+  chosenFree.value
+    ? t("Move {name} to {plan}?", { plan: chosen.value?.name ?? plan.value, name: w.value?.name ?? "" })
+    : t("Switch on {plan} for {n} months for {name}?", { plan: chosen.value?.name ?? plan.value, n: months.value, name: w.value?.name ?? "" }));
 const extend = () => act(() => api.staff.extendTrial(props.id, days.value), t("Trial extended."));
 const cancel = () => act(() => api.staff.cancel(props.id), t("Plan cancelled."),
   t("Cancel the plan for {name}? The workspace becomes read-only right away.", { name: w.value?.name ?? "" }));
@@ -120,13 +123,14 @@ onMounted(load);
               <select v-model="plan" class="input">
                 <option v-for="p in plans" :key="p.code" :value="p.code">{{ p.name }} · {{ money(p.price_monthly, p.currency) }}</option>
               </select></label>
-            <label class="field"><span>{{ $t("Months paid") }}</span>
+            <label v-if="!chosenFree" class="field"><span>{{ $t("Months paid") }}</span>
               <select v-model.number="months" class="input">
                 <option v-for="m in [1, 2, 3, 6, 12]" :key="m" :value="m">{{ m }}</option>
               </select></label>
-            <button class="btn primary" :disabled="busy || !plan" @click="activate">{{ $t("Payment received: switch on") }}</button>
+            <button class="btn primary" :disabled="busy || !plan" @click="activate">
+              {{ chosenFree ? $t("Move to this plan") : $t("Payment received: switch on") }}</button>
           </div>
-          <p v-if="chosen" class="hint">{{ $t("Total: {amount}. If they're already on this plan, the months are added after the current paid-until date.",
+          <p v-if="chosen && !chosenFree" class="hint">{{ $t("Total: {amount}. If they're already on this plan, the months are added after the current paid-until date.",
             { amount: money(Number(chosen.price_monthly) * months, chosen.currency) }) }}</p>
           <div class="row wrap">
             <template v-if="canExtend">

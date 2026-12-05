@@ -363,9 +363,11 @@ export interface InviteInfo { workspace: string; invited_by: string; email: stri
 export interface BillingPlan {
   code: string; name: string; name_ar: string; price_monthly: string; currency: string;
   limits: Partial<Record<"accounts" | "posts_per_month" | "ai_captions_per_month" | "seats", number>>;
+  /** The free plan: no price, no end date, can't be requested. */
+  free: boolean;
 }
 export interface Billing {
-  status: "trial" | "active" | "past_due" | "expired" | "canceled" | "";
+  status: "trial" | "free" | "active" | "past_due" | "expired" | "canceled" | "";
   plan: BillingPlan | null;
   trial_ends_at: string | null;
   paid_until: string | null;
@@ -377,7 +379,7 @@ export interface Billing {
 }
 
 // ---- staff pages (/staff): people who run Social Studio
-export type PlanStatus = "" | "trial" | "active" | "past_due" | "expired" | "canceled";
+export type PlanStatus = "" | "trial" | "free" | "active" | "past_due" | "expired" | "canceled";
 export type PlanLimits = Partial<Record<"accounts" | "posts_per_month" | "ai_captions_per_month" | "seats", number>>;
 export interface StaffWorkspace {
   id: string; name: string; source: "orqelo" | "studio"; active: boolean; status: PlanStatus;
@@ -408,7 +410,7 @@ export interface StaffPlan {
   limits: PlanLimits; is_public: boolean; sort: number; workspaces: number;
 }
 export interface StaffOverview {
-  workspaces: Record<"trial" | "active" | "past_due" | "expired" | "canceled" | "total" | "orqelo" | "suspended", number>;
+  workspaces: Record<"trial" | "free" | "active" | "past_due" | "expired" | "canceled" | "total" | "orqelo" | "suspended", number>;
   signups: Record<"7d" | "30d", number>;
   users: number;
   /** Prices of the active plans, by currency (what's due each month, not what was collected). */

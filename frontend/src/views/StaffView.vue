@@ -60,7 +60,7 @@ function changed() { loadTab(); loadPlans(); }
 
 const revenue = computed(() => Object.entries(overview.value?.monthly_revenue ?? {}).map(([c, v]) => money(v, c)));
 const STATUS_FILTERS: [string, string][] = [
-  ["", "All"], ["trial", "Free trial"], ["active", "Active"], ["past_due", "Payment due"], ["expired", "Ended"],
+  ["", "All"], ["trial", "Free trial"], ["free", "Free plan"], ["active", "Active"], ["past_due", "Payment due"], ["expired", "Ended"],
   ["canceled", "Cancelled"], ["suspended", "Suspended"],
 ];
 
@@ -135,6 +135,7 @@ async function savePlan() {
           <div class="card tile"><span class="muted small">{{ $t("Paying") }}</span><b>{{ overview.workspaces.active }}</b>
             <span v-if="overview.workspaces.past_due" class="small warn">{{ $t("{n} payment due", { n: overview.workspaces.past_due }) }}</span></div>
           <div class="card tile"><span class="muted small">{{ $t("On a free trial") }}</span><b>{{ overview.workspaces.trial }}</b></div>
+          <div class="card tile"><span class="muted small">{{ $t("On the free plan") }}</span><b>{{ overview.workspaces.free }}</b></div>
           <div class="card tile"><span class="muted small">{{ $t("Monthly revenue (active plans)") }}</span>
             <b><bdi>{{ revenue.join(" + ") || money(0, "USD") }}</bdi></b></div>
           <div class="card tile"><span class="muted small">{{ $t("New workspaces") }}</span><b>{{ overview.signups["7d"] }}</b>

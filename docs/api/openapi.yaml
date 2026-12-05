@@ -3792,9 +3792,13 @@ components:
           type: object
           additionalProperties:
             type: integer
+        free:
+          type: boolean
+          description: 'the free plan: no price, no end date'
       required:
       - code
       - currency
+      - free
       - limits
       - name
       - name_ar

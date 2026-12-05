@@ -115,6 +115,7 @@ admin panel at `/staff` (see the runbook; give yourself access with
 | Setting | |
 |---|---|
 | `STUDIO_TRIAL_DAYS`, `STUDIO_TRIAL_PLAN` | Trial length and which plan's limits it gets |
+| `STUDIO_FREE_PLAN` | Plan code workspaces move to after the trial or an unpaid plan (default `free`; empty = read-only instead) |
 | `STUDIO_SALES_EMAIL` | Receives "Choose plan" requests |
 | `STUDIO_SALES_CONTACT` | Shown on the plans page (WhatsApp link or email) |
 

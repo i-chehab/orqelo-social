@@ -28,7 +28,9 @@ Go to the home page and choose **Start free** (or open `/signup`).
 ## 2. Workspaces, trial and plans
 
 Each business is a **workspace**. Signing up creates one, with a **14-day
-free trial**. You can create more from the workspace menu in the top bar
+free trial** of every feature. After the trial it moves to the **free plan**
+(2 connected accounts, 30 posts a month, 1 person, no AI captions) unless you
+choose a paid plan. You can create more from the workspace menu in the top bar
 (**+ New workspace**) and switch between them there.
 
 **Plan** page (top bar → Plan):
@@ -37,9 +39,12 @@ free trial**. You can create more from the workspace menu in the top bar
   AI captions, people).
 - **Choose …** sends us a request. We confirm the payment with you (bank
   transfer, OMT, Whish…) and switch the plan on.
-- When a trial or plan ends, the workspace becomes **read-only**: you can
-  see everything and export it, but nothing is scheduled or published until
-  a plan is active. Your posts and settings are kept.
+- When the trial ends, or a paid plan isn't renewed (after 3 days' grace),
+  the workspace moves to the free plan. Posts already scheduled still go out.
+  If more accounts are connected than the free plan allows, new posts can't
+  be scheduled until you disconnect some or choose a plan.
+- If we cancel a plan, the workspace becomes **read-only**: you can see
+  everything and export it, but nothing is scheduled or published.
 - At 80% of a limit you see a yellow banner; at 100% a red one.
 
 ## 3. Your team

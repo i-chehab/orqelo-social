@@ -11,6 +11,7 @@ import re
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -178,11 +179,11 @@ class OverviewView(StaffView):
         now = timezone.now()
         studio = Tenant.objects.filter(source=Tenant.Source.STUDIO)
         by_status = {r["plan_status"]: r["n"] for r in studio.values("plan_status").annotate(n=Count("id"))}
-        counts = {s: by_status.get(s, 0) for s in (S.TRIAL, S.ACTIVE, S.PAST_DUE, S.EXPIRED, S.CANCELED)}
-        # A trial whose date passed but the daily sweep hasn't run yet is already blocked: count it as ended.
+        counts = {s: by_status.get(s, 0) for s in (S.TRIAL, S.FREE, S.ACTIVE, S.PAST_DUE, S.EXPIRED, S.CANCELED)}
+        # A trial whose date passed but the sweep hasn't run yet: count it where it's going.
         late = studio.filter(plan_status=S.TRIAL, trial_ends_at__lt=now).count()
         counts[S.TRIAL] -= late
-        counts[S.EXPIRED] += late
+        counts[S.FREE if settings.STUDIO_FREE_PLAN else S.EXPIRED] += late
         counts["total"] = studio.count()
         counts["orqelo"] = Tenant.objects.filter(source=Tenant.Source.ORQELO).count()
         counts["suspended"] = studio.filter(is_active=False).count()
@@ -235,7 +236,7 @@ class WorkspacesView(StaffView):
             qs = qs.filter(plan_status=S.TRIAL, trial_ends_at__gte=now)
         elif status == S.EXPIRED:
             qs = qs.filter(Q(plan_status=S.EXPIRED) | Q(plan_status=S.TRIAL, trial_ends_at__lt=now))
-        elif status in (S.ACTIVE, S.PAST_DUE, S.CANCELED):
+        elif status in (S.FREE, S.ACTIVE, S.PAST_DUE, S.CANCELED):
             qs = qs.filter(plan_status=status)
         qs = qs.distinct().order_by("-created_at")
         try:
@@ -305,7 +306,7 @@ class SetPlanView(StaffView):
             set_plan(t, plan, months=months, until=until)
             # Settles the workspace's open plan request.
             UpgradeRequest.objects.filter(tenant=t, handled_at__isnull=True).update(handled_at=timezone.now())
-        audit(request, t, plan=plan.code, status=S.ACTIVE, paid_until=iso(t.paid_until))
+        audit(request, t, plan=plan.code, status=t.plan_status, paid_until=iso(t.paid_until))
         return Response({"workspace": workspace_out(get_workspace(wid))})
 
 
@@ -321,12 +322,13 @@ class ExtendTrialView(StaffView):
             days = 0
         if not 1 <= days <= 90:
             raise exceptions.ValidationError({"days": ["Between 1 and 90."]})
-        if t.plan_status not in (S.TRIAL, S.EXPIRED):
-            raise exceptions.ValidationError({"detail": "Only a trial (running or ended) can be extended."})
+        if t.plan_status not in (S.TRIAL, S.EXPIRED, S.FREE):
+            raise exceptions.ValidationError({"detail": "Only a trial, or a workspace on the free plan or ended, can get trial days."})
         now = timezone.now()
-        base = t.trial_ends_at if t.trial_ends_at and t.trial_ends_at > now else now
+        was = t.plan_status
+        base = t.trial_ends_at if was == S.TRIAL and t.trial_ends_at and t.trial_ends_at > now else now
         t.trial_ends_at, t.plan_status = base + timedelta(days=days), S.TRIAL
-        if t.plan is None:
+        if t.plan is None or was in (S.FREE, S.EXPIRED):  # back on the trial plan's limits
             from apps.billing.logic import apply_limits, trial_plan
             t.plan = trial_plan()
             apply_limits(t, t.plan)

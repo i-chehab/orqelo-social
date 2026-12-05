@@ -107,6 +107,9 @@ class OrqeloJWTAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("You're not a member of this workspace any more.")
         if not m.tenant.is_active:
             raise exceptions.AuthenticationFailed("Tenant is disabled.")
+        if m.tenant.plan_status == "trial":
+            from apps.billing.logic import end_trial_if_due
+            end_trial_if_due(m.tenant)
         return OrqeloPrincipal(
             user_id=str(user.id), tenant=m.tenant, user_name=user.display_name[:150],
             perms=frozenset(f"social_studio:{p}" for p in ROLE_PERMS[m.role]),

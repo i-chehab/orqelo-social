@@ -15,7 +15,7 @@ const KEYS: [string, string][] = [
   ["ai_captions_per_month", "AI captions a month"], ["seats", "People"],
 ];
 const STATUS: Record<string, string> = {
-  trial: "Free trial", active: "Active", past_due: "Payment due", expired: "Ended", canceled: "Cancelled",
+  trial: "Free trial", free: "Free plan", active: "Active", past_due: "Payment due", expired: "Ended", canceled: "Cancelled",
 };
 const planName = (p: BillingPlan) => (locale.value === "ar" && p.name_ar ? p.name_ar : p.name);
 const price = (p: BillingPlan) =>
@@ -57,6 +57,7 @@ onMounted(loadBilling);
         <p v-if="billing.status === 'trial' && left !== null" class="muted">
           {{ $t("{n} days left in your free trial (until {date}).", { n: left, date: fmtDateTime(billing.trial_ends_at!) }) }}</p>
         <p v-else-if="billing.status === 'active' && billing.paid_until" class="muted">{{ $t("Paid until {date}.", { date: fmtDateTime(billing.paid_until) }) }}</p>
+        <p v-else-if="billing.status === 'free'" class="muted">{{ $t("You're on the free plan. Choose a plan for more accounts, posts and people, and AI captions.") }}</p>
         <p v-else-if="billing.status === 'past_due'" class="warn-text">{{ $t("Your payment is due. Posting stops in a few days if it isn't renewed.") }}</p>
         <p v-else-if="billing.status === 'expired'" class="error-text">{{ $t("Your plan has ended. Nothing is posted until you choose one; your posts and settings are kept.") }}</p>
         <div class="usage">
@@ -71,11 +72,13 @@ onMounted(loadBilling);
       <div class="plans">
         <section v-for="p in billing.plans" :key="p.code" class="card plan" :class="{ current: billing.plan?.code === p.code }">
           <h3>{{ planName(p) }}</h3>
-          <p class="price"><bdi>{{ price(p) }}</bdi> <span class="muted small">{{ $t("/ month") }}</span></p>
+          <p class="price"><bdi>{{ price(p) }}</bdi> <span v-if="!p.free" class="muted small">{{ $t("/ month") }}</span></p>
           <ul>
-            <li v-for="[k, label] in KEYS" :key="k"><b>{{ fmtLimit(p.limits[k as keyof typeof p.limits]) }}</b> {{ $t(label).toLowerCase() }}</li>
+            <li v-for="[k, label] in KEYS" :key="k"><b>{{ fmtLimit(p.limits[k as keyof typeof p.limits]) }}</b>
+              {{ k === "seats" && p.limits.seats === 1 ? $t("person") : $t(label).toLowerCase() }}</li>
           </ul>
-          <span v-if="billing.plan?.code === p.code && billing.status === 'active'" class="muted small">{{ $t("Your plan") }}</span>
+          <span v-if="billing.plan?.code === p.code && (billing.status === 'active' || billing.status === 'free')" class="muted small">{{ $t("Your plan") }}</span>
+          <span v-else-if="p.free" class="muted small">{{ $t("When the trial ends, you move here unless you choose a plan.") }}</span>
           <span v-else-if="billing.pending_request === p.code" class="muted small">{{ $t("Requested. We'll be in touch.") }}</span>
           <button v-else-if="canManage" class="btn" :class="{ primary: p.code === 'pro' }" :disabled="busy !== null" @click="ask(p)">
             {{ busy === p.code ? $t("Sending…") : $t("Choose {plan}", { plan: planName(p) }) }}</button>

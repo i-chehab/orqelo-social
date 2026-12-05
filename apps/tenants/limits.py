@@ -40,6 +40,17 @@ def posts_used(tenant: Tenant, when: datetime, exclude_post_id: int | None = Non
 
 
 def check_posts(tenant: Tenant, when: datetime, adding: int, exclude_post_id: int | None = None) -> None:
+    # More accounts connected than the plan allows (e.g. after the trial moved
+    # to the free plan): nothing new is scheduled until some are disconnected.
+    acc_limit = tenant.limit("accounts")
+    if acc_limit is not None:
+        n = accounts_used(tenant)
+        if n > acc_limit:
+            raise LimitReached(
+                "accounts", acc_limit,
+                f"Your plan allows {acc_limit} connected accounts and {n} are connected. "
+                "Disconnect some, or choose a plan, to schedule new posts.",
+            )
     limit = tenant.limit("posts_per_month")
     if limit is None:
         return
@@ -75,8 +86,8 @@ MONTHLY = ("posts_per_month", "ai_captions_per_month")
 
 
 def level(used: int, limit: int | None) -> str:
-    """"" (fine or unlimited), "near" (>= 80%) or "full" (at or over)."""
-    if limit is None:
+    """"" (fine, unlimited, or not in the plan at all: 0), "near" (>= 80%) or "full" (at or over)."""
+    if limit is None or limit == 0:
         return ""
     if used >= limit:
         return "full"

@@ -53,6 +53,7 @@ export function describeEntry(e: AuditEntry): string[] {
       const when = (iso?: string) => (iso ? new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium" }).format(new Date(iso)) : "");
       if (d.status === "active") return [t("Plan switched on: {plan}, paid until {date}", { plan: d.plan ?? "", date: when(d.paid_until) })];
       if (d.status === "trial") return [t("Free trial extended until {date}", { date: when(d.trial_ends_at) })];
+      if (d.status === "free") return [t("Moved to the free plan")];
       if (d.status === "canceled") return [t("Plan cancelled")];
       return [t("Plan changed")];
     }
