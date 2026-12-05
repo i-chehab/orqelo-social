@@ -8,6 +8,7 @@ import { byWeekday, toSlots, WEEKDAYS, weekdayName } from "../lib/slots";
 import { locale, setLocale, t } from "../i18n";
 import { toast } from "../lib/toast";
 import { hasBusinessTimeZone, serverConfig } from "../lib/config";
+import { mode } from "../lib/session";
 import { browserTimeZone, timeZone as businessTz } from "../lib/tz";
 import { SEASON_SETS, type SeasonSet } from "../lib/seasons";
 
@@ -257,7 +258,8 @@ async function save() {
                @change="setApproval(($event.target as HTMLInputElement).checked)" />
         {{ $t("Posts need approval before they go out") }}
       </label>
-      <p class="hint">{{ $t("When on, posts scheduled by people without approval rights wait until an approver (Orqelo role with Social Studio approve) approves them. Approvers' own posts go out as scheduled.") }}</p>
+      <p v-if="mode === 'studio'" class="hint">{{ $t("When on, posts scheduled by editors wait until the owner or an admin approves them. Owners' and admins' own posts go out as scheduled.") }}</p>
+      <p v-else class="hint">{{ $t("When on, posts scheduled by people without approval rights wait until an approver (Orqelo role with Social Studio approve) approves them. Approvers' own posts go out as scheduled.") }}</p>
       <p v-if="!serverConfig.can_approve" class="hint">{{ $t("Only approvers can change this.") }}</p>
     </section>
 

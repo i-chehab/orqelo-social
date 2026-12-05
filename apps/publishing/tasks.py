@@ -23,6 +23,7 @@ from apps.accounts.models import SocialAccount
 from apps.events import webhooks
 from apps.posts import activity
 from apps.posts.models import PostTarget, PublishAttempt
+from apps.tenants.models import publishing_allowed_q
 
 from .adapters import AuthError, DeferError, PermanentError, RetryableError, get_adapter
 
@@ -61,7 +62,7 @@ def dispatch_due_targets() -> int:
         with transaction.atomic():
             ids = list(
                 PostTarget.objects.select_for_update(skip_locked=True)
-                .filter(status=S.SCHEDULED, publish_at__lte=now, post__tenant__is_active=True)
+                .filter(publishing_allowed_q("post__tenant__"), status=S.SCHEDULED, publish_at__lte=now)
                 .order_by("publish_at")
                 .values_list("id", flat=True)[:DISPATCH_BATCH]
             )

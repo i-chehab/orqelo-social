@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.exports",
     "apps.identity",
+    "apps.billing",
 ]
 
 MIDDLEWARE = [
@@ -161,6 +162,9 @@ STUDIO_REFRESH_TTL = timedelta(days=env.int("STUDIO_REFRESH_DAYS", default=30))
 STUDIO_REFRESH_COOKIE = "ss_refresh"
 STUDIO_COOKIE_SECURE = env.bool("STUDIO_COOKIE_SECURE", default=not DEBUG)
 STUDIO_TRIAL_DAYS = env.int("STUDIO_TRIAL_DAYS", default=14)
+STUDIO_TRIAL_PLAN = env("STUDIO_TRIAL_PLAN", default="pro")  # limits during the trial
+STUDIO_SALES_EMAIL = env("STUDIO_SALES_EMAIL", default="")  # gets plan requests
+STUDIO_SALES_CONTACT = env("STUDIO_SALES_CONTACT", default="")  # shown on the plans page (WhatsApp link, email…)
 # Google sign-in (OpenID Connect). Defaults to the YouTube OAuth client; add
 # the callback <api>/api/v1/auth/google/callback/ to its redirect URIs.
 GOOGLE_LOGIN_CLIENT_ID = env("GOOGLE_LOGIN_CLIENT_ID", default="") or env("GOOGLE_CLIENT_ID", default="")
@@ -245,6 +249,10 @@ CELERY_BEAT_SCHEDULE = {
     "media-cleanup": {
         "task": "apps.publishing.tasks.cleanup_orphan_media",
         "schedule": 24 * 60 * 60.0,
+    },
+    "plan-sweep": {
+        "task": "apps.billing.tasks.plan_sweep",
+        "schedule": 60 * 60.0,
     },
     "exports-expire": {
         "task": "apps.exports.tasks.expire_exports",

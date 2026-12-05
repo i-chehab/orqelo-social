@@ -355,6 +355,22 @@ export interface TeamMember { user_id: number; name: string; email: string | nul
 export interface TeamInvite { id: number; email: string; role: Role; invited_by: string; created_at: string; expires_at: string }
 export interface InviteInfo { workspace: string; invited_by: string; email: string; role: Role; has_account: boolean }
 
+export interface BillingPlan {
+  code: string; name: string; name_ar: string; price_monthly: string; currency: string;
+  limits: Partial<Record<"accounts" | "posts_per_month" | "ai_captions_per_month" | "seats", number>>;
+}
+export interface Billing {
+  status: "trial" | "active" | "past_due" | "expired" | "canceled" | "";
+  plan: BillingPlan | null;
+  trial_ends_at: string | null;
+  paid_until: string | null;
+  usage: Record<string, { used: number; limit: number | null }>;
+  plans: BillingPlan[];
+  /** How to reach sales (a link or an address), "" when not set. */
+  contact: string;
+  pending_request: string | null;
+}
+
 export interface AuthOptions { app_name: string; signup: boolean; google: boolean; phone: boolean; orqelo: boolean }
 
 export interface WorkspaceExport {
@@ -665,6 +681,10 @@ export const api = {
     acceptInvite: (token: string) => request<Session>("POST", "/api/v1/auth/invite/accept/", { token }),
     signupInvited: (input: { email: string; password: string; name: string; invite: string; locale?: string }) =>
       request<Session>("POST", "/api/v1/auth/signup/", input),
+  },
+  billing: {
+    get: () => request<Billing>("GET", "/api/v1/billing/"),
+    request: (plan: string, note: string) => request<{ ok: boolean }>("POST", "/api/v1/billing/request/", { plan, note }),
   },
   team: {
     get: () => request<{ members: TeamMember[]; invites: TeamInvite[] }>("GET", "/api/v1/team/"),

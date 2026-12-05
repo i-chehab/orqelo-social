@@ -30,12 +30,32 @@ class Tenant(models.Model):
     # Holidays and seasons shown on the calendar (see frontend lib/seasons.ts):
     # "islamic", "shopping", or a country code ("lb", "ae", ...). Empty = none.
     calendar_seasons = models.JSONField(default=list, blank=True)
-    # Studio workspaces: free trial end (plans come later).
+    # Studio workspaces (apps/billing): trial, then a plan paid until a date.
+    class PlanStatus(models.TextChoices):
+        NONE = "", "Managed by Orqelo"
+        TRIAL = "trial"
+        ACTIVE = "active"
+        PAST_DUE = "past_due"   # paid-until passed; a few days' grace
+        EXPIRED = "expired"     # read-only: nothing is scheduled or published
+        CANCELED = "canceled"
+
     trial_ends_at = models.DateTimeField(null=True, blank=True)
+    plan = models.ForeignKey("billing.Plan", null=True, blank=True, on_delete=models.SET_NULL, related_name="tenants")
+    plan_status = models.CharField(max_length=10, choices=PlanStatus.choices, blank=True, default="")
+    paid_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name or self.external_id
+
+    @property
+    def access_blocked(self) -> bool:
+        """Studio workspace whose trial or plan has ended: read-only."""
+        from django.utils import timezone
+        S = self.PlanStatus
+        if self.plan_status in (S.EXPIRED, S.CANCELED):
+            return True
+        return self.plan_status == S.TRIAL and bool(self.trial_ends_at) and self.trial_ends_at < timezone.now()
 
     def limit(self, key: str) -> int | None:
         value = (self.limits or {}).get(key)
@@ -60,3 +80,13 @@ class LimitAlert(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["tenant", "key", "period", "level"],
                                                name="one_limit_alert")]
+
+
+def publishing_allowed_q(prefix: str = ""):
+    """Q for tenants whose posts may go out (active, and not an ended studio trial/plan)."""
+    from django.db.models import Q
+    from django.utils import timezone
+    p = prefix
+    return (Q(**{f"{p}is_active": True})
+            & ~Q(**{f"{p}plan_status__in": ["expired", "canceled"]})
+            & ~Q(**{f"{p}plan_status": "trial", f"{p}trial_ends_at__lt": timezone.now()}))

@@ -1069,6 +1069,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthSession'
           description: ''
+  /api/v1/billing/:
+    get:
+      operationId: v1_billing_retrieve
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Billing'
+          description: ''
+  /api/v1/billing/request/:
+    post:
+      operationId: v1_billing_request_create
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpgradeInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UpgradeInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpgradeInput'
+        required: true
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpgradeOk'
+          description: ''
   /api/v1/bio/:
     get:
       operationId: v1_bio_retrieve
@@ -3330,6 +3370,69 @@ components:
       - scheduled_at
       - slot
       - source
+    Billing:
+      type: object
+      properties:
+        plan:
+          $ref: '#/components/schemas/BillingPlan'
+        status:
+          type: string
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_until:
+          type: string
+          format: date-time
+          nullable: true
+        usage:
+          type: object
+          additionalProperties: {}
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingPlan'
+        contact:
+          type: string
+        pending_request:
+          type: string
+          nullable: true
+          description: plan code asked for, not handled yet
+      required:
+      - contact
+      - paid_until
+      - pending_request
+      - plan
+      - plans
+      - status
+      - trial_ends_at
+      - usage
+    BillingPlan:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        name_ar:
+          type: string
+        price_monthly:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+        currency:
+          type: string
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - code
+      - currency
+      - limits
+      - name
+      - name_ar
+      - price_monthly
     BioPage:
       type: object
       properties:
@@ -5524,6 +5627,22 @@ components:
           type: integer
       required:
       - user_id
+    UpgradeInput:
+      type: object
+      properties:
+        plan:
+          type: string
+        note:
+          type: string
+      required:
+      - plan
+    UpgradeOk:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
     Usage:
       type: object
       properties:

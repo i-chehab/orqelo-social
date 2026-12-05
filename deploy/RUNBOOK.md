@@ -99,6 +99,25 @@ link, a phone code or Google. Set in production:
   on the same site (same domain, or the API proxied under the app's domain).
 - Orqelo sign-in keeps working when `ORQELO_JWT_KEY` is set.
 
+## Plans and payments (standalone, manual for now)
+
+New workspaces get a free trial (`STUDIO_TRIAL_DAYS`, the `STUDIO_TRIAL_PLAN`
+plan's limits). When it ends the workspace is read-only and nothing is
+published until a plan is active. Plans (name, price, limits) are edited in
+the Django admin (`/admin/`, Billing > Plans); the three starting plans are
+placeholders.
+
+When someone picks a plan in the app, an Upgrade request appears in the admin
+(and is emailed to `STUDIO_SALES_EMAIL`). After the payment arrives (OMT, Whish,
+bank transfer…), either use the request's action "Payment received: activate
+this plan for 1 month", or run:
+
+    python manage.py set_plan <workspace id> <plan code> --months 1
+
+Renewing extends from the current paid-until date. An hourly job moves
+unpaid workspaces to "payment due" (3 days' grace) and then "ended".
+`STUDIO_SALES_CONTACT` (a WhatsApp link or an email) is shown on the plans page.
+
 ## Direct uploads (optional, recommended for big videos)
 
 With `S3_DIRECT_UPLOADS=true` the browser PUTs each file straight into the

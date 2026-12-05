@@ -30,6 +30,8 @@ export const checks: true[] = [
   true as KeysIn<Api.WorkspaceExport, S["Export"]>,
   true as KeysIn<Api.Me, S["AuthMe"]>,
   true as KeysIn<Api.TeamMember, S["TeamMember"]>,
+  true as KeysIn<Api.Billing, S["Billing"]>,
+  true as KeysIn<Api.BillingPlan, S["BillingPlan"]>,
   true as KeysIn<Api.TeamInvite, S["TeamInvite"]>,
   true as KeysIn<Api.InviteInfo, S["InviteInfo"]>,
   true as KeysIn<Api.AuthOptions, S["AuthOptions"]>,

@@ -166,8 +166,24 @@ class IsTenantMember(permissions.BasePermission):
         user = request.user
         if not isinstance(user, OrqeloPrincipal):
             return False
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        # A studio workspace whose trial or plan ended is read-only, except
+        # for sorting out the plan, the team, sign-in, exports and deleting.
+        if (user.tenant.access_blocked and request.method != "DELETE"
+                and not request.path.startswith(PLAN_FREE_PATHS)):
+            raise PlanRequired()
         # Viewers (studio) read only. Orqelo checks its own permissions.
-        return request.method in permissions.SAFE_METHODS or user.has("write")
+        return user.has("write")
+
+
+PLAN_FREE_PATHS = ("/api/v1/auth/", "/api/v1/team/", "/api/v1/billing/", "/api/v1/exports/")
+
+
+class PlanRequired(exceptions.APIException):
+    status_code = 402
+    default_detail = "Your trial or plan has ended. Choose a plan to keep posting."
+    default_code = "plan_required"
 
 
 def require(user, perm: str) -> None:

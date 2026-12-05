@@ -4,7 +4,8 @@ import { useRoute, useRouter } from "vue-router";
 import { api, storeDevToken } from "./api";
 import { loadConfig, serverConfig } from "./lib/config";
 import { attention, watchAttention } from "./lib/attention";
-import { locale, setLocale, t } from "./i18n";
+import { locale, setLocale, t, tn } from "./i18n";
+import { billing, daysLeft, loadBilling } from "./lib/billing";
 import { dismiss, toast, toasts } from "./lib/toast";
 import { browserTimeZone } from "./lib/tz";
 import { canWrite, me, mode, onSignedOut, signedIn, signOut, switchWorkspace, useSession } from "./lib/session";
@@ -22,8 +23,19 @@ watch([shell, () => me.value?.workspace], ([on]) => {
     serverConfig.value = null;
     loadConfig();
     stopAttention = watchAttention();
+    if (mode.value === "studio") loadBilling(); else billing.value = null;
   }
 }, { immediate: true });
+
+const planBanner = computed(() => {
+  const b = billing.value;
+  if (!b || route.name === "billing") return null;
+  if (b.status === "expired") return { tone: "bad", text: t("Your trial or plan has ended: nothing is posted until you choose a plan.") };
+  if (b.status === "past_due") return { tone: "warn", text: t("Your payment is due. Posting stops in a few days if it isn't renewed.") };
+  const n = daysLeft(b.trial_ends_at);
+  if (b.status === "trial" && n !== null && n <= 5) return { tone: "info", text: tn(n, "{n} day left in your free trial.", "{n} days left in your free trial.") };
+  return null;
+});
 
 onSignedOut(() => router.push({ name: "login", query: { next: route.fullPath } }));
 
@@ -96,6 +108,7 @@ async function resend() {
           <span v-if="attention?.reconnect.length" class="badge-n" :title="$tn(attention.reconnect.length, '{n} account needs reconnecting', '{n} accounts need reconnecting')">{{ attention.reconnect.length }}</span>
         </RouterLink>
         <RouterLink v-if="mode === 'studio'" to="/team">{{ $t("Team") }}</RouterLink>
+        <RouterLink v-if="mode === 'studio'" to="/billing">{{ $t("Plan") }}</RouterLink>
         <RouterLink to="/settings">{{ $t("Settings") }}</RouterLink>
       </nav>
       <div class="spacer" />
@@ -111,6 +124,10 @@ async function resend() {
     <div v-if="me?.email && !me.email_verified" class="verify-banner" role="status">
       <span>{{ $t("Confirm your email ({email}) to keep your account safe.", { email: me.email }) }}</span>
       <button class="btn ghost sm" @click="resend">{{ $t("Send the email again") }}</button>
+    </div>
+    <div v-if="planBanner" class="plan-banner" :class="planBanner.tone" role="status">
+      <span>{{ planBanner.text }}</span>
+      <RouterLink to="/billing" class="btn sm">{{ $t("See plans") }}</RouterLink>
     </div>
     <LimitBanner />
     <RouterView :key="$route.path" />
@@ -167,6 +184,10 @@ code { background: #f3f4f6; padding: 1px 5px; border-radius: 4px; font-size: 12p
 .badge-n { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-inline-start: 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; }
 .ws { width: auto; max-width: 180px; height: 34px; padding-block: 0; }
 .who { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; font-size: 13px; flex-wrap: wrap; }
+.plan-banner.bad { background: var(--bad-soft); }
+.plan-banner.warn { background: var(--warn-soft); }
+.plan-banner.info { background: var(--info-soft, #e0f2fe); }
 .verify-banner { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 16px; background: var(--info-soft, #e0f2fe); font-size: 13px; flex-wrap: wrap; }
 @media (max-width: 760px) { .ws { max-width: 120px; } .who { display: none; } }
 </style>

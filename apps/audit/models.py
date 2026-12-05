@@ -20,6 +20,7 @@ class AuditEvent(models.Model):
         MEMBER_ROLE_CHANGED = "member_role_changed"    # detail: name, role, previous
         MEMBER_REMOVED = "member_removed"              # detail: name, left?
         OWNER_CHANGED = "owner_changed"                # detail: name
+        PLAN_REQUESTED = "plan_requested"              # detail: plan
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="audit_events")
     action = models.CharField(max_length=30, choices=Action.choices)

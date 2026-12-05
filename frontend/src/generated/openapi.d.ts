@@ -638,6 +638,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/billing/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_billing_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/billing/request/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_billing_request_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bio/": {
         parameters: {
             query?: never;
@@ -1657,6 +1689,32 @@ export interface components {
             source: components["schemas"]["SourceEnum"];
             slot: components["schemas"]["BestTimeSlot"] | null;
         };
+        Billing: {
+            plan: components["schemas"]["BillingPlan"];
+            status: string;
+            /** Format: date-time */
+            trial_ends_at: string | null;
+            /** Format: date-time */
+            paid_until: string | null;
+            usage: {
+                [key: string]: unknown;
+            };
+            plans: components["schemas"]["BillingPlan"][];
+            contact: string;
+            /** @description plan code asked for, not handled yet */
+            pending_request: string | null;
+        };
+        BillingPlan: {
+            code: string;
+            name: string;
+            name_ar: string;
+            /** Format: decimal */
+            price_monthly: string;
+            currency: string;
+            limits: {
+                [key: string]: number;
+            };
+        };
         BioPage: {
             enabled?: boolean;
             slug: string;
@@ -2655,6 +2713,13 @@ export interface components {
         TransferInput: {
             user_id: number;
         };
+        UpgradeInput: {
+            plan: string;
+            note?: string;
+        };
+        UpgradeOk: {
+            ok: boolean;
+        };
         Usage: {
             accounts: {
                 [key: string]: unknown;
@@ -3610,6 +3675,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+        };
+    };
+    v1_billing_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Billing"];
+                };
+            };
+        };
+    };
+    v1_billing_request_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpgradeInput"];
+                "application/x-www-form-urlencoded": components["schemas"]["UpgradeInput"];
+                "multipart/form-data": components["schemas"]["UpgradeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeOk"];
                 };
             };
         };
