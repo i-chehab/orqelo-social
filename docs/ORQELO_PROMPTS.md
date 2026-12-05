@@ -217,7 +217,14 @@ are reviewed: reuse them.
    Shift+arrow keys do the same from the keyboard (not Alt: Alt+arrows is browser
    Back). The drawer is a modal: Esc closes, focus is trapped and returned.
    Attention banner + nav badge from GET /attention/ (failed / in TikTok inbox /
-   needs reconnect in the last 7 days), polled every 60 s while visible.
+   needs reconnect in the last 7 days, waiting for approval, sent back), polled
+   every 60 s while visible.
+   Approval (when GET /config/ require_approval): "Waiting for approval" and
+   "Sent back" tabs/badges, the drawer's approve / send-back-with-note panel for
+   can_approve users (POST /posts/{id}/approve/, /reject/). Repeating posts:
+   the drawer's "Repeats every N weeks" line with Stop repeating
+   (POST /posts/{id}/stop-repeat/) and the link to the earlier copy; a marker
+   on repeating posts in the calendar.
 5. Accounts: list, usage (GET /usage/), connect via POST /connect/{provider}/
    with return_url = absolute URL of the Accounts page, then window.location to
    authorize_url. On return, read ?{provider}=connected&count=N&skipped=M or
@@ -247,8 +254,10 @@ logical Tailwind for RTL, commits need my OK.
 
 1. Media library (MediaView.vue, components/MediaLibrary.vue): upload with
    progress (multipart POST /media/, up to 1 GB video, 8 MB image; JPEG/PNG/MP4/
-   MOV; the server re-measures and may answer 400), grid, kind/unused filters, delete (400 with a
-   detail when the file is used in a post). The picker is a modal (Esc, focus trap).
+   MOV; the server re-measures and may answer 400), grid, kind/unused filters,
+   search (?q=) and tag chips (GET /media/tags/, ?tag=), per-file rename/tags
+   (PATCH /media/{id}/), select several and add tags (POST /media/bulk-tag/),
+   delete (400 with a detail when the file is used in a post). The picker is a modal (Esc, focus trap).
 2. Composer (ComposerView.vue + lib/compose.ts, platforms.ts, tiktok.ts,
    media.ts, snippets.ts): port lib/ files with their tests unchanged in
    behaviour. Keep ALL of these, they are platform rules, not style:
@@ -267,7 +276,11 @@ logical Tailwind for RTL, commits need my OK.
    - "Made with AI" checkbox (sends is_aigc / containsSyntheticMedia /
      is_ai_generated via options).
    - Alt text per image (media_alt); LinkedIn link posts need a title; Instagram
-     reel cover frame slider (cover_ms) for reels and single-video feed posts.
+     reel cover frame slider (cover_ms) for reels and single-video feed posts;
+     Instagram first comment (only when config instagram_first_comment).
+   - Repeat every N weeks + optional until date (repeat_weeks, repeat_until).
+   - When config require_approval and not can_approve: the main button says
+     "Submit for approval" and Publish now is hidden.
    - Saved text (snippets) menu; AI captions (POST /ai/captions/; 503 detail is
      user-facing, e.g. budget used up / not turned on).
    - Schedule in the business time zone, "next free slot" from GET /queue/next/,
@@ -294,7 +307,9 @@ Finish the Social Studio port (4b merged). Same rules as before.
    per-row errors from POST /import/ (commit=false previews, then commit=true), time zone defaulting to the
    business zone.
 3. Settings (SettingsView.vue): posting queue slots (GET/PUT /queue/slots/),
-   saved text (snippets CRUD), business time zone display (it comes from the
+   saved text (snippets CRUD), the Approval switch (PATCH /config/
+   {require_approval}; shown when approvals_supported, editable when
+   can_approve), business time zone display (it comes from the
    tenant's Orqelo settings; link there instead of editing it here).
 4. Remove anything left from the reference that doesn't apply inside Orqelo
    (its own token handling, VITE_DEV_TOKEN, standalone login screen).
