@@ -136,6 +136,8 @@ SPECTACULAR_SETTINGS = {
         "BulkActionEnum": ["cancel", "delete"],
         "ApprovalEnum": "apps.posts.models.Post.Approval",
         "PostFormatEnum": "apps.posts.models.Post.Format",
+        "ReportLanguageEnum": ["en", "ar"],
+        "LanguageEnum": ["auto", "en", "ar", "ar+en"],
     },
 }
 
@@ -176,6 +178,10 @@ CELERY_BEAT_SCHEDULE = {
     },
     "collect-metrics": {
         "task": "apps.analytics.tasks.collect_metrics",
+        "schedule": 60 * 60.0,
+    },
+    "monthly-reports": {
+        "task": "apps.analytics.tasks.monthly_reports",
         "schedule": 60 * 60.0,
     },
     "sync-comments": {

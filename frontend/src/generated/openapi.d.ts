@@ -723,6 +723,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Monthly PDF reports (stored in object storage, downloaded through the API). */
+        get: operations["v1_reports_list"];
+        put?: never;
+        /** @description Monthly PDF reports (stored in object storage, downloaded through the API). */
+        post: operations["v1_reports_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET: download the PDF. DELETE: remove it (and its file). */
+        get: operations["v1_reports_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description GET: download the PDF. DELETE: remove it (and its file). */
+        delete: operations["v1_reports_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/snippets/": {
         parameters: {
             query?: never;
@@ -1228,6 +1264,7 @@ export interface components {
             require_approval?: boolean;
             utm_domains?: string[];
             utm_campaign?: string;
+            monthly_report_language?: components["schemas"]["ReportLanguageEnum"] | components["schemas"]["BlankEnum"];
         };
         /** @description Rename a file or change its tags. */
         PatchedMediaUpdate: {
@@ -1499,6 +1536,32 @@ export interface components {
             /** @description What to change; the author sees it */
             note: string;
         };
+        Report: {
+            readonly id: number;
+            /**
+             * Format: date
+             * @description first day of the month covered
+             */
+            month: string;
+            language?: string;
+            size_bytes?: number;
+            created_by?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        ReportCreate: {
+            /** @description YYYY-MM; a finished month or the current one so far */
+            month: string;
+            /** @default en */
+            language: components["schemas"]["ReportLanguageEnum"];
+        };
+        /**
+         * @description * `` -
+         *     * `en` - en
+         *     * `ar` - ar
+         * @enum {string}
+         */
+        ReportLanguageEnum: "en" | "ar";
         RetryInput: {
             /** @description Only these failed targets; default all failed */
             target_ids?: number[];
@@ -1521,6 +1584,8 @@ export interface components {
             utm_domains: string[];
             /** @description Default utm_campaign ("social" when blank) */
             utm_campaign: string;
+            /** @description "en" or "ar": a PDF report each month; "" = off */
+            monthly_report_language: string;
         };
         Slot: {
             weekday: number;
@@ -2892,6 +2957,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Slot"][];
                 };
+            };
+        };
+    };
+    v1_reports_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"][];
+                };
+            };
+        };
+    };
+    v1_reports_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReportCreate"];
+                "multipart/form-data": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+        };
+    };
+    v1_reports_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    v1_reports_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

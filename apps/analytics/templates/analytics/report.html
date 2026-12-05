@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" dir="{% if rtl %}rtl{% else %}ltr{% endif %}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 16mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 8pt; color: #6b7280; } }
+  body { font-family: "Noto Sans Arabic", "Noto Naskh Arabic", "DejaVu Sans", sans-serif; font-size: 10pt; color: #111827; }
+  h1 { font-size: 20pt; margin: 0; color: #0f766e; }
+  .sub { color: #4b5563; margin: 2pt 0 14pt; }
+  h2 { font-size: 12pt; margin: 18pt 0 6pt; border-bottom: 1pt solid #e5e7eb; padding-bottom: 3pt; }
+  .kpis { display: flex; gap: 10pt; }
+  .kpi { flex: 1; border: 1pt solid #e5e7eb; border-radius: 6pt; padding: 8pt 10pt; }
+  .kpi b { display: block; font-size: 18pt; }
+  .kpi span { color: #4b5563; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: start; color: #4b5563; font-weight: 600; font-size: 9pt; border-bottom: 1pt solid #e5e7eb; padding: 4pt; }
+  td { padding: 5pt 4pt; border-bottom: 0.5pt solid #f3f4f6; vertical-align: top; }
+  .num { text-align: end; white-space: nowrap; }
+  .up { color: #15803d; } .down { color: #b91c1c; }
+  .muted { color: #6b7280; font-size: 8.5pt; }
+  .cap { max-width: 260pt; }
+  .foot { margin-top: 20pt; color: #9ca3af; font-size: 8pt; }
+</style>
+</head>
+<body>
+  <h1>{{ t.title }}</h1>
+  <p class="sub"><bdi>{{ tenant }}</bdi> · {{ month_label }}</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>{{ total_posts }}</b><span>{{ t.posts }}</span></div>
+    <div class="kpi"><b>{{ total_measured }}</b><span>{{ t.measured }}</span></div>
+  </div>
+
+  {% if not total_posts %}
+    <p>{{ t.none }}</p>
+  {% else %}
+    <h2>{{ t.by_platform }}</h2>
+    <table>
+      <tr><th>{{ t.platform }}</th><th class="num">{{ t.posts }}</th>{% for k in metric_keys %}<th class="num">{% if k == "views" %}{{ t.views }}{% elif k == "likes" %}{{ t.likes }}{% elif k == "comments" %}{{ t.comments }}{% else %}{{ t.shares }}{% endif %}</th>{% endfor %}</tr>
+      {% for p in platforms %}
+        <tr><td>{{ p.name }}</td><td class="num">{{ p.posts }}</td>
+          <td class="num">{{ p.views|default_if_none:"—"|default:"—" }}</td><td class="num">{{ p.likes|default:"—" }}</td>
+          <td class="num">{{ p.comments|default:"—" }}</td><td class="num">{{ p.shares|default:"—" }}</td></tr>
+      {% endfor %}
+    </table>
+
+    {% if comparison %}
+      <h2>{{ t.vs }}</h2>
+      <table>
+        <tr><th>{{ t.platform }}</th><th class="num">{{ t.posts }}</th><th class="num">{{ t.interactions_pp }}</th></tr>
+        {% for c in comparison %}
+          <tr><td>{{ c.platform }}</td>
+            <td class="num">{{ c.posts }} <span class="muted">({{ t.was }} {{ c.posts_before }})</span></td>
+            <td class="num">{% if c.eng is not None %}{{ c.eng }}{% if c.pct is not None %} <span class="{% if c.pct > 0 %}up{% elif c.pct < 0 %}down{% endif %}">{% if c.pct > 0 %}▲{% elif c.pct < 0 %}▼{% endif %} {{ c.pct|stringformat:"d"|cut:"-" }}%</span>{% endif %}{% if c.eng_before is not None %} <span class="muted">({{ t.was }} {{ c.eng_before }})</span>{% endif %}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    {% endif %}
+
+    <h2>{{ t.top }}</h2>
+    {% if top %}
+      <table>
+        <tr><th>{{ t.post }}</th><th>{{ t.platform }}</th><th class="num">{{ t.interactions }}</th><th class="num">{{ t.views }}</th></tr>
+        {% for r in top %}
+          <tr><td class="cap"><bdi>{{ r.caption_preview|truncatechars:90 }}</bdi></td><td>{{ r.platform|capfirst }}</td>
+            <td class="num">{{ r.engagement }}</td><td class="num">{{ r.metrics.views|default:"—" }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}<p class="muted">{{ t.not_enough }}</p>{% endif %}
+
+    <h2>{{ t.best_times }}</h2>
+    {% if best_times %}
+      <table>{% for b in best_times %}<tr><td>{{ b.label }}</td><td class="num">{{ b.avg_engagement }} · {{ b.posts }}</td></tr>{% endfor %}</table>
+      <p class="muted">{{ t.times_tz }}</p>
+    {% else %}<p class="muted">{{ t.not_enough }}</p>{% endif %}
+
+    {% if hashtags %}
+      <h2>{{ t.hashtags }}</h2>
+      <table>{% for h in hashtags %}<tr><td><bdi>#{{ h.tag }}</bdi></td><td class="num">{{ h.avg_engagement }} · {{ h.posts }}</td></tr>{% endfor %}</table>
+    {% endif %}
+  {% endif %}
+  <p class="foot">{{ generated }}</p>
+</body>
+</html>

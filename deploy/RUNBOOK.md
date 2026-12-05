@@ -61,6 +61,16 @@ deletion) and `/healthz` on `studio.orqelo.com`. The API, `/metrics` and
    ```
 8. Cron the backup (below) and add the Prometheus scrape (below).
 
+## Where files live
+
+Everything users upload, and the monthly PDF reports, go to the S3-compatible
+bucket (`S3_*` settings); the containers keep nothing on disk (Django's default
+file storage is set to refuse). Media must be publicly readable because the
+platforms download it from `S3_PUBLIC_BASE_URL`. Reports are under
+`<tenant>/reports/` with a random 128-bit name and are only linked through the
+API; if your provider supports it, block public reads on `*/reports/*` (for
+example a bucket policy on that prefix) so they're private even if a key leaks.
+
 ## Smoke test (after every deploy)
 
 `scripts/orqelo_smoke.py` talks to Social Studio exactly the way Orqelo's proxy

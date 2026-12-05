@@ -631,6 +631,19 @@ const ar: Record<string, string> = {
   "Hashtags that worked": "وسوم نجحت",
   "Hashtag": "الوسم",
   "From your {n} measured posts in the last 90 days; only hashtags used at least twice.": "من {n} من منشوراتك التي لها أرقام خلال آخر 90 يوماً؛ فقط الوسوم المستخدمة مرتين على الأقل.",
+  "Report ready.": "التقرير جاهز.",
+  "A report will be made on the 1st of each month.": "سيُعدّ تقرير في أول كل شهر.",
+  "Monthly reports turned off.": "تم إيقاف التقارير الشهرية.",
+  "Monthly reports (PDF)": "التقارير الشهرية (PDF)",
+  "A one-page summary of a month to share with your team or client: posts, numbers, comparison with the month before, best posts, times and hashtags.": "ملخص لشهر كامل تشاركه مع فريقك أو عميلك: المنشورات والأرقام ومقارنة بالشهر السابق وأفضل المنشورات والأوقات والوسوم.",
+  "Month": "الشهر",
+  "Making…": "جارٍ الإعداد…",
+  "Make report": "إعداد التقرير",
+  "Make one automatically on the 1st of each month": "إعداد تقرير تلقائياً في أول كل شهر",
+  "Off": "متوقف",
+  "made by hand": "يدوي",
+  "automatic": "تلقائي",
+  "Download": "تنزيل",
 };
 
 export default ar;

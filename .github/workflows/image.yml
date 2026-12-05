@@ -81,6 +81,14 @@ jobs:
           SocialAccount.objects.get_or_create(tenant=t, platform='linkedin', external_id='urn:li:person:ci',
                                               defaults={'display_name': 'CI', 'access_token': 'x'})"
 
+      - name: PDF reports render in the image (Pango, fonts, Arabic)
+        run: |
+          docker run --rm --network host --env-file /tmp/ci.env orqelo-social-api:ci python -c "
+          from weasyprint import HTML
+          pdf = HTML(string='<html dir=rtl><body><h1>التقرير الشهري</h1><p>Monthly report</p></body></html>').write_pdf()
+          assert pdf[:5] == b'%PDF-', 'not a PDF'
+          print('PDF ok,', len(pdf), 'bytes')"
+
       - name: Smoke test the running image
         run: |
           docker exec api python scripts/orqelo_smoke.py api --base http://127.0.0.1:8000 \

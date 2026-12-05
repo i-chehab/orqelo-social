@@ -35,6 +35,8 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+      - name: Pango for WeasyPrint (PDF reports)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       - run: pip install -r requirements-dev.txt
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py check

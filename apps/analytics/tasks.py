@@ -62,3 +62,32 @@ def capture(target: PostTarget, kind: str) -> PostMetric | None:
         return None
     obj, _ = PostMetric.objects.update_or_create(target=target, kind=kind, defaults={"metrics": metrics})
     return obj
+
+
+@shared_task
+def monthly_reports() -> int:
+    """On the 1st (in each workspace's time zone), make last month's report
+    for workspaces that asked for one. Runs hourly, so it's idempotent."""
+    import logging
+
+    from apps.tenants.models import Tenant
+
+    from . import reports
+    from .api import tenant_tz
+    from .models import Report
+
+    made = 0
+    for tenant in Tenant.objects.filter(is_active=True).exclude(monthly_report_language=""):
+        tz, _ = tenant_tz(tenant)
+        today = timezone.now().astimezone(tz).date()
+        if today.day != 1:
+            continue
+        month = reports.previous_month(today)
+        if Report.objects.filter(tenant=tenant, month=month, created_by="").exists():
+            continue
+        try:
+            reports.create(tenant, month, tenant.monthly_report_language)
+            made += 1
+        except Exception:
+            logging.getLogger(__name__).exception("Monthly report failed for tenant %s", tenant.id)
+    return made

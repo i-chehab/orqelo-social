@@ -187,6 +187,17 @@ export interface InboxComment {
   replies: { text: string; at: string | null; by: string }[];
 }
 
+export interface MonthlyReport {
+  id: number;
+  /** First day of the month covered (YYYY-MM-DD). */
+  month: string;
+  language: "en" | "ar";
+  size_bytes: number;
+  /** "" = made automatically. */
+  created_by: string;
+  created_at: string;
+}
+
 export type ErrorKind = "account" | "content" | "gave_up" | "uncertain" | "internal";
 
 export interface Problem {
@@ -311,6 +322,8 @@ export interface ServerConfig {
   utm_domains: string[];
   /** Default utm_campaign ("social" when blank). */
   utm_campaign: string;
+  /** A PDF report on the 1st of each month in this language; "" = off. */
+  monthly_report_language: "" | "en" | "ar";
 }
 
 export interface PostInput {
@@ -511,7 +524,7 @@ export const api = {
   },
   usage: () => request<Usage>("GET", "/api/v1/usage/"),
   config: () => request<ServerConfig>("GET", "/api/v1/config/"),
-  updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
+  updateConfig: (input: { require_approval?: boolean; utm_domains?: string[]; utm_campaign?: string; monthly_report_language?: "" | "en" | "ar" }) => request<ServerConfig>("PATCH", "/api/v1/config/", input),
   attention: () => request<Attention>("GET", "/api/v1/attention/"),
   comments: {
     list: (params: { state?: "open" | "replied" | "done" | "all"; platform?: Platform; page?: number } = {}) =>
@@ -547,6 +560,12 @@ export const api = {
     return request<ImportResult>("POST", "/api/v1/import/", form);
   },
   analytics: (from: string, to?: string) => request<Analytics>("GET", `/api/v1/analytics/${qs({ from, to })}`),
+  reports: {
+    list: () => request<MonthlyReport[]>("GET", "/api/v1/reports/"),
+    create: (month: string, language: "en" | "ar") => request<MonthlyReport>("POST", "/api/v1/reports/", { month, language }),
+    download: (id: number) => download(`/api/v1/reports/${id}/`),
+    remove: (id: number) => request<void>("DELETE", `/api/v1/reports/${id}/`),
+  },
   hashtags: (params: { platform?: Platform; days?: number } = {}) =>
     request<{ hashtags: { tag: string; posts: number; avg_engagement: number }[]; basis: number }>(
       "GET", `/api/v1/analytics/hashtags/${qs(params)}`),

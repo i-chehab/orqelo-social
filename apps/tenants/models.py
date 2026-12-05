@@ -19,6 +19,8 @@ class Tenant(models.Model):
     # Link tracking (apps/posts/utm.py): on when there's at least one domain.
     utm_domains = models.JSONField(default=list, blank=True)
     utm_campaign = models.CharField(max_length=80, blank=True)
+    # Make a PDF report on the 1st of each month for the month before ("" = off).
+    monthly_report_language = models.CharField(max_length=2, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

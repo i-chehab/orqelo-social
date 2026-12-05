@@ -3,9 +3,9 @@ import io
 import re
 import zoneinfo
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.types import OpenApiTypes
@@ -80,10 +80,14 @@ def window(request: Request):
 
 
 def published_targets(request: Request, start, end):
+    return published_targets_for(request.user.tenant, start, end)
+
+
+def published_targets_for(tenant, start, end):
     return (
         PostTarget.objects.select_related("account", "post")
         .prefetch_related("metrics")
-        .filter(post__tenant=request.user.tenant, status=PostTarget.Status.PUBLISHED,
+        .filter(post__tenant=tenant, status=PostTarget.Status.PUBLISHED,
                 published_at__gte=start, published_at__lt=end)
         .order_by("-published_at")
     )
@@ -278,3 +282,68 @@ class AnalyticsExportView(APIView):
         resp["Content-Disposition"] = (
             f'attachment; filename="social-analytics-{start:%Y%m%d}-{end:%Y%m%d}.csv"')
         return resp
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    class Meta:
+        from .models import Report
+        model = Report
+        fields = ["id", "month", "language", "size_bytes", "created_by", "created_at"]
+
+
+class ReportsView(APIView):
+    """Monthly PDF reports (stored in object storage, downloaded through the API)."""
+
+    @extend_schema(responses=ReportSerializer(many=True))
+    def get(self, request):
+        from .models import Report
+        return Response(ReportSerializer(Report.objects.for_tenant(request.user.tenant)[:60], many=True).data)
+
+    @extend_schema(request=inline_serializer("ReportCreate", {
+        "month": serializers.CharField(help_text="YYYY-MM; a finished month or the current one so far"),
+        "language": serializers.ChoiceField(choices=["en", "ar"], default="en"),
+    }), responses={201: ReportSerializer})
+    def post(self, request):
+        from . import reports
+        m = re.fullmatch(r"(\d{4})-(\d{2})", str(request.data.get("month") or ""))
+        if not m or not 1 <= int(m.group(2)) <= 12:
+            return Response({"month": ["YYYY-MM."]}, status=400)
+        month = date(int(m.group(1)), int(m.group(2)), 1)
+        if month > timezone.localdate().replace(day=1):
+            return Response({"month": ["That month hasn't started."]}, status=400)
+        language = request.data.get("language") if request.data.get("language") in ("en", "ar") else "en"
+        report = reports.create(request.user.tenant, month, language, created_by=request.user.user_id)
+        return Response(ReportSerializer(report).data, status=201)
+
+
+class ReportFileView(APIView):
+    """GET: download the PDF. DELETE: remove it (and its file)."""
+
+    def _get(self, request, pk):
+        from .models import Report
+        return Report.objects.for_tenant(request.user.tenant).filter(pk=pk).first()
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        from apps.posts import storage
+        report = self._get(request, pk)
+        if report is None:
+            return Response({"detail": "Not found."}, status=404)
+        body = storage.open_stream(report.storage_key)
+        resp = StreamingHttpResponse(body.iter_chunks(64 * 1024), content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="social-report-{report.month:%Y-%m}.pdf"'
+        if report.size_bytes:
+            resp["Content-Length"] = str(report.size_bytes)
+        return resp
+
+    @extend_schema(responses={204: None})
+    def delete(self, request, pk):
+        from apps.posts import storage
+        report = self._get(request, pk)
+        if report is None:
+            return Response({"detail": "Not found."}, status=404)
+        try:
+            storage.delete(report.storage_key)
+        finally:
+            report.delete()
+        return Response(status=204)

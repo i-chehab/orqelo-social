@@ -14,3 +14,5 @@ redis==8.2.0
 requests==2.34.2
 sentry-sdk==3.0.2
 whitenoise==6.12.0
+# Monthly PDF reports; needs Pango (see Dockerfile)
+weasyprint==66.0

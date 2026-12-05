@@ -21,6 +21,7 @@ CONFIG_FIELDS = {
     "utm_domains": serializers.ListField(child=serializers.CharField(),
                                          help_text="Links to these sites get tracking tags; empty = off"),
     "utm_campaign": serializers.CharField(help_text='Default utm_campaign ("social" when blank)'),
+    "monthly_report_language": serializers.CharField(help_text='"en" or "ar": a PDF report each month; "" = off'),
 }
 
 
@@ -39,6 +40,7 @@ class ConfigView(APIView):
         "require_approval": serializers.BooleanField(required=False),
         "utm_domains": serializers.ListField(child=serializers.CharField(), required=False),
         "utm_campaign": serializers.CharField(required=False, allow_blank=True, max_length=80),
+        "monthly_report_language": serializers.ChoiceField(choices=["", "en", "ar"], required=False),
     }), responses=ServerConfigSerializer)
     def patch(self, request):
         """Workspace settings. Only approvers may change them."""
@@ -59,6 +61,12 @@ class ConfigView(APIView):
         if "utm_campaign" in request.data:
             tenant.utm_campaign = " ".join(str(request.data["utm_campaign"] or "").split())[:80]
             fields.append("utm_campaign")
+        if "monthly_report_language" in request.data:
+            lang = request.data["monthly_report_language"]
+            if lang not in ("", "en", "ar"):
+                return Response({"monthly_report_language": ['"", "en" or "ar".']}, status=400)
+            tenant.monthly_report_language = lang
+            fields.append("monthly_report_language")
         if fields:
             tenant.save(update_fields=fields)
         if "require_approval" not in request.data:
@@ -95,4 +103,5 @@ class ConfigView(APIView):
             "can_approve": user.can_approve,
             "utm_domains": user.tenant.utm_domains or [],
             "utm_campaign": user.tenant.utm_campaign,
+            "monthly_report_language": user.tenant.monthly_report_language,
         }

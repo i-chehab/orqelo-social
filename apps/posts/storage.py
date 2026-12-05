@@ -34,6 +34,13 @@ def upload(tenant_external_id: str, fileobj, content_type: str) -> tuple[str, st
     return key, f"{settings.S3['PUBLIC_BASE_URL'].rstrip('/')}/{key}"
 
 
+def upload_private(key: str, fileobj, content_type: str) -> tuple[str, str]:
+    """Upload under an exact key (e.g. a report). Returns (key, url); the URL
+    isn't meant to be shared: such files are downloaded through the API."""
+    _client().upload_fileobj(fileobj, settings.S3["BUCKET"], key, ExtraArgs={"ContentType": content_type})
+    return key, f"{settings.S3['PUBLIC_BASE_URL'].rstrip('/')}/{key}"
+
+
 def delete(key: str) -> None:
     _client().delete_object(Bucket=settings.S3["BUCKET"], Key=key)
 

@@ -5,6 +5,7 @@ import PlatformLabel from "../components/PlatformLabel.vue";
 import { fmtDateTime } from "../lib/dates";
 import { fmtNum } from "../lib/numbers";
 import { changeTone, pctChange } from "../lib/compare";
+import ReportsCard from "../components/ReportsCard.vue";
 import { FORMAT_LABELS } from "../lib/platforms";
 import { weekdayName } from "../lib/slots";
 
@@ -226,6 +227,7 @@ onMounted(load);
       </section>
     </template>
     <p v-else-if="loading" class="muted">{{ $t("Loading…") }}</p>
+    <ReportsCard class="reports" />
   </main>
 </template>
 
@@ -260,6 +262,7 @@ td a.small { margin-inline-start: 8px; }
 .top-col ol { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 8px; }
 .top-col li a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .top-col li small { display: block; }
+.reports { margin-top: 16px; }
 @media (max-width: 760px) {
   .tbl th:nth-child(n+5), .tbl td:nth-child(n+5) { display: none; }
 }
