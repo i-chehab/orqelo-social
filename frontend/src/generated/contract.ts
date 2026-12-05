@@ -26,6 +26,7 @@ export const checks: true[] = [
   true as KeysIn<Api.TikTokCreatorInfo, S["TikTokCreatorInfo"]>,
   true as KeysIn<Api.AuditEntry, S["AuditEntry"]>,
   true as KeysIn<Api.LimitWarning, S["LimitWarning"]>,
+  true as KeysIn<Api.BestTimeSuggestion, S["BestTimeSuggestion"]>,
   true as Same<Api.AuditEntry["kind"], S["AuditEntryKindEnum"]>,
   true as Same<Api.Platform, S["PlatformEnum"]>,
   true as Same<Api.PostFormat, S["PostFormatEnum"]>,

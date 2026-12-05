@@ -324,6 +324,13 @@ export interface Attention {
   total: number;
 }
 
+export interface BestTimeSuggestion {
+  scheduled_at: string | null;
+  /** best_time: from your measured posts; queue: next posting time (not enough data); none. */
+  source: "best_time" | "queue" | "none";
+  slot: { weekday: number; hour: number; posts: number; avg_engagement: number } | null;
+}
+
 export interface LimitWarning {
   key: "accounts" | "posts_per_month" | "ai_captions_per_month";
   used: number;
@@ -675,6 +682,10 @@ export const api = {
   queue: {
     slots: () => request<QueueSlot[]>("GET", "/api/v1/queue/slots/"),
     saveSlots: (slots: QueueSlot[]) => request<QueueSlot[]>("PUT", "/api/v1/queue/slots/", slots),
+    best: (accountIds: number[], excludePost?: number | null) =>
+      request<BestTimeSuggestion>(
+        "GET", `/api/v1/queue/best/${qs({ account_ids: accountIds.join(","), exclude_post: excludePost ?? undefined })}`,
+      ),
     next: (accountIds: number[], excludePost?: number | null) =>
       request<{ scheduled_at: string | null }>(
         "GET", `/api/v1/queue/next/${qs({ account_ids: accountIds.join(","), exclude_post: excludePost ?? undefined })}`,

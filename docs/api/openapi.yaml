@@ -1725,6 +1725,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problems'
           description: ''
+  /api/v1/queue/best/:
+    get:
+      operationId: v1_queue_best_retrieve
+      description: |-
+        A posting time for the composer's "Best time" button: the soonest free
+        time in one of the workspace's best slots, or the next queue slot when
+        there aren't enough measured posts yet.
+      parameters:
+      - in: query
+        name: account_ids
+        schema:
+          type: string
+        description: comma-separated
+        required: true
+      - in: query
+        name: exclude_post
+        schema:
+          type: integer
+        description: post being edited
+      tags:
+      - v1
+      security:
+      - OrqeloJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BestTimeSuggestion'
+          description: ''
   /api/v1/queue/next/:
     get:
       operationId: v1_queue_next_retrieve
@@ -2404,6 +2434,41 @@ components:
       - hour
       - posts
       - weekday
+    BestTimeSlot:
+      type: object
+      properties:
+        weekday:
+          type: integer
+          description: 0 = Monday
+        hour:
+          type: integer
+        posts:
+          type: integer
+        avg_engagement:
+          type: number
+          format: double
+      required:
+      - avg_engagement
+      - hour
+      - posts
+      - weekday
+    BestTimeSuggestion:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        source:
+          $ref: '#/components/schemas/SourceEnum'
+        slot:
+          allOf:
+          - $ref: '#/components/schemas/BestTimeSlot'
+          nullable: true
+      required:
+      - scheduled_at
+      - slot
+      - source
     BioPage:
       type: object
       properties:
@@ -4124,6 +4189,16 @@ components:
         * `active` - Active
         * `needs_reauth` - Needs Reauth
         * `disabled` - Disabled
+    SourceEnum:
+      enum:
+      - best_time
+      - queue
+      - none
+      type: string
+      description: |-
+        * `best_time` - best_time
+        * `queue` - queue
+        * `none` - none
     TenantState:
       type: object
       properties:

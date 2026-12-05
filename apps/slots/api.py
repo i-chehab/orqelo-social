@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import SocialAccount
 
-from .logic import next_free_slot
+from .logic import best_free_time, next_free_slot
 from .models import QueueSlot
 
 
@@ -71,3 +71,41 @@ class NextSlotView(APIView):
         ids = list(SocialAccount.objects.filter(tenant=tenant, id__in=ids).values_list("id", flat=True))
         when = next_free_slot(tenant, ids, exclude_post_id=exclude)
         return Response({"scheduled_at": when.isoformat() if when else None})
+
+
+class BestTimeView(APIView):
+    """A posting time for the composer's "Best time" button: the soonest free
+    time in one of the workspace's best slots, or the next queue slot when
+    there aren't enough measured posts yet."""
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("account_ids", str, required=True, description="comma-separated"),
+            OpenApiParameter("exclude_post", int, description="post being edited"),
+        ],
+        responses=inline_serializer("BestTimeSuggestion", {
+            "scheduled_at": serializers.DateTimeField(allow_null=True),
+            "source": serializers.ChoiceField(choices=["best_time", "queue", "none"]),
+            "slot": inline_serializer("BestTimeSlot", {
+                "weekday": serializers.IntegerField(help_text="0 = Monday"),
+                "hour": serializers.IntegerField(),
+                "posts": serializers.IntegerField(),
+                "avg_engagement": serializers.FloatField(),
+            }, allow_null=True),
+        }),
+    )
+    def get(self, request):
+        try:
+            ids = [int(x) for x in request.query_params.get("account_ids", "").split(",") if x]
+            exclude = int(request.query_params["exclude_post"]) if request.query_params.get("exclude_post") else None
+        except ValueError:
+            raise serializers.ValidationError({"account_ids": "Comma-separated account IDs."})
+        tenant = request.user.tenant
+        ids = list(SocialAccount.objects.filter(tenant=tenant, id__in=ids).values_list("id", flat=True))
+        when, slot = best_free_time(tenant, ids, exclude_post_id=exclude)
+        if when:
+            return Response({"scheduled_at": when.isoformat(), "source": "best_time", "slot": slot})
+        when = next_free_slot(tenant, ids, exclude_post_id=exclude)
+        if when:
+            return Response({"scheduled_at": when.isoformat(), "source": "queue", "slot": None})
+        return Response({"scheduled_at": None, "source": "none", "slot": None})

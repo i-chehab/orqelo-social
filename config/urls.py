@@ -12,7 +12,7 @@ from apps.ai.api import CaptionsView, UsageView
 from apps.analytics.api import (
     AnalyticsExportView, AnalyticsView, HashtagsView, ReportFileView, ReportsView,
 )
-from apps.slots.api import NextSlotView, SlotsView
+from apps.slots.api import BestTimeView, NextSlotView, SlotsView
 from apps.audit.api import AuditExportView, AuditView
 from apps.bio.api import BioPageView
 from apps.bio.views import go as bio_go
@@ -68,6 +68,7 @@ urlpatterns = [
     path("api/v1/reports/<int:pk>/", ReportFileView.as_view(), name="report-file"),
     path("api/v1/queue/slots/", SlotsView.as_view(), name="queue-slots"),
     path("api/v1/queue/next/", NextSlotView.as_view(), name="queue-next"),
+    path("api/v1/queue/best/", BestTimeView.as_view(), name="queue-best"),
     path("api/v1/", include(router.urls)),
     path("api/internal/tenants/<str:tid>/suspend/", SuspendTenant.as_view(), name="tenant-suspend"),
     path("api/internal/tenants/<str:tid>/resume/", ResumeTenant.as_view(), name="tenant-resume"),

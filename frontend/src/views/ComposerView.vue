@@ -392,6 +392,32 @@ function resetCaption(id: number) {
 }
 
 // ------------------------------------------------------------------ queue
+const bestBusy = ref(false);
+const bestNote = ref("");
+async function pickBestTime() {
+  bestBusy.value = true;
+  bestNote.value = "";
+  try {
+    const r = await api.queue.best(chosen.value.map((a) => a.id), editingId.value);
+    if (!r.scheduled_at) {
+      bestNote.value = t("Not enough measured posts yet, and no posting times set in Settings.");
+      return;
+    }
+    when.value = toLocalInput(r.scheduled_at);
+    bestNote.value = r.source === "best_time" && r.slot
+      ? t("Best on {day} around {hour}: your posts then average {n} interactions ({posts} posts).", {
+        // Shown in the composer's time zone (the slot itself is in the business one).
+        day: new Intl.DateTimeFormat(intlLocale(), { weekday: "long", timeZone: timeZone.value }).format(new Date(r.scheduled_at)),
+        hour: new Intl.DateTimeFormat(intlLocale(), { hour: "numeric", timeZone: timeZone.value }).format(new Date(r.scheduled_at)),
+        n: fmtInt(Math.round(r.slot.avg_engagement)), posts: r.slot.posts })
+      : t("Not enough measured posts yet, so this is your next posting time from Settings.");
+  } catch (e) {
+    toast((e as Error).message, "bad");
+  } finally {
+    bestBusy.value = false;
+  }
+}
+
 async function addToQueue() {
   try {
     const { scheduled_at } = await api.queue.next(chosen.value.map((a) => a.id), editingId.value);
@@ -901,7 +927,11 @@ const fmtInt = (n: number) => new Intl.NumberFormat(intlLocale()).format(n);
         <section class="card block stack">
           <label class="field">
             <span>{{ $t("Schedule for") }}</span>
-            <input v-model="when" class="input" type="datetime-local" :min="minWhen" :disabled="locked" />
+            <span class="when-row">
+              <input v-model="when" class="input" type="datetime-local" :min="minWhen" :disabled="locked" />
+              <button type="button" class="btn sm" :disabled="!chosen.length || locked || bestBusy" :title="$t('Pick a time from when your posts did best')" @click="pickBestTime">{{ $t("Best time") }}</button>
+            </span>
+            <span v-if="bestNote" class="hint best-note">{{ bestNote }}</span>
             <span class="hint">{{ hasBusinessTimeZone ? $t("Business time ({tz})", { tz: timeZone }) : $t("Your local time ({tz})", { tz: timeZone }) }}</span>
           </label>
           <div class="repeat">
@@ -1071,4 +1101,7 @@ textarea.input.small { min-height: 90px; font-size: 13px; }
 .tag-ideas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tag-idea { border: 1px dashed var(--primary); background: #fff; color: var(--primary); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .tag-idea:hover { background: var(--primary-soft); }
+.when-row { display: flex; gap: 6px; align-items: center; }
+.when-row .input { flex: 1; min-width: 0; }
+.best-note { color: var(--primary); }
 </style>

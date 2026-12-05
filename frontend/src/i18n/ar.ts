@@ -798,6 +798,12 @@ const ar: Record<string, string> = {
   "Singles' Day": "يوم العزّاب (11.11)",
   "New Year's Eve": "ليلة رأس السنة",
   "White Friday / Black Friday": "الجمعة البيضاء / السوداء",
+  // best time
+  "Best time": "أفضل وقت",
+  "Pick a time from when your posts did best": "اختر وقتاً من الأوقات التي نجحت فيها منشوراتك أكثر",
+  "Best on {day} around {hour}: your posts then average {n} interactions ({posts} posts).": "الأفضل يوم {day} حوالي {hour}: متوسط منشوراتك في هذا الوقت {n} تفاعلاً ({posts} منشورات).",
+  "Not enough measured posts yet, so this is your next posting time from Settings.": "لا توجد منشورات مقيسة كافية بعد، لذا هذا وقت النشر التالي من الإعدادات.",
+  "Not enough measured posts yet, and no posting times set in Settings.": "لا توجد منشورات مقيسة كافية بعد، ولا أوقات نشر محددة في الإعدادات.",
 };
 
 export default ar;

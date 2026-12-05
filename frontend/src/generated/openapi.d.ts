@@ -800,6 +800,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/queue/best/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description A posting time for the composer's "Best time" button: the soonest free
+         *     time in one of the workspace's best slots, or the next queue slot when
+         *     there aren't enough measured posts yet.
+         */
+        get: operations["v1_queue_best_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue/next/": {
         parameters: {
             query?: never;
@@ -1087,6 +1108,20 @@ export interface components {
             posts: number;
             /** Format: double */
             avg_engagement: number;
+        };
+        BestTimeSlot: {
+            /** @description 0 = Monday */
+            weekday: number;
+            hour: number;
+            posts: number;
+            /** Format: double */
+            avg_engagement: number;
+        };
+        BestTimeSuggestion: {
+            /** Format: date-time */
+            scheduled_at: string | null;
+            source: components["schemas"]["SourceEnum"];
+            slot: components["schemas"]["BestTimeSlot"] | null;
         };
         BioPage: {
             enabled?: boolean;
@@ -1868,6 +1903,13 @@ export interface components {
          * @enum {string}
          */
         SocialAccountStatusEnum: "active" | "needs_reauth" | "disabled";
+        /**
+         * @description * `best_time` - best_time
+         *     * `queue` - queue
+         *     * `none` - none
+         * @enum {string}
+         */
+        SourceEnum: "best_time" | "queue" | "none";
         TenantState: {
             tenant_id: string;
             active: boolean;
@@ -3303,6 +3345,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problems"];
+                };
+            };
+        };
+    };
+    v1_queue_best_retrieve: {
+        parameters: {
+            query: {
+                /** @description comma-separated */
+                account_ids: string;
+                /** @description post being edited */
+                exclude_post?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestTimeSuggestion"];
                 };
             };
         };
