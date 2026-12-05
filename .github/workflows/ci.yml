@@ -44,6 +44,8 @@ jobs:
         run: |
           python manage.py spectacular --file docs/api/openapi.yaml --fail-on-warn
           git diff --exit-code docs/api/openapi.yaml
+      - name: Docs page is up to date (run python scripts/build_docs.py)
+        run: python scripts/build_docs.py --check
       - run: pytest -q
 
   frontend:

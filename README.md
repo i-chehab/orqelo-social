@@ -1,14 +1,31 @@
-# Orqelo Social
+# Social Studio
 
-Multi-platform post scheduler, built as a separate service for Orqelo.
-Orqelo calls it over a REST API with a JWT, and shows it as a "Social" tab.
+Schedule and publish posts to Instagram, Facebook Pages, LinkedIn, YouTube,
+TikTok and X from one calendar, in English and Arabic.
 
-**Status:** all five platforms (Instagram, Facebook Page, LinkedIn personal
-profile, YouTube, TikTok) have a connect flow and a publishing adapter. They
-are covered by tests against mocked API responses and have not been run
-against the live APIs yet.
+It runs two ways at once:
+- **On its own**: people sign up (email + password, magic link, phone code,
+  Google), get a trial, invite their team, and pay by manual invoice.
+- **Inside Orqelo**: Orqelo signs users in with its own token and handles
+  billing; this service is its "Social" tab.
 
-**Testing with real accounts:** see [docs/SETUP.md](docs/SETUP.md).
+## Documentation
+
+| Doc | For |
+|---|---|
+| [docs/index.html](docs/index.html) | All the docs below in one page with a sidebar and search (open it in a browser; rebuild with `python scripts/build_docs.py` after editing a doc, CI checks it) |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Using the app: sign-in, team, accounts, posting, calendar, approvals, analytics |
+| [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | Connecting platforms, storage, email/SMS, AI, payments, your own code |
+| [docs/SETUP.md](docs/SETUP.md) | Creating each platform's developer app and testing with real accounts |
+| [docs/APP_REVIEW.md](docs/APP_REVIEW.md) | Platform reviews before going live |
+| [docs/ORQELO_INTEGRATION.md](docs/ORQELO_INTEGRATION.md) | What Orqelo builds to embed it |
+| [deploy/RUNBOOK.md](deploy/RUNBOOK.md) | Deploying and operating it |
+
+**Status:** every platform has a connect flow and a publishing adapter,
+covered by tests against mocked API responses. None has been run against the
+live APIs yet.
+
+The rest of this file is the technical reference.
 
 ## Stack
 Django 6.1 + DRF, Celery 5 + Redis, PostgreSQL, S3-compatible storage (MinIO locally).
@@ -53,8 +70,9 @@ npm test           # unit tests (vitest)
 npm run build      # type-check + production build into dist/
 ```
 
-Local sign-in: `python manage.py dev_token` (DEBUG only) prints a JWT; paste it
-on the first screen, or set `VITE_DEV_TOKEN`.
+Local sign-in: create an account on the sign-up page (without SMTP, codes and
+links are printed in the worker log). Or run `python manage.py dev_token`
+(DEBUG only) and set the JWT it prints as `VITE_DEV_TOKEN`.
 
 Inside Orqelo: serve `dist/` under a path (build with `VITE_BASE=/social/`)
 behind the same domain as the API, and pass Orqelo's token in before mounting:
@@ -202,7 +220,7 @@ Meta downloads all media itself: `MEDIA_PUBLIC_BASE_URL` must be public, and
 for videos the host's robots.txt must allow `facebookexternalhit/1.1`.
 
 ## Connecting accounts
-Same flow for every provider (`meta`, `linkedin`, `youtube`, `tiktok`):
+Same flow for every provider (`meta`, `linkedin`, `youtube`, `tiktok`, `x`):
 `POST /api/v1/connect/{provider}/` with `{"return_url": ...}` returns
 `authorize_url`; the provider redirects to `/oauth/{provider}/callback`; the
 browser lands on `return_url?{provider}=connected&count=N` or
