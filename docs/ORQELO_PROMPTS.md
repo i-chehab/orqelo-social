@@ -225,6 +225,16 @@ are reviewed: reuse them.
    the drawer's "Repeats every N weeks" line with Stop repeating
    (POST /posts/{id}/stop-repeat/) and the link to the earlier copy; a marker
    on repeating posts in the calendar.
+   Bulk edit for selected posts (POST /posts/bulk-edit/: shift_minutes,
+   add_text, add/remove accounts; dry_run for the preview, then apply; show
+   each skipped post with its reason). Holidays on the calendar: port
+   lib/seasons.ts with its tests and draw the sets from GET /config/
+   calendar_seasons (Ramadan/Eid marked "approximate date").
+   Plan-limit banner from attention.limits (80% / 100%, dismissable per
+   limit, level and month, as components/LimitBanner.vue).
+   Phones (< 760 px): tapping a calendar day lists its posts and notes under
+   the grid with big tap targets; nav scrolls sideways; tables scroll inside
+   their card. No horizontal page scroll at 390 px.
 5. Accounts: list, usage (GET /usage/), connect via POST /connect/{provider}/
    with return_url = absolute URL of the Accounts page, then window.location to
    authorize_url. On return, read ?{provider}=connected&count=N&skipped=M or
